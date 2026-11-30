@@ -367,8 +367,22 @@ fn readable(report: &Value) -> String {
             array(&report["scope"]["setups"]).len()
         );
     }
+    let ranking = &result["historyRanking"];
+    if ranking["state"] == "ranked" {
+        let _ = writeln!(
+            output,
+            "History ranking: {} commit(s) examined",
+            ranking["commitsExamined"]
+        );
+    } else if let Some(reason) = ranking["reason"].as_str() {
+        let _ = writeln!(output, "History ranking skipped: {reason}");
+    }
     for source in array(&result["sources"]) {
-        let _ = writeln!(output, "Source {:?}", text(&source["path"]));
+        let _ = write!(output, "Source {:?}", text(&source["path"]));
+        if let Some(count) = source["changedCommits"].as_u64() {
+            let _ = write!(output, " ({count} changing commit(s))");
+        }
+        output.push('\n');
         for function in array(&source["result"]["functions"]) {
             let unmeasured = match text(&function["status"]) {
                 "suppressed" => "suppressed",
@@ -1030,6 +1044,7 @@ pub fn main() -> ExitCode {
             let mut scope = Value::Null;
             let mut capture_ms = None;
             let mut thresholds = None;
+            let mut history_ranking = None;
             let result = (|| {
                 execution::install_cancellation()?;
                 progress(options.progress, "capturing configured inputs");
@@ -1037,9 +1052,10 @@ pub fn main() -> ExitCode {
                 let captured =
                     CapturedProject::capture(&options.config, &options.scratch, Some(options.mode));
                 capture_ms = Some(capture_started.elapsed().as_secs_f64() * 1000.0);
-                let project = captured?;
+                let mut project = captured?;
                 thresholds = Some(project.thresholds());
                 scope = project.scope();
+                history_ranking = project.take_history_ranking();
                 progress(
                     options.progress,
                     &format!(
@@ -1055,7 +1071,7 @@ pub fn main() -> ExitCode {
                 )
             })()
             .unwrap_or_else(|error: String| json!({"complete":false,"error":error}));
-            let (value, status) = report(
+            let (mut value, status) = report(
                 Some(&options.command),
                 scope,
                 result,
@@ -1063,6 +1079,11 @@ pub fn main() -> ExitCode {
                 capture_ms,
                 thresholds,
             );
+            if let Some(ranking) = history_ranking
+                && value["result"]["sources"].is_array()
+            {
+                ranking.present(&mut value["result"]);
+            }
             (value, status, options.json)
         }
     };
