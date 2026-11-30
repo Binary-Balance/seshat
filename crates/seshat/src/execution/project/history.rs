@@ -1,7 +1,8 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, hash_map::Entry},
+    ffi::OsString,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -28,6 +29,11 @@ struct Evidence {
     commit: String,
     examined: u32,
     changes: HashMap<String, u32>,
+}
+
+struct CasePaths {
+    deadline: Instant,
+    directory_names: HashMap<PathBuf, Option<HashSet<OsString>>>,
 }
 
 impl Config {
@@ -104,7 +110,11 @@ fn read_history(
         }
     }
 
-    let (tree, project_prefix) = project_tree(root, commit, deadline)?;
+    let mut case_paths = CasePaths {
+        deadline,
+        directory_names: HashMap::new(),
+    };
+    let (tree, project_prefix) = project_tree(root, commit, &mut case_paths)?;
     // Git treats an explicit relative prefix as raw text, including the separator.
     let relative = project_prefix.map_or_else(
         || "--relative".into(),
@@ -136,7 +146,7 @@ fn read_history(
     if !listed {
         return Err(failed);
     }
-    let source_paths = history_paths(root, sources, &tree);
+    let source_paths = history_paths(root, sources, &tree, &mut case_paths)?;
     let mut changes: HashMap<_, _> = source_paths
         .iter()
         .map(|(_, path)| (path.as_str(), 0))
@@ -146,13 +156,15 @@ fn read_history(
             *count += 1;
         }
     }
+    let changes = source_paths
+        .iter()
+        .map(|(report_path, git_path)| (report_path.clone(), changes[git_path.as_str()]))
+        .collect();
+    lookup_time_left(deadline)?;
     Ok(Evidence {
         commit: commit.to_owned(),
         examined: count.min(window),
-        changes: source_paths
-            .iter()
-            .map(|(report_path, git_path)| (report_path.clone(), changes[git_path.as_str()]))
-            .collect(),
+        changes,
     })
 }
 
@@ -163,8 +175,9 @@ fn is_commit_id(id: &str) -> bool {
 fn project_tree(
     root: &Path,
     commit: &str,
-    deadline: Instant,
+    case_paths: &mut CasePaths,
 ) -> Result<(Vec<u8>, Option<String>), &'static str> {
+    let deadline = case_paths.deadline;
     let failed = "Git could not read the project tree";
     let (listed, tree) = git(
         root,
@@ -203,7 +216,7 @@ fn project_tree(
     let mut candidates = git_paths(&directories).filter(|path| path.eq_ignore_ascii_case(prefix));
     if let Some(candidate) = candidates.next()
         && candidates.next().is_none()
-        && same_case_path(repository, project, Path::new(candidate))
+        && case_paths.matches(repository, project, Path::new(candidate))?
     {
         let (listed, tree) = git(
             repository,
@@ -232,7 +245,12 @@ fn git_paths(bytes: &[u8]) -> impl Iterator<Item = &str> {
         .filter_map(|path| std::str::from_utf8(path).ok())
 }
 
-fn history_paths(root: &Path, sources: &[(PathBuf, String)], tree: &[u8]) -> Vec<(String, String)> {
+fn history_paths(
+    root: &Path,
+    sources: &[(PathBuf, String)],
+    tree: &[u8],
+    case_paths: &mut CasePaths,
+) -> Result<Vec<(String, String)>, &'static str> {
     let tracked: HashSet<_> = git_paths(tree).collect();
     let mut aliases = HashMap::new();
     for &path in &tracked {
@@ -244,50 +262,78 @@ fn history_paths(root: &Path, sources: &[(PathBuf, String)], tree: &[u8]) -> Vec
     sources
         .iter()
         .map(|(path, _)| {
+            lookup_time_left(case_paths.deadline)?;
             let report = super::stable_path(path);
             // Match aliases to HEAD spelling so case-only renames keep distinct histories.
-            let git = if tracked.contains(report.as_str()) {
-                report.as_str()
-            } else {
-                aliases
-                    .get(&report.to_ascii_lowercase())
-                    .copied()
-                    .flatten()
-                    .filter(|candidate| same_case_path(root, path, Path::new(candidate)))
-                    .unwrap_or(report.as_str())
-            };
+            let mut git = report.as_str();
+            if !tracked.contains(git)
+                && let Some(Some(candidate)) = aliases.get(&report.to_ascii_lowercase())
+                && case_paths.matches(root, path, Path::new(candidate))?
+            {
+                git = candidate;
+            }
             let git = git.to_owned();
-            (report, git)
+            Ok((report, git))
         })
         .collect()
 }
 
-fn same_case_path(root: &Path, report: &Path, tracked: &Path) -> bool {
-    let mut parent = root.to_path_buf();
-    for (left, right) in report.iter().zip(tracked.iter()) {
-        if left != right {
-            if !parent.join(left).exists() || !parent.join(right).exists() {
-                return false;
-            }
-            let Ok(entries) = fs::read_dir(&parent) else {
-                return false;
-            };
-            // An insensitive directory can resolve both spellings with a single entry.
-            let mut exact_names = 0;
-            for entry in entries {
-                let Ok(entry) = entry else { return false };
-                let name = entry.file_name();
-                if name == left || name == right {
-                    exact_names += 1;
-                    if exact_names == 2 {
-                        return false;
+impl CasePaths {
+    fn matches(
+        &mut self,
+        root: &Path,
+        report: &Path,
+        tracked: &Path,
+    ) -> Result<bool, &'static str> {
+        let mut parent = root.to_path_buf();
+        for (left, right) in report.iter().zip(tracked.iter()) {
+            if left != right {
+                lookup_time_left(self.deadline)?;
+                if !parent.join(left).exists() || !parent.join(right).exists() {
+                    return Ok(false);
+                }
+                // Reuse names when several sources share the same configured directory alias.
+                let names = match self.directory_names.entry(parent.clone()) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => {
+                        entry.insert(read_directory_names(&parent, self.deadline)?)
                     }
+                };
+                if names
+                    .as_ref()
+                    .is_none_or(|names| names.contains(left) && names.contains(right))
+                {
+                    return Ok(false);
                 }
             }
+            parent.push(left);
         }
-        parent.push(left);
+        Ok(true)
     }
-    true
+}
+
+fn read_directory_names(
+    parent: &Path,
+    deadline: Instant,
+) -> Result<Option<HashSet<OsString>>, &'static str> {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return Ok(None);
+    };
+    let mut names = HashSet::new();
+    for entry in entries {
+        lookup_time_left(deadline)?;
+        let Ok(entry) = entry else { return Ok(None) };
+        names.insert(entry.file_name());
+    }
+    Ok(Some(names))
+}
+
+fn lookup_time_left(deadline: Instant) -> Result<Duration, &'static str> {
+    let timeout = deadline.saturating_duration_since(Instant::now());
+    if timeout.is_zero() {
+        return Err("Git history lookup timed out");
+    }
+    Ok(timeout)
 }
 
 fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>), &'static str> {
@@ -317,12 +363,9 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
     ] {
         command.env_remove(name);
     }
-    let timeout = deadline.saturating_duration_since(Instant::now());
-    if timeout.is_zero() {
-        return Err("Git history lookup timed out");
-    }
-    let (result, stdout) = super::super::job::run_with_stdout(&mut command, timeout)
-        .map_err(|_| "Git is unavailable or could not be started")?;
+    let (result, stdout) =
+        super::super::job::run_with_stdout(&mut command, lookup_time_left(deadline)?)
+            .map_err(|_| "Git is unavailable or could not be started")?;
     if result["timedOut"] == true {
         return Err("Git history lookup timed out");
     }
