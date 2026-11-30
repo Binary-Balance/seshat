@@ -442,9 +442,14 @@ for (const [name, body] of Object.entries(deadlines)) {
   // kill cannot reach it; it must exit when its pipe to the killed Vitest process
   // closes. On Windows Playwright does not detach it.
   const config = controlConfig(name, body);
-  config.setups[0].timeoutMs = 20000;
+  // Cold Firefox startup can exceed 20 s before the hanging mutant runs.
+  Object.assign(config.setups[0], {
+    timeoutMs: 60000, mutantTimeoutFactor: 1, mutantTimeoutMinMs: 20000,
+  });
   vitestConfig({include: ['control.test.ts'], sources: ['control.ts']});
   const result = await check(name, config);
+  assert.equal(result.setups[0].baseline.state, 'passed', JSON.stringify(result.setups[0].baseline));
+  assert.equal(result.setups[0].coverage.state, 'passed', JSON.stringify(result.setups[0].coverage));
   const row = result.mutation.outcomes[0];
   assert.equal(row.verdict, 'timed-out', JSON.stringify(row));
   assert.equal(row.setups[0].timedOut, true);

@@ -122,17 +122,14 @@ directory for every run.
 
 The publisher, registry checks, audit generator and archive stager now require
 all eight packages for 0.19.0 and newer; historical releases keep six. Source
-version 0.19.0 is being prepared and remains unpublished. The
-[release audit](research/release-notice-audit.md) records exact 0.19.0 archives
-from all seven native targets. The
+version 0.19.0 was published and verified on all seven native targets. The
+[archived release audit](releases/0.19.0-audit.md) records its exact archives. The
 [browser regression record](research/alpine-release-browser.json) covers the
-five existing hosts. Release acceptance still needs seven-host local
-installation. Complete the reviewed-main read-only publisher dry run before
-requesting prepared-release approval. Both musl npm package records and trusted publishers
-must be ready before publishing; first-package registry writes also require
-explicit approval. Registry availability, signature/provenance and
-seven-host consumption checks follow publication. See the
-[draft release notes](releases/0.19.0.md).
+five existing hosts. The [release notes](releases/0.19.0.md) record the
+completed local installation and registry verification. Both musl npm package
+records and trusted publishers are configured. Future releases require their
+own archive and installation proofs, reviewed-main read-only publisher dry
+run and prepared-release approval before publication.
 
 The Node floor proof uses experimental upstream musl builds. Alpine 3.24.2 is
 the verified candidate userspace, with Linux 7.0.0-1017-azure observed in the

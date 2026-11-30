@@ -1,27 +1,27 @@
-# 0.19.0 release notice audit
+# 0.20.0 release notice audit
 
-Captured 2026-11-25. Native audit complete; local install and publication checks remain.
+Captured 2026-11-30. Native audit complete; local install and publication checks remain.
 
-Build source [6c2e27796c094e2ac50fe5e2665cd39c55cb7bc1](https://github.com/Binary-Balance/seshat/commit/6c2e27796c094e2ac50fe5e2665cd39c55cb7bc1), ref `refs/pull/313/merge`.
+Build source [e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf](https://github.com/Binary-Balance/seshat/commit/e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf), ref `refs/pull/318/merge`.
 
-Reviewed head [0996b5401b7ae9cbdb73f8062a317692e8a65711](https://github.com/Binary-Balance/seshat/commit/0996b5401b7ae9cbdb73f8062a317692e8a65711), [pull request](https://github.com/Binary-Balance/seshat/pull/313).
+Reviewed head [b9066e16b125b3c196344427f1364c3acb893256](https://github.com/Binary-Balance/seshat/commit/b9066e16b125b3c196344427f1364c3acb893256), [pull request](https://github.com/Binary-Balance/seshat/pull/318).
 
 | source directory | Git tree |
 | --- | --- |
-| `crates` | `e7800135bfa0346b72af26b70f2881508b7f242e` |
+| `crates` | `586bbdf9e9287cb347c5a15f5469fa2a076d9c33` |
 | `packages` | `5ad3915e1bd1fa2d5d903328fcad342451c166a3` |
-| `packaging` | `b724133f47e2fd21282d833b295aeb6ddb1e53d0` |
+| `packaging` | `65aa69f1a323cc8370fa2db58678d35b87c01430` |
 
 | package | target | run and artifact | archive | bytes | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
-| `@binary-balance/seshat-linux-x64` | `linux-x64` | [45596782624](https://github.com/Binary-Balance/seshat/actions/runs/45596782624), `linux-x64-package-proof` | `seshat-linux-x64-release.tgz` | 1,186,211 | `2deac018bd19e458d02201dae2e2ec6a52166073b120151410d82d404faf66c3` |
-| `@binary-balance/seshat-linux-arm64` | `linux-arm64` | [45596783421](https://github.com/Binary-Balance/seshat/actions/runs/45596783421), `linux-arm64-package-proof` | `seshat-linux-arm64-release.tgz` | 1,118,134 | `f7d4a40a21f385f589e5e38c8f612dd858f8fc50d1212b33a295897f3df035db` |
-| `@binary-balance/seshat-darwin-x64` | `darwin-x64` | [45596782855](https://github.com/Binary-Balance/seshat/actions/runs/45596782855), `macos-x64-package-proof` | `seshat-darwin-x64-release.tgz` | 1,123,524 | `8443c47fa0a233829d9d1751b5e71278438344c68c3b4bf96fda34d9947a0695` |
-| `@binary-balance/seshat-darwin-arm64` | `darwin-arm64` | [45596782855](https://github.com/Binary-Balance/seshat/actions/runs/45596782855), `macos-arm64-package-proof` | `seshat-darwin-arm64-release.tgz` | 1,086,622 | `61e0a6bef9e977e4dfff84783db15596a261b19a4ba20dd4dc1a62c7ceadb94a` |
-| `@binary-balance/seshat-win32-x64` | `win32-x64` | [45596782625](https://github.com/Binary-Balance/seshat/actions/runs/45596782625), `windows-x64-package-proof` | `seshat-win32-x64-release.tgz` | 1,148,568 | `4ee90caba853300be464a8a0107e3b3e941bc55a27a84866a0ebf941b952cbc6` |
-| `@binary-balance/seshat-linux-x64-musl` | `linux-x64-musl` | [45596783522](https://github.com/Binary-Balance/seshat/actions/runs/45596783522), `alpine-prerequisites-x64` | `seshat-linux-x64-musl-release.tgz` | 1,240,665 | `0ee5c17f486d7f2a4053f91d73a37e8243b3411794833decf5e2cc8a070493c6` |
-| `@binary-balance/seshat-linux-arm64-musl` | `linux-arm64-musl` | [45596783522](https://github.com/Binary-Balance/seshat/actions/runs/45596783522), `alpine-prerequisites-arm64` | `seshat-linux-arm64-musl-release.tgz` | 1,167,916 | `5c8e30505a1aa60f68e4f19e099691c77731992cd83e831567a1ee27929975e7` |
-| `@binary-balance/seshat` | `universal` | [45596782624](https://github.com/Binary-Balance/seshat/actions/runs/45596782624), `linux-x64-package-proof` | `seshat-entry.tgz` | 6,840 | `9435de0f6970ea2d87fa61df59e67d0923a127630fa897bbb95c597da4441161` |
+| `@binary-balance/seshat-linux-x64` | `linux-x64` | [46358219443](https://github.com/Binary-Balance/seshat/actions/runs/46358219443), `linux-x64-package-proof` | `seshat-linux-x64-release.tgz` | 1,223,437 | `3c9a07c65be340bcf15e49d262e1662163bb9dd37718d24616d91d84edb5e06b` |
+| `@binary-balance/seshat-linux-arm64` | `linux-arm64` | [46358219495](https://github.com/Binary-Balance/seshat/actions/runs/46358219495), `linux-arm64-package-proof` | `seshat-linux-arm64-release.tgz` | 1,151,758 | `b95811e3fdb3520eceaa7eb3b8dbc21f211394e6b2f41e520b0e9a33145caf8a` |
+| `@binary-balance/seshat-darwin-x64` | `darwin-x64` | [46358219547](https://github.com/Binary-Balance/seshat/actions/runs/46358219547), `macos-x64-package-proof` | `seshat-darwin-x64-release.tgz` | 1,156,156 | `e7c037034ba778abb211f8f758896e50f596a5debb4d4e6222313df69de70110` |
+| `@binary-balance/seshat-darwin-arm64` | `darwin-arm64` | [46358219547](https://github.com/Binary-Balance/seshat/actions/runs/46358219547), `macos-arm64-package-proof` | `seshat-darwin-arm64-release.tgz` | 1,117,556 | `bd501f37a49db524e824d8e0521a8c3d8a7d07acaffa33e1fde6c9d8fd15a559` |
+| `@binary-balance/seshat-win32-x64` | `win32-x64` | [46358219676](https://github.com/Binary-Balance/seshat/actions/runs/46358219676), `windows-x64-package-proof` | `seshat-win32-x64-release.tgz` | 1,185,855 | `9ded43bd10b48244404c04a575188bf3b9ea228c1ff8ffbf9ed74747c64e1793` |
+| `@binary-balance/seshat-linux-x64-musl` | `linux-x64-musl` | [46358219553](https://github.com/Binary-Balance/seshat/actions/runs/46358219553), `alpine-prerequisites-x64` | `seshat-linux-x64-musl-release.tgz` | 1,278,541 | `a51e651bf9fea6f6c45ca075a66147c22b5250009543a46f6f01a97281ba791c` |
+| `@binary-balance/seshat-linux-arm64-musl` | `linux-arm64-musl` | [46358219553](https://github.com/Binary-Balance/seshat/actions/runs/46358219553), `alpine-prerequisites-arm64` | `seshat-linux-arm64-musl-release.tgz` | 1,199,013 | `5a1193904ac9aa4cdee26705c53687308ef1097c56514f3ef4c8de59b1bc7e41` |
+| `@binary-balance/seshat` | `universal` | [46358219443](https://github.com/Binary-Balance/seshat/actions/runs/46358219443), `linux-x64-package-proof` | `seshat-entry.tgz` | 6,841 | `3c3d79fad286d6508427d240d00407b934c30597d5ad01caa3ca8f1fbd1f07e9` |
 
 ## Canonical entry members
 
@@ -29,24 +29,24 @@ Reviewed head [0996b5401b7ae9cbdb73f8062a317692e8a65711](https://github.com/Bina
 | --- | ---: | --- | --- |
 | `package/bin/seshat.mjs` | 5,741 | `d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e` | `0755` |
 | `package/LICENSE` | 1,074 | `d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91` | `0644` |
-| `package/package.json` | 870 | `3f522940f6705b59a47bc6cd44d3930b09edfaa50564dc40697e64f6fdc0a323` | `0644` |
+| `package/package.json` | 870 | `2fce7512e29ca74ca86542a1729cc8d775223af6e87c46ab19dce00b1f62e12d` | `0644` |
 | `package/README.md` | 9,423 | `f515a0a5c59da18984fd2799651692788007bdc82a08da8324df02add25bcbfd` | `0644` |
 
 ## Native members
 
 | target | binary | `BUILD.json` | `package.json` | notices |
 | --- | --- | --- | --- | --- |
-| `linux-x64` | `package/bin/seshat`, 2,604,128 bytes, `f8f5a713d89aa1783598a571c31297094d689904ea488754821f014e1c891535`, `0755` | 9,953 bytes, `41cb2bd6244f8cd1b5eb18d5c6b308272fb7b40967cb8931e5e670c1ebdc1a52` | 498 bytes, `c856e3dcefc93d5e3547954b1d49582eb5f3559fc61e0f1fe81d74f02fa480a4` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
-| `linux-arm64` | `package/bin/seshat`, 2,310,864 bytes, `7e7edc1aaccd88416bba69b7de26519c4322e45ba6382d020b8273a173b34874`, `0755` | 9,428 bytes, `80e611f2dd7725263d7493967818e5797095407819714198302191ae02bd687a` | 504 bytes, `240164bfd46eaff1f44c134c503347f7ced78ddf3619b5007aac15fe5fc3cfab` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
-| `darwin-x64` | `package/bin/seshat`, 2,408,536 bytes, `faae6841b8a4fe15d8052fa0074fae1f0f6e9c25b99ed43011ff39c2472b24ae`, `0755` | 9,386 bytes, `f6ebfaad45d997ce568438b9cd438d54c5a6bd03ca09a12e29360c8b6a805d7d` | 472 bytes, `8d3f008833376f8fdfb8f73f39e2480281c4d4a2f550e1f32d8e14bcc5d982c0` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
-| `darwin-arm64` | `package/bin/seshat`, 2,306,976 bytes, `e73c6157f85c3c3b6417c627f88ba0c85caa623bb2ca101ecf9314965e51b3cd`, `0755` | 9,390 bytes, `c41a53c26efdbb97ee9454669fbb1aee34b82359ec117f7f121cc23c74d953e6` | 478 bytes, `4623629c4816d35e0160cc6f6f4b0cbe9162e8300b90858041c2995bf2178947` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
-| `win32-x64` | `package/bin/seshat.exe`, 2,738,688 bytes, `15669793a0abc68c568701c340c7b16e77588cb763622bb65643bf810c82d88d`, `0644` | 10,225 bytes, `8c8a77cf5103e5bf0d3f783ef1492369a40a16d44f3d89a5ad74ba08c1afa30a` | 473 bytes, `58a81030888383bc2f8e19030051654d9adf0aa088389ed8353fd0f56d638b3f` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
-| `linux-x64-musl` | `package/bin/seshat`, 2,675,352 bytes, `f07b6351d0bc1de5af3fca604f03268641a26049508e8add72f3f1543c952b4f`, `0755` | 14,517 bytes, `881d3553ba9b9b49181f23d72c7a09e59f87acdf871d22f194395ce2d1ea3be4` | 507 bytes, `46e175a1d3a8242b50c6dd5f94347d4a6ab5cd5045c7178757918755afdc1fac` | 2,103,056 bytes, `d8b1e857007b65345ac5690310188b6112bde332b81b1faf11c204d645aef927` |
-| `linux-arm64-musl` | `package/bin/seshat`, 2,363,528 bytes, `2ef2decdef4476ec23a0e3e368a601bf7158cecd9bf37f4a8416ef19f84add30`, `0755` | 14,519 bytes, `63cc86e75881856a59b54e4c4ef39af9b4a914f5db9d835099fafc285a4c8afb` | 513 bytes, `fb2ed98f33195a5b000d84d512b0c4af6fce66e798616f13bcd6e4c7b72f4bea` | 2,103,056 bytes, `d8b1e857007b65345ac5690310188b6112bde332b81b1faf11c204d645aef927` |
+| `linux-x64` | `package/bin/seshat`, 2,683,616 bytes, `21e0e7f356f4ce9a6c00ce715c139dabd04da74b71fef253c170492a114f3672`, `0755` | 9,971 bytes, `39881544cc543547f0659cbd44a832c407c6d90f26b6f800afc0d2c0fdd5ecb0` | 498 bytes, `44fdcf7c452b937a7f5ce40b535ee78faab9813aaab8ce636b348cf79d4c1a7b` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
+| `linux-arm64` | `package/bin/seshat`, 2,384,592 bytes, `1afe0b88803be5cb735bf45ffcbf7821bbd826a1b2a5061bdb1636d11c8dc161`, `0755` | 9,446 bytes, `a6f253ff5a2392c179207c87174c9b88f8e90e4a49ebee23573c9ee23a1feddd` | 504 bytes, `6cef5753a0a2025fe728a10eebe499733021460ec0993866b9fbbbbfe01d013c` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
+| `darwin-x64` | `package/bin/seshat`, 2,480,480 bytes, `990b94835800fda8fa6ac8899edf345d01b367a010c819b733c26102726a0169`, `0755` | 9,386 bytes, `0ea3364eb4a54a940fbfc87afe1eb5a5b433b60b78e3952b955635565f3bc07a` | 472 bytes, `e19270e1160d12f429041548bd323512093e877ecd798170497bbe7c4597a38b` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
+| `darwin-arm64` | `package/bin/seshat`, 2,375,296 bytes, `0fba9c4b9ec390ab3f16a0496f6557574fcc3edbb97c2d6b28689a71ac6747fa`, `0755` | 9,390 bytes, `5dc65ca7cc0b82e42f82735f26deff662535dbdbd063ba1670bb9429c3bd3615` | 478 bytes, `d91da0091c0b016913598fdd357b3f02113f9f79f483568b0db361eb26339938` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
+| `win32-x64` | `package/bin/seshat.exe`, 2,826,752 bytes, `cf4bee056d2f73cd85aefda40ea3ae59ed7359ee16e1166a6757bda37195ced6`, `0644` | 10,281 bytes, `fdbe3b04c9eca4a33ecc25d9c1001422ef33f4552d1d7abd47f616572eadbddf` | 473 bytes, `85b2a5ff0270480656e9c485564bef16c245420051a8c66c4dfe5fe7d3ecd508` | 2,057,917 bytes, `890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8` |
+| `linux-x64-musl` | `package/bin/seshat`, 2,753,208 bytes, `359cb7a1b776a1e884560745a2af23de11490e3914b45c882ac87ea3675cc2f2`, `0755` | 14,517 bytes, `8f32258660ee5a59e8dc3a4a6d044e02c94a1d8d4da88effa087fa65f078dc2d` | 507 bytes, `285484111c66a9742099cb8aa5a9074d76ad87d5bc2187bf604be517e275d223` | 2,103,056 bytes, `d8b1e857007b65345ac5690310188b6112bde332b81b1faf11c204d645aef927` |
+| `linux-arm64-musl` | `package/bin/seshat`, 2,429,064 bytes, `6b08bf0dcdcebb0878f03701d14c6e5d53de2f68156acf545d44a043da1898cd`, `0755` | 14,519 bytes, `3365880a1f39f54de91c9cd56fc647222a3a9193d2317f8d1cf7b0de4a01384b` | 513 bytes, `96a8f002318fc25dc27d5ea1593ccd478385afe3dee267ffcc033e423d168934` | 2,103,056 bytes, `d8b1e857007b65345ac5690310188b6112bde332b81b1faf11c204d645aef927` |
 
 ## Previous release comparison
 
-Previous version `0.18.0`.
+Previous version `0.19.0`.
 
 | check | matches previous release |
 | --- | --- |
@@ -65,7 +65,7 @@ Rust toolchain: `rustc 1.98.1 (48a229cea 2026-09-01)` → `rustc 1.98.1 (48a229c
 
 ## Windows runtime
 
-[Run 45596782671](https://github.com/Binary-Balance/seshat/actions/runs/45596782671) passed the runtime proof.
+[Run 46358219452](https://github.com/Binary-Balance/seshat/actions/runs/46358219452) passed the runtime proof.
 
 Scenarios: `baseline`, `timeout`, `overflow`, `leaderExit`, `leaderExitRepeat`, `consoleCancellation`.
 

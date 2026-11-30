@@ -1,0 +1,2211 @@
+{
+  "schemaVersion": 1,
+  "kind": "seshat-release-local-install-verification",
+  "status": "verified-exact-archive-installation-seven-hosts",
+  "final": true,
+  "capturedAt": "2026-11-30T08:26:51.138145+00:00",
+  "issueUrls": [
+    "https://github.com/Binary-Balance/seshat/issues/317"
+  ],
+  "pullRequestUrl": "https://github.com/Binary-Balance/seshat/pull/318",
+  "run": {
+    "id": 46374325055,
+    "html_url": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055",
+    "path": ".github/workflows/release-local-install.yml",
+    "head_branch": "codex/release-0.20.0",
+    "head_sha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+    "run_attempt": 1,
+    "event": "workflow_dispatch",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-11-30T07:31:01Z",
+    "updated_at": "2026-11-30T07:53:10Z"
+  },
+  "candidate": {
+    "packageVersion": "0.20.0",
+    "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+    "sourceTrees": {
+      "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+      "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+      "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+    },
+    "sourceRef": "refs/pull/318/merge",
+    "sourceCommitUrl": "https://github.com/Binary-Balance/seshat/commit/e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+    "directHead": "b9066e16b125b3c196344427f1364c3acb893256",
+    "directHeadUrl": "https://github.com/Binary-Balance/seshat/commit/b9066e16b125b3c196344427f1364c3acb893256",
+    "pullRequestUrl": "https://github.com/Binary-Balance/seshat/pull/318",
+    "rust": {
+      "version": "1.98.1",
+      "commit": "48a229ceaefd4985c50990b14116b6d856af0985"
+    },
+    "node": "24.20.0"
+  },
+  "audit": {
+    "path": "docs/research/release-notice-audit.json",
+    "atCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+    "sha256": "6ce41b7080baa5304abf2e05c9cc88b10dc1e3af641aa4c06512a0703e6b0efb",
+    "bytes": 78996
+  },
+  "sourceTreesIndependentlyResolved": {
+    "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf": {
+      "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+      "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+      "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+    },
+    "b9066e16b125b3c196344427f1364c3acb893256": {
+      "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+      "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+      "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+    },
+    "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c": {
+      "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+      "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+      "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+    }
+  },
+  "inspectedSourceBlobs": [
+    {
+      "path": ".github/workflows/release-local-install.yml",
+      "file": ".github__workflows__release-local-install.yml",
+      "blob": "a600b0b68686edf7328ffac5250a58fed30eb140",
+      "bytes": 8932,
+      "sha256": "12ade9676eaad1f36e8f6e476623e85b6dd744f674cbd77c0c800098adcfeced"
+    },
+    {
+      "path": "examples/verify.mjs",
+      "file": "examples__verify.mjs",
+      "blob": "a180c23cd5fe17975017a3b53c8afa819fd754e7",
+      "bytes": 26887,
+      "sha256": "f8a3d950785b5556605e6448cd96bb03ffb4005e04cc005d27ec3f13d591e6b4"
+    },
+    {
+      "path": "benchmarks/proofs/release-local-archive-stager.mjs",
+      "file": "benchmarks__proofs__release-local-archive-stager.mjs",
+      "blob": "53373a4f33e23ae391d328f68e3fbe2343256ab3",
+      "bytes": 14010,
+      "sha256": "8ccd7e969c173e2652efa925e7fd49735807b05dd6a8202bb4f2b62158ddd8c7"
+    },
+    {
+      "path": "benchmarks/proofs/release-targets.mjs",
+      "file": "benchmarks__proofs__release-targets.mjs",
+      "blob": "9d1ebf0306fd751710ef2436e6ead47c27cf138f",
+      "bytes": 3699,
+      "sha256": "927f0e4245493b6e0f7a2bce581fea6f6faa68776bf44be591e93dca01bf011d"
+    },
+    {
+      "path": "benchmarks/proofs/registry-install.mjs",
+      "file": "benchmarks__proofs__registry-install.mjs",
+      "blob": "f23ba82a2c98ac6266838af82a8bcdb563c38510",
+      "bytes": 16505,
+      "sha256": "bfb79a9e0a1e5c99cebc4eace9901d61ee5924d4255f5b40561485c5604af217"
+    },
+    {
+      "path": "benchmarks/proofs/alpine-release-consumer.sh",
+      "file": "benchmarks__proofs__alpine-release-consumer.sh",
+      "blob": "841e9e23fb428cde864b1570264aaab30213b81e",
+      "bytes": 2992,
+      "sha256": "2d632677532caa03fdb739ed36b14135af39b95aef11637d68bdd7ca2215f39a"
+    },
+    {
+      "path": "benchmarks/proofs/npm-publishing.mjs",
+      "file": "benchmarks__proofs__npm-publishing.mjs",
+      "blob": "a339f747ec80df42a113f3a97516478bab76451d",
+      "bytes": 19741,
+      "sha256": "ee630bf515890977eeeb3ecc779774c722ea17ace1057a19693f074e28e072d0"
+    },
+    {
+      "path": "docs/research/release-notice-audit.json",
+      "file": "docs__research__release-notice-audit.json",
+      "blob": "762fa1cc9b82264afb16bc73770109fc0f8eb34e",
+      "bytes": 78996,
+      "sha256": "6ce41b7080baa5304abf2e05c9cc88b10dc1e3af641aa4c06512a0703e6b0efb"
+    }
+  ],
+  "changesSinceAuditedDirectHead": [
+    "docs/research/release-notice-audit.json",
+    "docs/research/release-notice-audit.md"
+  ],
+  "verifierChangeSinceAuditedDirectHead": "No executable source changes; only the candidate release audit JSON and Markdown changed.",
+  "archives": [
+    {
+      "target": "linux-x64",
+      "package": "@binary-balance/seshat-linux-x64",
+      "version": "0.20.0",
+      "file": "linux-x64.tgz",
+      "bytes": 1223437,
+      "sha256": "3c9a07c65be340bcf15e49d262e1662163bb9dd37718d24616d91d84edb5e06b",
+      "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "binary": {
+        "sha256": "21e0e7f356f4ce9a6c00ce715c139dabd04da74b71fef253c170492a114f3672",
+        "bytes": 2683616
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "linux-arm64",
+      "package": "@binary-balance/seshat-linux-arm64",
+      "version": "0.20.0",
+      "file": "linux-arm64.tgz",
+      "bytes": 1151758,
+      "sha256": "b95811e3fdb3520eceaa7eb3b8dbc21f211394e6b2f41e520b0e9a33145caf8a",
+      "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "glibc"
+      ],
+      "binary": {
+        "sha256": "1afe0b88803be5cb735bf45ffcbf7821bbd826a1b2a5061bdb1636d11c8dc161",
+        "bytes": 2384592
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "darwin-x64",
+      "package": "@binary-balance/seshat-darwin-x64",
+      "version": "0.20.0",
+      "file": "darwin-x64.tgz",
+      "bytes": 1156156,
+      "sha256": "e7c037034ba778abb211f8f758896e50f596a5debb4d4e6222313df69de70110",
+      "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw==",
+      "os": [
+        "darwin"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "libc": null,
+      "binary": {
+        "sha256": "990b94835800fda8fa6ac8899edf345d01b367a010c819b733c26102726a0169",
+        "bytes": 2480480
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "darwin-arm64",
+      "package": "@binary-balance/seshat-darwin-arm64",
+      "version": "0.20.0",
+      "file": "darwin-arm64.tgz",
+      "bytes": 1117556,
+      "sha256": "bd501f37a49db524e824d8e0521a8c3d8a7d07acaffa33e1fde6c9d8fd15a559",
+      "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA==",
+      "os": [
+        "darwin"
+      ],
+      "cpu": [
+        "arm64"
+      ],
+      "libc": null,
+      "binary": {
+        "sha256": "0fba9c4b9ec390ab3f16a0496f6557574fcc3edbb97c2d6b28689a71ac6747fa",
+        "bytes": 2375296
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "win32-x64",
+      "package": "@binary-balance/seshat-win32-x64",
+      "version": "0.20.0",
+      "file": "win32-x64.tgz",
+      "bytes": 1185855,
+      "sha256": "9ded43bd10b48244404c04a575188bf3b9ea228c1ff8ffbf9ed74747c64e1793",
+      "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA==",
+      "os": [
+        "win32"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "libc": null,
+      "binary": {
+        "sha256": "cf4bee056d2f73cd85aefda40ea3ae59ed7359ee16e1166a6757bda37195ced6",
+        "bytes": 2826752
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "linux-x64-musl",
+      "package": "@binary-balance/seshat-linux-x64-musl",
+      "version": "0.20.0",
+      "file": "linux-x64-musl.tgz",
+      "bytes": 1278541,
+      "sha256": "a51e651bf9fea6f6c45ca075a66147c22b5250009543a46f6f01a97281ba791c",
+      "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "x64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "binary": {
+        "sha256": "359cb7a1b776a1e884560745a2af23de11490e3914b45c882ac87ea3675cc2f2",
+        "bytes": 2753208
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "linux-arm64-musl",
+      "package": "@binary-balance/seshat-linux-arm64-musl",
+      "version": "0.20.0",
+      "file": "linux-arm64-musl.tgz",
+      "bytes": 1199013,
+      "sha256": "5a1193904ac9aa4cdee26705c53687308ef1097c56514f3ef4c8de59b1bc7e41",
+      "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ==",
+      "os": [
+        "linux"
+      ],
+      "cpu": [
+        "arm64"
+      ],
+      "libc": [
+        "musl"
+      ],
+      "binary": {
+        "sha256": "6b08bf0dcdcebb0878f03701d14c6e5d53de2f68156acf545d44a043da1898cd",
+        "bytes": 2429064
+      },
+      "sourceCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf"
+    },
+    {
+      "target": "universal",
+      "package": "@binary-balance/seshat",
+      "version": "0.20.0",
+      "file": "entry.tgz",
+      "bytes": 6841,
+      "sha256": "3c3d79fad286d6508427d240d00407b934c30597d5ad01caa3ca8f1fbd1f07e9",
+      "integrity": "sha512-sSwvHeO/0fZQmbg5TyzYf/w7/PCFvDjga39dHytXG1JRzd9fs13nQvOtnXA0dIZya3jxxYwbRTXpX39sjs25Cw==",
+      "launcher": {
+        "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+        "bytes": 5741
+      }
+    }
+  ],
+  "hosts": [
+    {
+      "target": "linux-x64",
+      "jobId": 141698173722,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141698173722",
+      "jobName": "local-install (ubuntu-22.04, linux-x64, linux, x64)",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "linux",
+      "arch": "x64",
+      "expectedLibc": "glibc",
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": "linux-x64",
+        "platform": "linux",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "Linux",
+        "runnerArch": "X64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "local-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15355184903,
+        "name": "release-local-install-linux-x64",
+        "size_in_bytes": 8260311,
+        "digest": "sha256:e09a436ecad771f97d3d6ed2f4a660ef33f98b8a898413b735c50c47886bed5e",
+        "expired": false,
+        "created_at": "2026-11-30T07:34:33Z",
+        "expires_at": "2027-02-28T07:31:02Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15355184903",
+      "stagingReport": {
+        "bytes": 32306,
+        "sha256": "493ba844fe3aaef5e2fba1606d32b17b8a8f3379d1113a4abebde1da0a56dcfa"
+      },
+      "verifierReport": {
+        "bytes": 231568,
+        "sha256": "2ee7273c189b6ee1b861475970e5297777b25587cb930cd6f24051cc55aca2bd"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "x64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-linux-x64",
+          "path": "node_modules/@binary-balance/seshat-linux-x64/bin/seshat",
+          "sha256": "21e0e7f356f4ce9a6c00ce715c139dabd04da74b71fef253c170492a114f3672",
+          "bytes": 2683616
+        },
+        "launcher": {
+          "kind": "posix-bin-link",
+          "path": "node_modules/.bin/seshat",
+          "link": "../@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "docs/research/release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      }
+    },
+    {
+      "target": "linux-arm64",
+      "jobId": 141698174336,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141698174336",
+      "jobName": "local-install (ubuntu-22.04-arm, linux-arm64, linux, arm64)",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "linux",
+      "arch": "arm64",
+      "expectedLibc": "glibc",
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": "linux-arm64",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "Linux",
+        "runnerArch": "ARM64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "local-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15355299724,
+        "name": "release-local-install-linux-arm64",
+        "size_in_bytes": 8260293,
+        "digest": "sha256:606f9d2636949631962920988696501e285ab2ab7bda95cfe63f273b048a0970",
+        "expired": false,
+        "created_at": "2026-11-30T07:37:53Z",
+        "expires_at": "2027-02-28T07:31:02Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15355299724",
+      "stagingReport": {
+        "bytes": 32312,
+        "sha256": "049eb9d2ec63e7d6b42a1bd1a515208e497d21e9a3f47bd5a6e6a2fab67c772d"
+      },
+      "verifierReport": {
+        "bytes": 231475,
+        "sha256": "a901479396da4cf2945da82a8abde15d8703cb1ce21858b8c86bf6e269e6eb0f"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "arm64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-linux-arm64",
+          "path": "node_modules/@binary-balance/seshat-linux-arm64/bin/seshat",
+          "sha256": "1afe0b88803be5cb735bf45ffcbf7821bbd826a1b2a5061bdb1636d11c8dc161",
+          "bytes": 2384592
+        },
+        "launcher": {
+          "kind": "posix-bin-link",
+          "path": "node_modules/.bin/seshat",
+          "link": "../@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "docs/research/release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      }
+    },
+    {
+      "target": "darwin-x64",
+      "jobId": 141698174106,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141698174106",
+      "jobName": "local-install (macos-15-intel, darwin-x64, darwin, x64)",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "darwin",
+      "arch": "x64",
+      "expectedLibc": null,
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": "darwin-x64",
+        "platform": "darwin",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "macOS",
+        "runnerArch": "X64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "local-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15355659839,
+        "name": "release-local-install-darwin-x64",
+        "size_in_bytes": 8260535,
+        "digest": "sha256:453e7727e2b6f9a65e5ece8844beb9ace07b99e49b0f17750ef9722d4382fea6",
+        "expired": false,
+        "created_at": "2026-11-30T07:46:27Z",
+        "expires_at": "2027-02-28T07:31:02Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15355659839",
+      "stagingReport": {
+        "bytes": 32308,
+        "sha256": "b38c50f14ce1078a9f9e68d6a0054e2a3d4c0812b4c55a9dce6cf649dfbd5efc"
+      },
+      "verifierReport": {
+        "bytes": 232908,
+        "sha256": "bcac44fe7f4a930d88c7111b5e6870eb15397e9b7f43f430561eeae77ae91265"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "darwin",
+          "arch": "x64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-darwin-x64",
+          "path": "node_modules/@binary-balance/seshat-darwin-x64/bin/seshat",
+          "sha256": "990b94835800fda8fa6ac8899edf345d01b367a010c819b733c26102726a0169",
+          "bytes": 2480480
+        },
+        "launcher": {
+          "kind": "posix-bin-link",
+          "path": "node_modules/.bin/seshat",
+          "link": "../@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "docs/research/release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      }
+    },
+    {
+      "target": "darwin-arm64",
+      "jobId": 141698174429,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141698174429",
+      "jobName": "local-install (macos-15, darwin-arm64, darwin, arm64)",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "darwin",
+      "arch": "arm64",
+      "expectedLibc": null,
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": "darwin-arm64",
+        "platform": "darwin",
+        "arch": "arm64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "macOS",
+        "runnerArch": "ARM64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "local-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15355583898,
+        "name": "release-local-install-darwin-arm64",
+        "size_in_bytes": 8260437,
+        "digest": "sha256:f473e46510a787627cd1ebe795346da7972e73f3e9cb3735df1151e308de5418",
+        "expired": false,
+        "created_at": "2026-11-30T07:39:37Z",
+        "expires_at": "2027-02-28T07:31:02Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15355583898",
+      "stagingReport": {
+        "bytes": 32314,
+        "sha256": "c81c56bf46c7d0164ae7b69682a49e3415f6bedb85dc77cc8f9cc1b7fc4b6556"
+      },
+      "verifierReport": {
+        "bytes": 232709,
+        "sha256": "2454d2ec804ed0851cef0099565100b207353c8dde899388e24b86ade808556d"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "darwin",
+          "arch": "arm64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-darwin-arm64",
+          "path": "node_modules/@binary-balance/seshat-darwin-arm64/bin/seshat",
+          "sha256": "0fba9c4b9ec390ab3f16a0496f6557574fcc3edbb97c2d6b28689a71ac6747fa",
+          "bytes": 2375296
+        },
+        "launcher": {
+          "kind": "posix-bin-link",
+          "path": "node_modules/.bin/seshat",
+          "link": "../@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "docs/research/release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      }
+    },
+    {
+      "target": "win32-x64",
+      "jobId": 141698174139,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141698174139",
+      "jobName": "local-install (windows-2022, win32-x64, win32, x64)",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "win32",
+      "arch": "x64",
+      "expectedLibc": null,
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": "win32-x64",
+        "platform": "win32",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "Windows",
+        "runnerArch": "X64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "local-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15357210736,
+        "name": "release-local-install-win32-x64",
+        "size_in_bytes": 8261183,
+        "digest": "sha256:9b613a41bbeec2c7b5701be0454cc0b73b32d8283e860ca925c734671d0b686b",
+        "expired": false,
+        "created_at": "2026-11-30T07:53:05Z",
+        "expires_at": "2027-02-28T07:31:02Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15357210736",
+      "stagingReport": {
+        "bytes": 32294,
+        "sha256": "34004ca3ff2b27f985bfe1bd114354054507844a04dc623bd2eddcf107563bc8"
+      },
+      "verifierReport": {
+        "bytes": 241609,
+        "sha256": "224a4180dea7068b75f53d0f4151cf77f9cd45135a7b335d4003989c85a7605b"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "win32",
+          "arch": "x64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-win32-x64",
+          "path": "node_modules/@binary-balance/seshat-win32-x64/bin/seshat.exe",
+          "sha256": "cf4bee056d2f73cd85aefda40ea3ae59ed7359ee16e1166a6757bda37195ced6",
+          "bytes": 2826752
+        },
+        "launcher": {
+          "kind": "windows-npm-shim",
+          "path": "node_modules/.bin/seshat.cmd",
+          "sha256": "1191b67f67135ddf57b4d2345906de34e8c51fc8ed160ea78c4ccf54fb3b7056",
+          "bytes": 342
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      }
+    },
+    {
+      "target": "linux-x64-musl",
+      "jobId": 141699745423,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141699745423",
+      "jobName": "Alpine x64 consumption",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "linux",
+      "arch": "x64",
+      "expectedLibc": "musl",
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": null,
+        "platform": "linux",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "Linux",
+        "runnerArch": "X64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "alpine-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15355852867,
+        "name": "release-local-install-linux-x64-musl",
+        "size_in_bytes": 8260174,
+        "digest": "sha256:2f9c8be64c110f476f033602198f3cfd43dca6673dddac69dbe3200cdc7d927f",
+        "expired": false,
+        "created_at": "2026-11-30T07:37:51Z",
+        "expires_at": "2026-12-30T07:37:49Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15355852867",
+      "stagingReport": {
+        "bytes": 32300,
+        "sha256": "e964bea55a138435e5be6b4085728bb45735875814bd19e50f61cbe6699960dc"
+      },
+      "verifierReport": {
+        "bytes": 227423,
+        "sha256": "a05086ef8fb90aa692fa269f1fb36d4d045d27f9188f6b043727772d5d3e20ff"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "x64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-linux-x64-musl",
+          "path": "node_modules/@binary-balance/seshat-linux-x64-musl/bin/seshat",
+          "sha256": "359cb7a1b776a1e884560745a2af23de11490e3914b45c882ac87ea3675cc2f2",
+          "bytes": 2753208
+        },
+        "launcher": {
+          "kind": "posix-bin-link",
+          "path": "node_modules/.bin/seshat",
+          "link": "../@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "docs/research/release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      },
+      "alpineConsumer": {
+        "image": "alpine@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395",
+        "nodeArchiveSha256": "4d2838775b7cf4f9641c3a22e3ef6e591a62ed7192381c933204db6aaa270c3b",
+        "nodeArchiveChecksumLog": "OK",
+        "rustGuard": "consumer script rejects rustc or cargo on PATH before installation",
+        "libcGuard": "successful validateHost call identifies exactly one libc and requires musl"
+      }
+    },
+    {
+      "target": "linux-arm64-musl",
+      "jobId": 141699745382,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/job/141699745382",
+      "jobName": "Alpine arm64 consumption",
+      "conclusion": "success",
+      "runAttempt": 1,
+      "headSha": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+      "platform": "linux",
+      "arch": "arm64",
+      "expectedLibc": "musl",
+      "node": "v24.20.0",
+      "npm": "11.19.0",
+      "stagingHost": {
+        "expectedTarget": null,
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "v24.20.0",
+        "npm": "11.19.0",
+        "runnerOs": "Linux",
+        "runnerArch": "ARM64",
+        "repository": "Binary-Balance/seshat",
+        "workflow": "Release local install",
+        "job": "alpine-install",
+        "runId": "46374325055"
+      },
+      "artifact": {
+        "id": 15355653468,
+        "name": "release-local-install-linux-arm64-musl",
+        "size_in_bytes": 8260101,
+        "digest": "sha256:b813febbc4fa466c4d43ce105aec69623ac3674f1098a5273a56392ba22e8747",
+        "expired": false,
+        "created_at": "2026-11-30T07:38:52Z",
+        "expires_at": "2026-12-30T07:38:51Z"
+      },
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/46374325055/artifacts/15355653468",
+      "stagingReport": {
+        "bytes": 32304,
+        "sha256": "d9ca28954eef8fa51fd4bbe6c033fc9d25b864e222704fe853d97d888dd0ce8c"
+      },
+      "verifierReport": {
+        "bytes": 227461,
+        "sha256": "bbef977c3211c0e5d40836c1249bae78dc0217682972a11d46ed31f66048143a"
+      },
+      "sourceEquivalence": {
+        "candidateCommit": "e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf",
+        "checkoutCommit": "73120bb64d5c7ea9f840a467d0cbb54dc3a8582c",
+        "paths": [
+          "crates",
+          "packages",
+          "packaging"
+        ],
+        "changed": [],
+        "sourceTrees": {
+          "crates": "586bbdf9e9287cb347c5a15f5469fa2a076d9c33",
+          "packages": "5ad3915e1bd1fa2d5d903328fcad342451c166a3",
+          "packaging": "65aa69f1a323cc8370fa2db58678d35b87c01430"
+        }
+      },
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "arm64"
+        },
+        "optionalLock": [
+          {
+            "package": "@binary-balance/seshat-linux-x64",
+            "resolved": "file:vendor/seshat/linux-x64.tgz",
+            "integrity": "sha512-HlG2Xzo5LM98plnwcwdCfs/EARTvmYE0bpUUCw1Ag7xkPSF96VtzK+Rfg2I5iypiICtnyMvYyHT5q0Fmk4CQ6g=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64",
+            "resolved": "file:vendor/seshat/linux-arm64.tgz",
+            "integrity": "sha512-2OEvHBXyBt1/oqkOSlHkoQBAfpf4EchPX5ygBN4Xo5ppnAmJx+n+bTbkvAGrwu8cLNXa+zPXwdYIx/NZ3YxPGw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-x64",
+            "resolved": "file:vendor/seshat/darwin-x64.tgz",
+            "integrity": "sha512-sEz9SLYztU1WnGfxfWfVaTlRiD87Roa6O+KzDTVuPKh9VVBBxTgHVsWu+MdM5lZUe7MACkzmeg4K/iiohp4ykw=="
+          },
+          {
+            "package": "@binary-balance/seshat-darwin-arm64",
+            "resolved": "file:vendor/seshat/darwin-arm64.tgz",
+            "integrity": "sha512-9+2oNt11NlVvzwFg49tHqoR16sPyoYd5xbP+vaC6My7ertDFxRZs1CZhYXc8ElZEXohLVuWpxPJq0ZSSLXaeLA=="
+          },
+          {
+            "package": "@binary-balance/seshat-win32-x64",
+            "resolved": "file:vendor/seshat/win32-x64.tgz",
+            "integrity": "sha512-Ld7EjsZW7BV61O6G8HcG0U0iXDlSFUzFjoLDlTw0D8j32RelJARb7bf4Q4fO2FiFxcd1/cx7jVDf7wgjdfI9OA=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-x64-musl",
+            "resolved": "file:vendor/seshat/linux-x64-musl.tgz",
+            "integrity": "sha512-nLt9aR7puGH3lqxNlZYBOgXE00E0L6NqzmxL4ebpbNQTRxwu4CmeQAiIzIyzn1YC7THKvCqUm8gcqNu4IljkuQ=="
+          },
+          {
+            "package": "@binary-balance/seshat-linux-arm64-musl",
+            "resolved": "file:vendor/seshat/linux-arm64-musl.tgz",
+            "integrity": "sha512-bvhs706+oekjRRDDP8Ziw0hEiLraHoi2U+Bb5/Xd1ogV05F2ez2/q+UGMD6ZJrp9YQJ7tmJLPqUF8Zcqn8riFQ=="
+          }
+        ],
+        "native": {
+          "package": "@binary-balance/seshat-linux-arm64-musl",
+          "path": "node_modules/@binary-balance/seshat-linux-arm64-musl/bin/seshat",
+          "sha256": "6b08bf0dcdcebb0878f03701d14c6e5d53de2f68156acf545d44a043da1898cd",
+          "bytes": 2429064
+        },
+        "launcher": {
+          "kind": "posix-bin-link",
+          "path": "node_modules/.bin/seshat",
+          "link": "../@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "path": "node_modules/@binary-balance/seshat/bin/seshat.mjs",
+          "sha256": "d2a75ed6cd7055125f153a8c3eab769ff2f220c171e6d7105fe226e58530f84e",
+          "bytes": 5741
+        }
+      },
+      "stagingManifestPath": "docs/research/release-notice-audit.json",
+      "archivesChecked": 8,
+      "examples": {
+        "node": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/rules.ts"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "jest-expo": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/status.tsx"
+          ],
+          "mutation": {
+            "planned": 4,
+            "killed": 3,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 75
+          }
+        },
+        "vitest": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "src/server.ts",
+            "src/tempo.ts",
+            "src/view.tsx"
+          ],
+          "mutation": {
+            "planned": 6,
+            "killed": 5,
+            "survived": 1,
+            "unresolved": 0,
+            "score": 83.33333333333334
+          }
+        },
+        "workspaces": {
+          "complete": true,
+          "toolVersion": "0.20.0",
+          "workers": {
+            "one": 1,
+            "two": 2,
+            "parity": true
+          },
+          "scope": [
+            "packages/rules/index.ts",
+            "src/compare.ts"
+          ],
+          "mutation": {
+            "planned": 2,
+            "killed": 2,
+            "survived": 0,
+            "unresolved": 0,
+            "score": 100
+          }
+        }
+      },
+      "thresholds": {
+        "equality": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 2,
+              "metric": "maxCrap",
+              "state": "passed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "passed"
+        },
+        "failure": {
+          "checks": [
+            {
+              "actual": 2,
+              "limit": 1.999,
+              "metric": "maxCrap",
+              "state": "failed"
+            },
+            {
+              "actual": 75,
+              "limit": 75,
+              "metric": "minMutationScore",
+              "state": "passed"
+            }
+          ],
+          "state": "failed"
+        },
+        "incomplete": {
+          "checks": [],
+          "state": "incomplete"
+        }
+      },
+      "alpineConsumer": {
+        "image": "alpine@sha256:260479a1cfaf304c4c20da7f8405d3ce313513dcd534bb743257bdd2fe0f3e2d",
+        "nodeArchiveSha256": "a69814558043c55e7a86d7ab24ba0a2da6c8f9106ba75d54f7ee9982a4635c85",
+        "nodeArchiveChecksumLog": "OK",
+        "rustGuard": "consumer script rejects rustc or cargo on PATH before installation",
+        "libcGuard": "successful validateHost call identifies exactly one libc and requires musl"
+      }
+    }
+  ],
+  "checks": {
+    "liveRunAndAttemptMetadata": true,
+    "sevenConsumerJobsSucceeded": true,
+    "releaseSetJobSucceeded": true,
+    "sevenLiveArtifactMetadataAndZipDigests": true,
+    "fiftySixActualArchivesMatchAudit": true,
+    "eightPositivePackageIdentities": true,
+    "allNativeBinaryAndProvenanceFileIdentities": true,
+    "sourceTreeEquivalence": true,
+    "thirtyFiveNormalExampleAssessments": true,
+    "thirtyFiveRecordedWorkerParityResults": true,
+    "allRecordedOptionalLocksMatchArchiveIntegrities": true,
+    "sevenInstalledNativeBinariesAndEntryLaunchersMatchArchives": true
+  },
+  "method": [
+    "Fetched current GitHub run, attempt-1 jobs, artifact list, each artifact metadata and all seven ZIP byte streams through the authenticated read-only API; checked ZIP size and SHA-256 against GitHub metadata.",
+    "Read all 56 retained tgz byte streams directly inside the ZIPs; checked size/SHA-256 against the fixed-head committed audit, and SHA-512 against staging verifier inventories and installed optional lock records.",
+    "Read package manifests and native BUILD/package-manifest/binary/notice members; checked positive names, versions, OS/CPU/libc, provenance byte lengths, SHA-256 and modes. Independently resolved the three audited Git trees at candidate merge, direct head and consumer checkout.",
+    "Checked each normal example report against the expected source scopes, function assessments, mutation counts and toolVersion 0.20.0; checked worker 1/2 parity records, phase-completion logs, thresholds and successful identity steps.",
+    "Inspected fixed-head workflow and verifier source to identify assertions whose raw inputs are not retained; checked Alpine job logs for pinned image digests and Node download checksum success."
+  ],
+  "limits": [
+    "This is retained-evidence verification, not an independent rerun of seven operating systems.",
+    "Raw workers=2 assessment JSON, installed project package.json/package-lock.json, installed directories, Windows shim bytes and raw threshold assessment reports are not retained. Worker parity, root dependency/optional flags, exclusive native selection, package versions, source/link preservation and exit codes are supported by inspected verifier assertions completing successfully; the retained normal reports, threshold quality objects, optional-lock summaries and binary hashes were checked directly. Windows shim hash/size are retained, but its bytes are unavailable for independent identity reconstruction.",
+    "Staging for Alpine runs on the Linux runner before Docker; expectedTarget is null there. The consumption job runs in the pinned native Alpine image, validates the musl runtime before verification, and rejects rustc/cargo on PATH. Reports do not contain a separate libc or complete installed-tool inventory.",
+    "The Windows staging manifest field contains only release-notice-audit.json because its path-portability fallback keeps the basename; candidate, coordinates, source trees and all archive hashes still match the fixed-head committed audit.",
+    "The audited package builds use merge commit e7fd968c93c47469fdd4f69e7b8a07f7c2f128cf from direct head b9066e16b125b3c196344427f1364c3acb893256. Consumption uses 73120bb64d5c7ea9f840a467d0cbb54dc3a8582c; crates/packages/packaging source-tree equivalence is independently checked, and only the candidate release audit JSON and Markdown changed since direct head.",
+    "No npm registry installation or publication was performed. These results do not establish current browser CI success, merge readiness, support for other versions/runtimes, or npm registry availability."
+  ],
+  "retainedEvidence": {
+    "directory": "work/release-0.20.0/install",
+    "verifier": "verify.py",
+    "run": "run.json",
+    "attemptJobs": "jobs.json",
+    "artifactList": "artifacts.json",
+    "artifactZipPattern": "release-local-install-<target>.zip",
+    "artifactMetadataPattern": "release-local-install-<target>.metadata.json",
+    "extractedReportPattern": "<target>/{archive-staging.json,verifier.json,verifier.log}",
+    "sourceManifest": "sources.json",
+    "workflowLogs": {
+      "file": "workflow-logs.zip",
+      "bytes": 161145,
+      "sha256": "a0f1cbeb392c5e222dcaf8ce5daef52796db1f8c2e166ecb87e3f7bd5085a5af"
+    }
+  },
+  "validation": {
+    "passed": true,
+    "errors": []
+  }
+}

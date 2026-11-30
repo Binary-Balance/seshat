@@ -1,7 +1,7 @@
 # npm publication runbook
 
-This runbook covers the six existing public packages in the `binary-balance`
-npm organisation:
+This runbook covers eight public packages in the `binary-balance`
+npm organisation from version 0.19.0:
 
 * `@binary-balance/seshat`
 * `@binary-balance/seshat-linux-x64`
@@ -10,21 +10,17 @@ npm organisation:
 * `@binary-balance/seshat-darwin-arm64`
 * `@binary-balance/seshat-win32-x64`
 
-Releases from `0.19.0`, including prereleases, require two more native packages:
-
 * `@binary-balance/seshat-linux-x64-musl`
 * `@binary-balance/seshat-linux-arm64-musl`
 
-Both new names returned HTTP 404 on 2026-11-24. Their first publication and
-trusted-publisher setup remain preparation work; this tooling change does not
-publish them or establish Alpine support in a shipped release. The historical
-`0.18.0` six-package audit is preserved
-unchanged as [JSON](releases/0.18.0-audit.json) and
-[Markdown](releases/0.18.0-audit.md). Source version
-[0.19.0](releases/0.19.0.md) is in preparation and remains unpublished; its
-[exact-archive audit](research/release-notice-audit.md) now records all eight
-prepared archives. Older releases keep their complete six-package
-sets; `0.19.0` and newer require all eight.
+All eight names were published in [0.19.0](releases/0.19.0.md) and have
+configured trusted publishers. That release's audit is preserved as
+[JSON](releases/0.19.0-audit.json) and
+[Markdown](releases/0.19.0-audit.md). The
+[0.20.0 candidate](releases/0.20.0.md) is in preparation. The
+[current audit](research/release-notice-audit.md) records the most recently
+audited archives; verify its candidate version before using it.
+Releases before 0.19.0 keep their complete six-package sets.
 Experimental `0.18.0` CI archives with eight manifests are source proof inputs,
 not approved `0.18.0` publication inputs. The stager and publisher reject them
 as release audits.

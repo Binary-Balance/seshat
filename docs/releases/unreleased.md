@@ -1,6 +1,5 @@
 # Unreleased changes
 
-Changes since [Seshat 0.19.0](0.19.0.md).
-
-- Optional [history ranking](../configuration.md#history-ranking) shows source
-  files with more Git changes first without affecting assessments or thresholds.
+[Seshat 0.20.0](0.20.0.md) is in preparation after [0.19.0](0.19.0.md).
+The candidate adds optional file-level Git history ranking. Exact archive
+verification and release acceptance remain pending.
