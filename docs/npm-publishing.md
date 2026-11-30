@@ -181,8 +181,8 @@ repeat the affected checks and obtain approval of the updated release.
 
 ## Trusted publishers already configured
 
-The six existing package names already have a GitHub Actions trusted publisher.
-The configuration for each existing package is:
+All eight package names have a GitHub Actions trusted publisher. The two musl
+names were configured for the approved 0.19.0 release. The configuration is:
 
 | Field | Value |
 | --- | --- |
@@ -193,17 +193,18 @@ The configuration for each existing package is:
 
 Direct `npm publish` is enabled and the environment is blank. The repository
 has no GitHub environment, so the workflow does not rely on an approval gate.
-The existing package names and their published rc.1 versions supplied the
+The original six package names and their published rc.1 versions supplied the
 initial package records; later versions use these trusted publishers directly.
 
-The new musl names need a separate first-publication plan before this workflow
-can publish all eight packages. [`npm trust` requires an existing package][npm-trust].
-[Staged publishing][staged-publishing] also writes to the public registry: for a
-new name it creates a public `0.0.0-stage` placeholder. It is not read-only name
-reservation. No bootstrap route has been selected or authorised here. Resolve
-package creation and publisher setup with the maintainer, including any public
-placeholder writes, before enabling the first eight-package publication.
-The existing final prepared-release approval checkpoint still applies.
+The maintainer approved first-package setup for the two musl names, including
+public `0.0.0-stage` placeholders, before 0.19.0 publication. Future versions
+use their configured publishers directly. [`npm trust` requires an existing
+package][npm-trust]. For any future new name, [staged publishing][staged-publishing]
+creates a public placeholder. Rejecting the last private staged version can
+remove that placeholder; retain a separate private bootstrap version until
+the real release is public, then reject it. Never approve bootstrap contents.
+Obtain approval for any new public placeholder writes and the prepared release
+before publication. No changes to the existing six publishers were needed.
 
 npm also requires each package's `repository.url` to exactly identify this
 GitHub repository before it will accept a GitHub trusted publish. Archives from
