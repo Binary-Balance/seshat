@@ -21,7 +21,7 @@ Rust 1.98.1 embeds patched musl 1.2.5, LLVM libunwind and startup objects; the
 linked inputs and notices. The host's APK musl version is not the embedded
 runtime version. These experimental 0.18.0 archives establish prerequisites;
 they are not approved release inputs. The
-[release audit](research/release-notice-audit.md) records the exact 0.19.0
+[release audit](releases/0.19.0-audit.md) records the exact 0.19.0
 archives. Both musl packages now have trusted publishers, and all eight
 approved archives are published. The [seven-host registry installation run](https://github.com/Binary-Balance/seshat/actions/runs/46328066745)
 passed, including native Alpine consumption without Rust. The

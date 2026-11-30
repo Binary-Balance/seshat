@@ -1,6 +1,6 @@
 # Seshat release packaging
 
-The release crate in `crates/seshat/Cargo.toml` owns version `0.19.0`.
+The release crate in `crates/seshat/Cargo.toml` owns version `0.20.0`.
 Packaging reads its literal `[package].version`; workspace inheritance is not
 supported. Dependency versions cannot supply a missing package version.
 `pack.mjs` builds one native payload for the current platform. `release.mjs`
@@ -66,7 +66,7 @@ The deterministic native archive is also the standalone route. Extract it
 under a disposable directory and run `bin/seshat` directly; no npm install or
 compiler is needed at runtime.
 
-For unpublished Alpine x64 and ARM64 payloads, run
+For Alpine x64 and ARM64 payloads, run
 `node packaging/pack.mjs --native-musl` in the pinned native Alpine 3.24.2 /
 Rust 1.98.1 environment in the [Alpine protocol](../docs/alpine-prerequisites.md).
 The targets are `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`.
@@ -85,11 +85,11 @@ Pass one built binary per target to produce packed entry and native archives:
 
 ```sh
 node packaging/release.mjs \
-  --output work/release-0.19.0 \
+  --output work/release-0.20.0 \
   --binary linux-x64=/absolute/path/to/seshat \
   --build-info linux-x64=/absolute/path/to/BUILD.json \
   --notices linux-x64=/absolute/path/to/THIRD_PARTY_NOTICES.txt \
-  --manifest work/release-0.19.0/release.json
+  --manifest work/release-0.20.0/release.json
 ```
 
 Each supplied binary requires its packer's `BUILD.json` and
@@ -147,8 +147,8 @@ and that cache are prerequisites for the offline step.
 
 ```sh
 node benchmarks/proofs/npm-package.mjs \
-  work/release-0.19.0/binary-balance-seshat-0.19.0.tgz \
-  work/release-0.19.0/binary-balance-seshat-linux-x64-0.19.0.tgz
+  work/release-0.20.0/binary-balance-seshat-0.20.0.tgz \
+  work/release-0.20.0/binary-balance-seshat-linux-x64-0.20.0.tgz
 ```
 
 The standalone, lifecycle and runner proofs remain separate native evidence.

@@ -4,9 +4,9 @@ This records the agreed first-release design. Concrete configuration fields,
 supported version ranges and execution details must be verified during
 implementation; changes to these design choices require renewed discussion.
 
-The [draft 0.19.0 release](releases/0.19.0.md) prepares Alpine x64/ARM64
-support after the original five-host release. It remains unpublished and
-requires its own exact-archive and platform acceptance evidence.
+The published [0.19.0 release](releases/0.19.0.md) adds Alpine x64/ARM64
+support after the original five-host release. The
+[0.20.0 candidate](releases/0.20.0.md) prepares optional Git history ranking.
 
 ## First release
 
