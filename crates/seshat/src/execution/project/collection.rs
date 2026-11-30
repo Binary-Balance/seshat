@@ -2834,9 +2834,6 @@ impl CapturedProject {
         }
         result["phaseTimings"]["cleanupMs"] =
             json!(cleanup_started.elapsed().as_secs_f64() * 1000.0);
-        if let Some(ranking) = self.history_ranking {
-            ranking.present(&mut result);
-        }
         progress.phase(format_args!(
             "assessment finished: complete={}",
             result["complete"]

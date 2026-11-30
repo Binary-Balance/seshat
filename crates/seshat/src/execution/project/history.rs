@@ -1,7 +1,8 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
+    fs,
     path::{Path, PathBuf},
     process::Command,
     time::{Duration, Instant},
@@ -18,7 +19,7 @@ fn default_window() -> u32 {
     100
 }
 
-pub(super) struct Ranking {
+pub(crate) struct Ranking {
     window: u32,
     evidence: Result<Evidence, &'static str>,
 }
@@ -103,6 +104,10 @@ fn read_history(
         }
     }
 
+    let (listed, tree) = run(&["ls-tree", "--name-only", "-r", "-z", commit, "--"])?;
+    if !listed {
+        return Err(failed);
+    }
     let (listed, paths) = run(&[
         "log",
         "--first-parent",
@@ -129,18 +134,13 @@ fn read_history(
     if !listed {
         return Err(failed);
     }
-    let source_paths: Vec<_> = sources
-        .iter()
-        .map(|(path, _)| Ok((super::stable_path(path), git_path(root, path)?)))
-        .collect::<Result<_, &'static str>>()?;
+    let source_paths = history_paths(root, sources, &tree);
     let mut changes: HashMap<_, _> = source_paths
         .iter()
         .map(|(_, path)| (path.as_str(), 0))
         .collect();
-    for bytes in paths.split(|byte| *byte == 0) {
-        if let Ok(path) = std::str::from_utf8(bytes)
-            && let Some(count) = changes.get_mut(path)
-        {
+    for path in git_paths(&paths) {
+        if let Some(count) = changes.get_mut(path) {
             *count += 1;
         }
     }
@@ -158,18 +158,69 @@ fn is_commit_id(id: &str) -> bool {
     matches!(id.len(), 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn git_path(_root: &Path, path: &Path) -> Result<String, &'static str> {
-    // A configured prefix can use different case from the tracked path on Windows.
-    #[cfg(windows)]
-    {
-        let failed = "could not resolve a source path for Git history";
-        let actual = std::fs::canonicalize(_root.join(path)).map_err(|_| failed)?;
-        let relative = super::relative_path(_root, &actual).ok_or(failed)?;
-        super::validate_path(&relative).map_err(|_| failed)?;
-        Ok(super::stable_path(&relative))
+fn git_paths(bytes: &[u8]) -> impl Iterator<Item = &str> {
+    bytes
+        .split(|byte| *byte == 0)
+        .filter(|path| !path.is_empty())
+        .filter_map(|path| std::str::from_utf8(path).ok())
+}
+
+fn history_paths(root: &Path, sources: &[(PathBuf, String)], tree: &[u8]) -> Vec<(String, String)> {
+    let tracked: HashSet<_> = git_paths(tree).collect();
+    let mut aliases = HashMap::new();
+    for &path in &tracked {
+        aliases
+            .entry(path.to_ascii_lowercase())
+            .and_modify(|alias| *alias = None)
+            .or_insert(Some(path));
     }
-    #[cfg(not(windows))]
-    Ok(super::stable_path(path))
+    sources
+        .iter()
+        .map(|(path, _)| {
+            let report = super::stable_path(path);
+            // Match aliases to HEAD spelling so case-only renames keep distinct histories.
+            let git = if tracked.contains(report.as_str()) {
+                report.as_str()
+            } else {
+                aliases
+                    .get(&report.to_ascii_lowercase())
+                    .copied()
+                    .flatten()
+                    .filter(|candidate| same_case_path(root, path, Path::new(candidate)))
+                    .unwrap_or(report.as_str())
+            };
+            let git = git.to_owned();
+            (report, git)
+        })
+        .collect()
+}
+
+fn same_case_path(root: &Path, report: &Path, tracked: &Path) -> bool {
+    let mut parent = root.to_path_buf();
+    for (left, right) in report.iter().zip(tracked.iter()) {
+        if left != right {
+            if !parent.join(left).exists() || !parent.join(right).exists() {
+                return false;
+            }
+            let Ok(entries) = fs::read_dir(&parent) else {
+                return false;
+            };
+            // An insensitive directory can resolve both spellings with a single entry.
+            let mut exact_names = 0;
+            for entry in entries {
+                let Ok(entry) = entry else { return false };
+                let name = entry.file_name();
+                if name == left || name == right {
+                    exact_names += 1;
+                    if exact_names == 2 {
+                        return false;
+                    }
+                }
+            }
+        }
+        parent.push(left);
+    }
+    true
 }
 
 fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>), &'static str> {
@@ -221,7 +272,7 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
 }
 
 impl Ranking {
-    pub(super) fn present(self, result: &mut Value) {
+    pub(crate) fn present(self, result: &mut Value) {
         let evidence = match self.evidence {
             Ok(evidence) => evidence,
             Err(reason) => {
@@ -253,7 +304,6 @@ mod tests {
     use crate::execution::project::{
         AssessmentMode, CapturedProject, comparable_path, tests::Fixture,
     };
-    use std::fs;
 
     #[test]
     fn history_ranking_uses_the_repository_without_changing_the_assessment() {
@@ -309,13 +359,22 @@ mod tests {
         let repository = &fixture._directory.0;
         fs::remove_file(fixture.project.join(".git/config")).unwrap();
         fs::remove_dir(fixture.project.join(".git")).unwrap();
+        git(repository, &["init", "--initial-branch=main"]);
         let config_path = fixture.project.join("seshat.json");
         let assess = |config: &Value| {
             fs::write(&config_path, serde_json::to_vec(config).unwrap()).unwrap();
-            CapturedProject::capture(&config_path, &fixture.scratch, Some(AssessmentMode::Crap))
-                .unwrap()
-                .assess(AssessmentMode::Crap, false)
-                .unwrap()
+            let mut project = CapturedProject::capture(
+                &config_path,
+                &fixture.scratch,
+                Some(AssessmentMode::Crap),
+            )
+            .unwrap();
+            let ranking = project.take_history_ranking();
+            let mut result = project.assess(AssessmentMode::Crap, false).unwrap();
+            if let Some(ranking) = ranking {
+                ranking.present(&mut result);
+            }
+            result
         };
         let baseline = assess(&fixture.config);
         assert_eq!(baseline["complete"], true, "{baseline}");
@@ -332,7 +391,6 @@ mod tests {
         let calc = "project/src/calc.ts";
         let render = "project/src/nested/render.tsx";
         fs::rename(repository.join(render), repository.join("draft.tsx")).unwrap();
-        git(repository, &["init", "--initial-branch=main"]);
         git(repository, &["add", "--force", "--", calc, "draft.tsx"]);
         git(repository, &["commit", "-m", "Initial sources"]);
         git(repository, &["checkout", "-b", "topic"]);
@@ -386,18 +444,6 @@ mod tests {
         assert_eq!(side_shallow["sources"], ranked["sources"]);
         fs::remove_file(shallow_marker).unwrap();
 
-        #[cfg(windows)]
-        {
-            let alias = "SRC/calc.ts";
-            let settings: Config = serde_json::from_value(json!({})).unwrap();
-            let mut result = json!({"sources":[{"path":alias}]});
-            settings
-                .read(&fixture.project, &[(PathBuf::from(alias), String::new())])
-                .present(&mut result);
-            assert_eq!(result["sources"][0]["path"], alias);
-            assert_eq!(result["sources"][0]["changedCommits"], 2);
-        }
-
         config["historyRanking"]["commitWindow"] = json!(1);
         let tied = assess(&config);
         assert_eq!(tied["historyRanking"]["commitsExamined"], 1);
@@ -425,6 +471,26 @@ mod tests {
                 .read(&shallow_project, &sources)
                 .present(&mut result);
             assert_eq!(result["historyRanking"]["state"], state);
+        }
+
+        let alias = "SRC/calc.ts";
+        if fixture.project.join(alias).is_file() {
+            let directory = fixture.project.join("src");
+            let intermediate = fixture.project.join("rename-in-progress");
+            let settings: Config = serde_json::from_value(json!({})).unwrap();
+            let verify_path = |source: &str| {
+                let mut result = json!({"sources":[{"path":source}]});
+                settings
+                    .read(&fixture.project, &[(PathBuf::from(source), String::new())])
+                    .present(&mut result);
+                assert_eq!(result["sources"][0]["path"], source);
+                assert_eq!(result["sources"][0]["changedCommits"], 2);
+            };
+            verify_path(alias);
+            fs::rename(&directory, &intermediate).unwrap();
+            fs::rename(&intermediate, fixture.project.join("SRC")).unwrap();
+            verify_path("src/calc.ts");
+            verify_path(alias);
         }
         fixture.assert_clean();
     }

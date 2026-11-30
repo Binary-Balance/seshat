@@ -46,9 +46,11 @@ to choose a window from 1 through 10,000.
 Seshat uses Git on `PATH` and starts from `HEAD` in the repository containing
 the configuration directory. It walks first parents, counting a merge's net
 changes against its first parent and a root commit's additions. A file gets
-one count per commit that changes its project-relative path. A rename counts
-as deletion and addition at the two paths. Bulk edits count like any other
-commit. Uncommitted changes are excluded. Files with equal counts sort by path.
+one count per commit that changes its project-relative path. On a
+case-insensitive checkout, an ASCII case alias uses the unique matching path
+at `HEAD`. A rename counts as deletion and addition at the two paths. Bulk
+edits count like any other commit. Uncommitted changes are excluded. Files
+with equal counts sort by path.
 
 A checkout can use fewer commits when the window reaches the root. If the
 first-parent history is shallow, Git needs the full window plus one parent

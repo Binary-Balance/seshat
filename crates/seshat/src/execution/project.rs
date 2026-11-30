@@ -736,6 +736,10 @@ pub enum AssessmentMode {
 }
 
 impl CapturedProject {
+    pub(crate) fn take_history_ranking(&mut self) -> Option<history::Ranking> {
+        self.history_ranking.take()
+    }
+
     pub fn thresholds(&self) -> Thresholds {
         self.config.thresholds
     }

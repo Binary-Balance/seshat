@@ -1044,6 +1044,7 @@ pub fn main() -> ExitCode {
             let mut scope = Value::Null;
             let mut capture_ms = None;
             let mut thresholds = None;
+            let mut history_ranking = None;
             let result = (|| {
                 execution::install_cancellation()?;
                 progress(options.progress, "capturing configured inputs");
@@ -1051,9 +1052,10 @@ pub fn main() -> ExitCode {
                 let captured =
                     CapturedProject::capture(&options.config, &options.scratch, Some(options.mode));
                 capture_ms = Some(capture_started.elapsed().as_secs_f64() * 1000.0);
-                let project = captured?;
+                let mut project = captured?;
                 thresholds = Some(project.thresholds());
                 scope = project.scope();
+                history_ranking = project.take_history_ranking();
                 progress(
                     options.progress,
                     &format!(
@@ -1069,7 +1071,7 @@ pub fn main() -> ExitCode {
                 )
             })()
             .unwrap_or_else(|error: String| json!({"complete":false,"error":error}));
-            let (value, status) = report(
+            let (mut value, status) = report(
                 Some(&options.command),
                 scope,
                 result,
@@ -1077,6 +1079,11 @@ pub fn main() -> ExitCode {
                 capture_ms,
                 thresholds,
             );
+            if let Some(ranking) = history_ranking
+                && value["result"]["sources"].is_array()
+            {
+                ranking.present(&mut value["result"]);
+            }
             (value, status, options.json)
         }
     };
