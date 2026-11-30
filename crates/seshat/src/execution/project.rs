@@ -1,5 +1,6 @@
 // Trusted, quiescent local projects only. This is source isolation, not a sandbox.
 mod collection;
+mod history;
 mod selection;
 
 #[cfg(test)]
@@ -234,6 +235,8 @@ struct Config {
     test_selection: bool,
     #[serde(default, rename = "countTimeoutsAsKilled")]
     count_timeouts_as_killed: bool,
+    #[serde(default, rename = "historyRanking")]
+    history_ranking: Option<history::Config>,
 }
 
 fn default_test_selection() -> bool {
@@ -365,6 +368,9 @@ impl Config {
     fn parse(bytes: &[u8]) -> Result<Self, String> {
         let config: Self =
             serde_json::from_slice(bytes).map_err(|e| format!("seshat.json: {e}"))?;
+        if let Some(history) = &config.history_ranking {
+            history.validate()?;
+        }
         for (index, operator) in config.mutation_operators.iter().enumerate() {
             if config.mutation_operators[..index].contains(operator) {
                 return Err("mutationOperators must not contain duplicates".into());
@@ -710,6 +716,7 @@ pub struct CapturedProject {
     directory: OwnedDirectory,
     config: Config,
     sources: Vec<(PathBuf, String)>,
+    history_ranking: Option<history::Ranking>,
     // Original sources stay immutable; only this one intended edit may differ on disk.
     active_edit: Option<(usize, String)>,
     // Switching keeps every selected source prepared and selects only the active mutant in env.
@@ -791,7 +798,13 @@ impl CapturedProject {
             }
         }
         let directory = OwnedDirectory::create(&scratch)?;
-        Self::populate(root, directory, config, entries, selected)
+        let mut project = Self::populate(root, directory, config, entries, selected)?;
+        if let Some(history) = &project.config.history_ranking
+            && mode.is_some()
+        {
+            project.history_ranking = Some(history.read(root, &project.sources));
+        }
+        Ok(project)
     }
 
     fn populate(
@@ -865,6 +878,7 @@ impl CapturedProject {
             test_selection: vec![Err("attribution-unavailable".into()); config.setups.len()],
             config,
             sources,
+            history_ranking: None,
             active_edit: None,
             prepared_sources: None,
             active_mutant: None,
@@ -1048,8 +1062,8 @@ mod tests {
     pub(super) struct Fixture {
         pub(super) _directory: OwnedDirectory,
         pub(super) project: PathBuf,
-        scratch: PathBuf,
-        config: Value,
+        pub(super) scratch: PathBuf,
+        pub(super) config: Value,
     }
 
     impl Fixture {

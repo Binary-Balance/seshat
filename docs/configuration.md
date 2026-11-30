@@ -36,6 +36,27 @@ The [Node example](../examples/node/seshat.json) and
 single-package and workspace configurations. The [consumer examples guide](../examples/README.md)
 has the matching install and report commands.
 
+## History ranking
+
+Add `"historyRanking": {}` at the top level to show frequently changed source
+files first in `check`, `crap` and `mutate`. Omit the field to leave ranking off.
+The default window is 100 commits. Set `"historyRanking": {"commitWindow": 50}`
+to choose a window from 1 through 10,000.
+
+Seshat uses Git on `PATH` and starts from `HEAD` in the repository containing
+the configuration directory. It walks first parents, counting a merge's net
+changes against its first parent and a root commit's additions. A file gets
+one count per commit that changes its project-relative path. A rename counts
+as deletion and addition at the two paths. Bulk edits count like any other
+commit. Uncommitted changes are excluded. Files with equal counts sort by path.
+
+A full checkout can use fewer commits when the window reaches the root. A
+shallow checkout needs the full window plus one parent commit for the oldest
+diff. If Git or usable history is unavailable, or the lookup hits its
+five-second or 2 MiB per-stream limit, Seshat reports why ranking was skipped
+and continues the assessment. Ranking affects only source row presentation.
+See the [report fields](report-format.md#history-ranking).
+
 ## Node built-in test runner
 
 The Node setup uses the built-in test runner with a small Istanbul adapter. The

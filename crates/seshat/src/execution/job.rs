@@ -150,8 +150,15 @@ fn read_available(pipe: &mut (impl Read + PipeHandle), buffer: &mut [u8]) -> io:
 }
 
 pub(super) fn run(command: &mut Command, timeout: Duration) -> Result<Value, String> {
+    run_with_stdout(command, timeout).map(|(result, _)| result)
+}
+
+pub(super) fn run_with_stdout(
+    command: &mut Command,
+    timeout: Duration,
+) -> Result<(Value, Vec<u8>), String> {
     if super::cancellation_signal() != 0 {
-        return Ok(json!({"cancelled":true,"exit":null,"ms":0}));
+        return Ok((json!({"cancelled":true,"exit":null,"ms":0}), Vec::new()));
     }
     // Standard test children can inherit the native launcher's temporary pipe writers.
     #[cfg(all(test, windows))]
@@ -169,7 +176,7 @@ fn collect_output(
     start: Instant,
     timeout: Duration,
     mut cancellation_signal: impl FnMut() -> usize,
-) -> Result<Value, String> {
+) -> Result<(Value, Vec<u8>), String> {
     let mut stdout = Output::new(child.take_stdout().ok_or("child stdout was not piped")?)
         .map_err(|e| format!("prepare stdout pipe: {e}"))?;
     let mut stderr = Output::new(child.take_stderr().ok_or("child stderr was not piped")?)
@@ -233,12 +240,13 @@ fn collect_output(
         .take(1000)
         .chain(String::from_utf8_lossy(&stderr.bytes).chars().take(1000))
         .collect();
-    Ok(
+    Ok((
         json!({"exit":status.as_ref().ok().and_then(|status| status.code()),
         "error":status.err(),"cleanupError":cleanup.err(),"cancelled":cancelled,"timedOut":timed_out,
         "outputTruncated":stdout.truncated || stderr.truncated,"pipeError":pipe_error,
         "ms":start.elapsed().as_secs_f64()*1000.0,"diagnostic":diagnostic}),
-    )
+        stdout.bytes,
+    ))
 }
 
 #[cfg(test)]
@@ -261,7 +269,9 @@ mod tests {
             );
             thread::sleep(Duration::from_millis(2));
         }
-        collect_output(child, start, Duration::from_secs(5), signal).unwrap()
+        collect_output(child, start, Duration::from_secs(5), signal)
+            .unwrap()
+            .0
     }
 
     fn interrupt_script() -> &'static str {

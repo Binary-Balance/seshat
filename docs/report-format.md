@@ -75,7 +75,7 @@ All timing values are JSON numbers in milliseconds unless they are `null`.
 | Field | Meaning |
 | --- | --- |
 | `timings.wallMs` | Seshat process time from CLI entry through capture, assessment and cleanup. It excludes process launch, Node wrapper startup, final threshold evaluation, final formatting and stdout output. |
-| `timings.captureMs` | Configuration validation and the initial captured-project copy. It is `null` when capture was not attempted. |
+| `timings.captureMs` | Configuration validation, the initial captured-project copy and optional Git history lookup. It is `null` when capture was not attempted. |
 | `timings.executionMs` | Assessment time from source analysis through the requested runner and mutation work. It excludes final primary-copy and evidence cleanup. It is `null` when structured assessment did not start. |
 
 `result.phaseTimings` contains `analysisMs`, `preparationMs`,
@@ -103,6 +103,7 @@ Once the structured assessment starts, `result` contains:
 | `complete` | Structured assessment completeness. It becomes false for missing or unreliable required evidence, unresolved mutation work, cancellation or cleanup failure. |
 | `jobsAttempted` | Original setup jobs, mutant jobs and worker or prepared-baseline jobs returned by the executor. |
 | `sources` | Source rows described below. |
+| `historyRanking` | Optional commit window metadata or a skip notice. See [History ranking](#history-ranking). |
 | `setups` | Setup rows and job evidence described below. |
 | `phaseTimings` | Phase durations described above. |
 | `diagnostics` | Runtime and worker diagnostics described below. |
@@ -121,6 +122,20 @@ operator mutation. A missing
 typecheck in a `check` or `mutate` setup is rejected before this structured
 result exists. In `crap`, the typecheck command is optional; when it is omitted,
 the setup keeps `typecheck.state: "not-run"` and `timings.typecheckMs: null`.
+
+### History ranking
+
+With [history ranking](configuration.md#history-ranking) enabled,
+`result.historyRanking` has `state: "ranked"`, the `commit` object ID at `HEAD`,
+the requested `commitWindow` and `commitsExamined`. Each `result.sources` row
+adds an integer `changedCommits`. Zero means no changes to that path were found
+in the window. Rows sort by decreasing count, then by project-relative path.
+Function and mutant rows retain their original order and identities.
+
+When Git history is unavailable, `result.historyRanking` has `state: "skipped"`,
+the requested `commitWindow` and a diagnostic `reason`. Source rows keep their
+usual shape and order. Reports omit `historyRanking` when the feature is off
+or execution stops before a structured assessment result is built.
 
 ### Source rows and function measurements
 

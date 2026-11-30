@@ -367,8 +367,22 @@ fn readable(report: &Value) -> String {
             array(&report["scope"]["setups"]).len()
         );
     }
+    let ranking = &result["historyRanking"];
+    if ranking["state"] == "ranked" {
+        let _ = writeln!(
+            output,
+            "History ranking: {} commit(s) examined",
+            ranking["commitsExamined"]
+        );
+    } else if let Some(reason) = ranking["reason"].as_str() {
+        let _ = writeln!(output, "History ranking skipped: {reason}");
+    }
     for source in array(&result["sources"]) {
-        let _ = writeln!(output, "Source {:?}", text(&source["path"]));
+        let _ = write!(output, "Source {:?}", text(&source["path"]));
+        if let Some(count) = source["changedCommits"].as_u64() {
+            let _ = write!(output, " ({count} changing commit(s))");
+        }
+        output.push('\n');
         for function in array(&source["result"]["functions"]) {
             let unmeasured = match text(&function["status"]) {
                 "suppressed" => "suppressed",
