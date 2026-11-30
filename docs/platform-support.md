@@ -1,8 +1,7 @@
 # Native platform support
 
-The published [0.18.0 release](releases/0.18.0.md) supports Linux glibc
-x64/ARM64, macOS x64/ARM64 and Windows x64. Source version
-[0.19.0](releases/0.19.0.md) is in preparation and adds these native targets:
+The published [0.19.0 release](releases/0.19.0.md) supports Linux glibc
+x64/ARM64, macOS x64/ARM64 and Windows x64, and adds these native targets:
 
 | Target | Verified prerequisite environment | Evidence and limits |
 | --- | --- | --- |
@@ -23,8 +22,12 @@ linked inputs and notices. The host's APK musl version is not the embedded
 runtime version. These experimental 0.18.0 archives establish prerequisites;
 they are not approved release inputs. The
 [release audit](research/release-notice-audit.md) records the exact 0.19.0
-archives. Seven-host installation, publisher setup and prepared-release
-approval remain release gates. Alpine support remains unpublished.
+archives. Both musl packages now have trusted publishers, and all eight
+approved archives are published. The [seven-host registry installation run](https://github.com/Binary-Balance/seshat/actions/runs/46328066745)
+passed, including native Alpine consumption without Rust. The
+[publication verification](research/alpine-release-publication.json) records
+the public archive identities, installed binaries, signature checks and
+retained evidence limits.
 
 Vitest browser support is verified only on the five existing hosts. The Alpine
 Node-mode proofs do not establish browser support. Windows ARM64 remains
