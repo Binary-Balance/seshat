@@ -105,9 +105,10 @@ fn read_history(
     }
 
     let (tree, project_prefix) = project_tree(root, commit, deadline)?;
+    // Git treats an explicit relative prefix as raw text, including the separator.
     let relative = project_prefix.map_or_else(
         || "--relative".into(),
-        |prefix| format!("--relative={prefix}"),
+        |prefix| format!("--relative={prefix}/"),
     );
     let (listed, paths) = run(&[
         "log",
