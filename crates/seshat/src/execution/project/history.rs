@@ -104,16 +104,17 @@ fn read_history(
         }
     }
 
-    let (listed, tree) = run(&["ls-tree", "--name-only", "-r", "-z", commit, "--"])?;
-    if !listed {
-        return Err(failed);
-    }
+    let (tree, project_prefix) = project_tree(root, commit, deadline)?;
+    let relative = project_prefix.map_or_else(
+        || "--relative".into(),
+        |prefix| format!("--relative={prefix}"),
+    );
     let (listed, paths) = run(&[
         "log",
         "--first-parent",
         "--diff-merges=first-parent",
         "--root",
-        "--relative",
+        &relative,
         "--no-follow",
         "--no-show-signature",
         "--no-notes",
@@ -156,6 +157,71 @@ fn read_history(
 
 fn is_commit_id(id: &str) -> bool {
     matches!(id.len(), 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn project_tree(
+    root: &Path,
+    commit: &str,
+    deadline: Instant,
+) -> Result<(Vec<u8>, Option<String>), &'static str> {
+    let failed = "Git could not read the project tree";
+    let (listed, tree) = git(
+        root,
+        &["ls-tree", "--name-only", "-r", "-z", commit, "--"],
+        deadline,
+    )?;
+    if !listed {
+        return Err(failed);
+    }
+    if !tree.is_empty() {
+        return Ok((tree, None));
+    }
+
+    // Git's default relative lookup uses the live directory spelling, even for a case alias.
+    let (listed, prefix) = git(root, &["rev-parse", "--show-prefix"], deadline)?;
+    let prefix = std::str::from_utf8(&prefix)
+        .map_err(|_| failed)?
+        .trim_end_matches(['\n', '\r']);
+    if !listed {
+        return Err(failed);
+    }
+    if prefix.is_empty() {
+        return Ok((tree, None));
+    }
+    let prefix = prefix.strip_suffix('/').ok_or(failed)?;
+    let project = Path::new(prefix);
+    let repository = root.ancestors().nth(project.iter().count()).ok_or(failed)?;
+    let (listed, directories) = git(
+        repository,
+        &["ls-tree", "--name-only", "-r", "-d", "-z", commit, "--"],
+        deadline,
+    )?;
+    if !listed {
+        return Err(failed);
+    }
+    let mut candidates = git_paths(&directories).filter(|path| path.eq_ignore_ascii_case(prefix));
+    if let Some(candidate) = candidates.next()
+        && candidates.next().is_none()
+        && same_case_path(repository, project, Path::new(candidate))
+    {
+        let (listed, tree) = git(
+            repository,
+            &[
+                "ls-tree",
+                "--name-only",
+                "-r",
+                "-z",
+                &format!("{commit}:{candidate}"),
+                "--",
+            ],
+            deadline,
+        )?;
+        if !listed {
+            return Err(failed);
+        }
+        return Ok((tree, Some(candidate.into())));
+    }
+    Ok((tree, None))
 }
 
 fn git_paths(bytes: &[u8]) -> impl Iterator<Item = &str> {
@@ -244,6 +310,7 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
         "GIT_CONFIG_COUNT",
         "GIT_CONFIG_PARAMETERS",
+        "GIT_PREFIX",
         "GIT_SHALLOW_FILE",
         "GIT_NAMESPACE",
     ] {
@@ -478,19 +545,25 @@ mod tests {
             let directory = fixture.project.join("src");
             let intermediate = fixture.project.join("rename-in-progress");
             let settings: Config = serde_json::from_value(json!({})).unwrap();
-            let verify_path = |source: &str| {
+            let verify_path = |project: &Path, source: &str| {
                 let mut result = json!({"sources":[{"path":source}]});
                 settings
-                    .read(&fixture.project, &[(PathBuf::from(source), String::new())])
+                    .read(project, &[(PathBuf::from(source), String::new())])
                     .present(&mut result);
                 assert_eq!(result["sources"][0]["path"], source);
                 assert_eq!(result["sources"][0]["changedCommits"], 2);
             };
-            verify_path(alias);
+            verify_path(&fixture.project, alias);
             fs::rename(&directory, &intermediate).unwrap();
             fs::rename(&intermediate, fixture.project.join("SRC")).unwrap();
-            verify_path("src/calc.ts");
-            verify_path(alias);
+            verify_path(&fixture.project, "src/calc.ts");
+            verify_path(&fixture.project, alias);
+
+            let temporary = repository.join("project-rename-in-progress");
+            let renamed = repository.join("PROJECT");
+            fs::rename(&fixture.project, &temporary).unwrap();
+            fs::rename(&temporary, &renamed).unwrap();
+            verify_path(&renamed, alias);
         }
         fixture.assert_clean();
     }
