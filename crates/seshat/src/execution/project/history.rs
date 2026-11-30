@@ -69,27 +69,38 @@ fn read_history(
     else {
         return Err(unavailable);
     };
-    if !matches!(commit.len(), 40 | 64) || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+    if !is_commit_id(commit) {
         return Err(unavailable);
     }
 
     // The oldest diff in a shallow window also needs its parent tree.
-    let (listed, count) = run(&[
+    let (listed, commits) = run(&[
         "rev-list",
         "--first-parent",
-        "--count",
         &format!("--max-count={}", window + 1),
         commit,
         "--",
     ])?;
     let failed = "Git could not read the commit window";
-    let count: u32 = std::str::from_utf8(&count)
-        .ok()
-        .and_then(|value| value.trim().parse().ok())
-        .filter(|count| listed && *count > 0 && *count <= window + 1)
-        .ok_or(failed)?;
+    let commits = std::str::from_utf8(&commits).map_err(|_| failed)?.lines();
+    let count = commits.clone().count() as u32;
+    if !listed || count == 0 || count > window + 1 {
+        return Err(failed);
+    }
     if shallow == "true" && count <= window {
-        return Err("shallow Git history lacks the requested commits and their parent");
+        // A shallow boundary on another branch can leave this first-parent chain complete.
+        let oldest = commits.last().filter(|id| is_commit_id(id)).ok_or(failed)?;
+        let (read, contents) = run(&["cat-file", "commit", oldest])?;
+        if !read {
+            return Err(failed);
+        }
+        let is_root = contents
+            .split(|byte| *byte == b'\n')
+            .nth(1)
+            .is_some_and(|header| header.starts_with(b"author "));
+        if !is_root {
+            return Err("shallow Git history lacks the requested commits and their parent");
+        }
     }
 
     let (listed, paths) = run(&[
@@ -106,6 +117,7 @@ fn read_history(
         "--format=",
         "--name-only",
         "-z",
+        "-O/dev/null",
         "--no-renames",
         "--no-ext-diff",
         "--no-textconv",
@@ -117,9 +129,13 @@ fn read_history(
     if !listed {
         return Err(failed);
     }
-    let mut changes: HashMap<_, _> = sources
+    let source_paths: Vec<_> = sources
         .iter()
-        .map(|(path, _)| (super::stable_path(path), 0))
+        .map(|(path, _)| Ok((super::stable_path(path), git_path(root, path)?)))
+        .collect::<Result<_, &'static str>>()?;
+    let mut changes: HashMap<_, _> = source_paths
+        .iter()
+        .map(|(_, path)| (path.as_str(), 0))
         .collect();
     for bytes in paths.split(|byte| *byte == 0) {
         if let Ok(path) = std::str::from_utf8(bytes)
@@ -131,8 +147,29 @@ fn read_history(
     Ok(Evidence {
         commit: commit.to_owned(),
         examined: count.min(window),
-        changes,
+        changes: source_paths
+            .iter()
+            .map(|(report_path, git_path)| (report_path.clone(), changes[git_path.as_str()]))
+            .collect(),
     })
+}
+
+fn is_commit_id(id: &str) -> bool {
+    matches!(id.len(), 40 | 64) && id.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn git_path(_root: &Path, path: &Path) -> Result<String, &'static str> {
+    // A configured prefix can use different case from the tracked path on Windows.
+    #[cfg(windows)]
+    {
+        let failed = "could not resolve a source path for Git history";
+        let actual = std::fs::canonicalize(_root.join(path)).map_err(|_| failed)?;
+        let relative = super::relative_path(_root, &actual).ok_or(failed)?;
+        super::validate_path(&relative).map_err(|_| failed)?;
+        Ok(super::stable_path(&relative))
+    }
+    #[cfg(not(windows))]
+    Ok(super::stable_path(path))
 }
 
 fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>), &'static str> {
@@ -141,6 +178,8 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
         .args(["--no-pager", "--no-replace-objects"])
         .args(args)
         .current_dir(super::comparable_path(root))
+        // An empty graft filename disables legacy local history rewrites.
+        .env("GIT_GRAFT_FILE", "")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "")
         .env("GIT_TERMINAL_PROMPT", "0");
@@ -152,8 +191,9 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
         "GIT_COMMON_DIR",
         "GIT_OBJECT_DIRECTORY",
         "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_PARAMETERS",
         "GIT_SHALLOW_FILE",
-        "GIT_GRAFT_FILE",
         "GIT_NAMESPACE",
     ] {
         command.env_remove(name);
@@ -222,7 +262,21 @@ mod tests {
             let _lock = crate::execution::platform::test_spawn_lock()
                 .lock()
                 .unwrap();
-            let output = std::process::Command::new("git")
+            let mut command = Command::new("git");
+            // Keep writes inside this fixture even when tests are run by a Git hook.
+            command.env_clear();
+            for key in ["PATH", "SystemRoot", "WINDIR", "TMP", "TEMP", "TMPDIR"] {
+                if let Some(value) = std::env::var_os(key) {
+                    command.env(key, value);
+                }
+            }
+            let output = command
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env(
+                    "GIT_CONFIG_GLOBAL",
+                    comparable_path(&root.join("unused-git-config")),
+                )
+                .env("GIT_ALLOW_PROTOCOL", "file")
                 .args([
                     "-c",
                     "user.name=Seshat fixture",
@@ -293,6 +347,13 @@ mod tests {
         git(repository, &["add", "--force", "--", "README.md"]);
         git(repository, &["commit", "-m", "Unrelated change"]);
         let head = git(repository, &["rev-parse", "HEAD"]);
+        let topic = git(repository, &["rev-parse", "topic"]);
+        git(
+            repository,
+            &["config", "diff.orderFile", "missing-order-file"],
+        );
+        let grafts = repository.join(".git/info/grafts");
+        fs::write(&grafts, format!("{head}\n")).unwrap();
 
         let ranked = assess(&config);
         assert_eq!(
@@ -315,6 +376,27 @@ mod tests {
             assert_eq!(ranked[key], baseline[key]);
         }
         assert_eq!(assess(&config)["sources"], ranked["sources"]);
+        fs::remove_file(grafts).unwrap();
+
+        // Only the merged side is shallow, so the first-parent chain can reach its root.
+        let shallow_marker = repository.join(".git/shallow");
+        fs::write(&shallow_marker, format!("{topic}\n")).unwrap();
+        let side_shallow = assess(&config);
+        assert_eq!(side_shallow["historyRanking"], ranked["historyRanking"]);
+        assert_eq!(side_shallow["sources"], ranked["sources"]);
+        fs::remove_file(shallow_marker).unwrap();
+
+        #[cfg(windows)]
+        {
+            let alias = "SRC/calc.ts";
+            let settings: Config = serde_json::from_value(json!({})).unwrap();
+            let mut result = json!({"sources":[{"path":alias}]});
+            settings
+                .read(&fixture.project, &[(PathBuf::from(alias), String::new())])
+                .present(&mut result);
+            assert_eq!(result["sources"][0]["path"], alias);
+            assert_eq!(result["sources"][0]["changedCommits"], 2);
+        }
 
         config["historyRanking"]["commitWindow"] = json!(1);
         let tied = assess(&config);
@@ -334,17 +416,16 @@ mod tests {
             repository,
             &["clone", "--no-local", "--depth=2", ".", "shallow"],
         );
-        let captured = fixture.capture().unwrap();
         let shallow_project = repository.join("shallow/project");
+        let sources = [(PathBuf::from("src/calc.ts"), String::new())];
         for (window, state) in [(1, "ranked"), (2, "skipped")] {
             let settings: Config = serde_json::from_value(json!({"commitWindow":window})).unwrap();
             let mut result = json!({});
             settings
-                .read(&shallow_project, &captured.sources)
+                .read(&shallow_project, &sources)
                 .present(&mut result);
             assert_eq!(result["historyRanking"]["state"], state);
         }
-        drop(captured);
         fixture.assert_clean();
     }
 }

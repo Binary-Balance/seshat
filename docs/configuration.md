@@ -50,11 +50,12 @@ one count per commit that changes its project-relative path. A rename counts
 as deletion and addition at the two paths. Bulk edits count like any other
 commit. Uncommitted changes are excluded. Files with equal counts sort by path.
 
-A full checkout can use fewer commits when the window reaches the root. A
-shallow checkout needs the full window plus one parent commit for the oldest
-diff. If Git or usable history is unavailable, or the lookup hits its
-five-second or 2 MiB per-stream limit, Seshat reports why ranking was skipped
-and continues the assessment. Ranking affects only source row presentation.
+A checkout can use fewer commits when the window reaches the root. If the
+first-parent history is shallow, Git needs the full window plus one parent
+commit for the oldest diff. If Git or usable history is unavailable, or the
+lookup hits its five-second or 2 MiB per-stream limit, Seshat reports why
+ranking was skipped and continues the assessment. Ranking affects only source
+row presentation.
 See the [report fields](report-format.md#history-ranking).
 
 ## Node built-in test runner
