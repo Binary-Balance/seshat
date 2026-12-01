@@ -111,7 +111,9 @@ bans are not enabled.
 
 The Linux x64 package workflow installs rustfmt and Clippy for the pinned
 toolchain, then checks formatting and denies default Clippy warnings before
-running the Rust tests. Run the same gates locally from the repository root:
+running the Rust tests. The Windows x64 package workflow runs the same Clippy
+check, because the Linux run never sees code behind `cfg(windows)`. Run the
+same gates locally from the repository root:
 
 ```sh
 cargo fmt --all --manifest-path crates/seshat/Cargo.toml -- --check
