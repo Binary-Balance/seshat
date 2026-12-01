@@ -1087,14 +1087,15 @@ remain consistent. Copying and extra baselines can make more workers slower.
 `--scratch PATH` chooses an existing temporary parent outside the project. The
 default is the operating system's temporary directory. Handled Unix SIGINT,
 SIGTERM and SIGHUP cancellation removes owned execution copies and stops owned
-child processes. SIGHUP is what a closed terminal sends. A SIGHUP that was
-already ignored when Seshat started, as under `nohup`, stays ignored. Through
-the npm launcher, a closed terminal signals the launcher and the native process
-together: the native process cleans up, but the launcher has already ended by
-signal, so a waiting parent does not see exit `129`. SIGHUP sent to the
-launcher alone is not forwarded. Windows console cancellation is handled
-separately and reports `signal: 2`. A forced kill such as SIGKILL cannot
-perform cleanup.
+child processes. SIGHUP is what a closed terminal sends. When the native
+executable is started directly, a SIGHUP that was already ignored, as under
+`nohup`, stays ignored. The npm launcher does not pass that on: Node resets
+signal handling at startup, so under `nohup` a hangup still cancels the run.
+Through the launcher, a closed terminal signals the launcher and the native
+process together. The launcher ends by signal at once; the native process
+cleans up after it. SIGHUP sent to the launcher alone is not forwarded.
+Windows console cancellation is handled separately and reports `signal: 2`. A
+forced kill such as SIGKILL cannot perform cleanup.
 
 Each job gets a fresh temporary directory inside its execution copy, exposed
 through `TMPDIR`, `TEMP` and `TMP`. Seshat removes it after the job, including

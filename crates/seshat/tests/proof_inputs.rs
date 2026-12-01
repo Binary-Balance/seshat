@@ -513,16 +513,20 @@ fn hangup_cancels_the_run_and_stops_its_job_unless_ignored() {
         ));
         let mut command = fixture.execute("replace");
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        if ignored {
-            // SAFETY: the hook only sets a signal disposition before exec, as nohup does.
-            unsafe {
-                command.pre_exec(|| {
-                    if libc::signal(libc::SIGHUP, libc::SIG_IGN) == libc::SIG_ERR {
-                        return Err(io::Error::last_os_error());
-                    }
-                    Ok(())
-                });
-            }
+        // Set the disposition either way: the test runner may itself run under nohup.
+        let disposition = if ignored {
+            libc::SIG_IGN
+        } else {
+            libc::SIG_DFL
+        };
+        // SAFETY: the hook only sets a signal disposition before exec, as nohup does.
+        unsafe {
+            command.pre_exec(move || {
+                if libc::signal(libc::SIGHUP, disposition) == libc::SIG_ERR {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
         }
         let child = command.spawn().unwrap();
         let job = poll(&|| {
