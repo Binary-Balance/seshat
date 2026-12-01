@@ -139,7 +139,7 @@ export function validateReleaseNpm(value, {packed, artifacts, artifactDirectory,
   }
   if (packed && value.build?.binarySha256 !== packed.binary) fail('release npm binary hash differs from package metadata');
   if (value.build?.packageVersion !== value.version) fail('release npm BUILD version differs from package');
-  if (value.build?.package !== nativeName) fail('release npm BUILD package identity is invalid');
+  if (!nativeName || value.build?.package !== nativeName) fail('release npm BUILD package identity is invalid');
   if (value.nativeNotices?.hasCopyright !== true || value.nativeNotices?.hasUnlicense !== true) {
     fail('release npm native notices are incomplete');
   }
@@ -237,5 +237,6 @@ export const selfCheckPublicExamples = cliKind => ({
 // Every summary's self-check must reject each of these, so no host can drop a shared rule unnoticed.
 export const brokenReleaseNpmCases = [
   [value => ({...value, nativeNotices: {...value.nativeNotices, hasUnlicense: false}}), /release npm native notices are incomplete/],
-  [value => ({...value, build: {...value.build, package: '@binary-balance/seshat'}}), /release npm BUILD package identity is invalid/],
+  // Another target's package: only an exact match with this host's name rejects it.
+  [value => ({...value, build: {...value.build, package: '@binary-balance/seshat-linux-x64-musl'}}), /release npm BUILD package identity is invalid/],
 ];
