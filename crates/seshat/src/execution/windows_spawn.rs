@@ -162,10 +162,10 @@ fn strip_verbatim(mut path: Vec<u16>) -> io::Result<Vec<u16>> {
     } else {
         None
     };
-    if let Some(candidate) = candidate {
-        if full_path(&candidate)? == candidate[..candidate.len() - 1] {
-            path = candidate;
-        }
+    if let Some(candidate) = candidate
+        && full_path(&candidate)? == candidate[..candidate.len() - 1]
+    {
+        path = candidate;
     }
     Ok(path)
 }

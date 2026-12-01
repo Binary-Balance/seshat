@@ -30,6 +30,8 @@ fn fixture() {
     )
     .unwrap();
     if mode != "descendant" && mode != "sentinel" {
+        // Never waited on: the helper under test must stop this descendant.
+        #[allow(clippy::zombie_processes)]
         let _descendant = fixture_command(&root, "descendant").spawn().unwrap();
         until(|| root.join("descendant.pid").exists());
         println!("retained stdout");
@@ -91,7 +93,13 @@ fn until(mut condition: impl FnMut() -> bool) {
 }
 
 fn process_handle(path: &Path) -> OwnedHandle {
-    let pid = fs::read_to_string(path).unwrap().parse().unwrap();
+    // The fixture's write is not atomic, so an early read can be empty.
+    let mut pid = None;
+    until(|| {
+        pid = fs::read_to_string(path).unwrap().trim().parse::<u32>().ok();
+        pid.is_some()
+    });
+    let pid = pid.unwrap();
     // SAFETY: obtain a wait-only handle to this live fixture, never signal a saved PID.
     let handle = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, FALSE, pid) };
     assert!(

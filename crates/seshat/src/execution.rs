@@ -73,7 +73,7 @@ fn stable_path(path: &Path) -> Result<String, String> {
     let value = path.to_str().unwrap();
     #[cfg(windows)]
     {
-        return Ok(value.replace('\\', "/"));
+        Ok(value.replace('\\', "/"))
     }
     #[cfg(not(windows))]
     {
@@ -123,7 +123,7 @@ fn module_file_url(path: &Path) -> Result<String, String> {
         if value.as_bytes().get(1) == Some(&b':') && value.as_bytes().get(2) == Some(&b'/') {
             return Ok(format!("file:///{}", encode_file_url_path(&value)));
         }
-        return Err("module path is not a supported Windows absolute path".into());
+        Err("module path is not a supported Windows absolute path".into())
     }
     #[cfg(not(windows))]
     {
@@ -143,7 +143,7 @@ fn module_path(path: &Path) -> Result<String, String> {
         if let Some(rest) = value.strip_prefix("\\\\?\\UNC\\") {
             return Ok(format!("\\\\{rest}"));
         }
-        return Ok(value.strip_prefix("\\\\?\\").unwrap_or(value).to_owned());
+        Ok(value.strip_prefix("\\\\?\\").unwrap_or(value).to_owned())
     }
     #[cfg(not(windows))]
     {
