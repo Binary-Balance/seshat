@@ -31,6 +31,7 @@ pub(super) fn wait_for_detached_processes(pids: &[u32]) -> Result<(), String> {
             .ok_or("invalid detached process PID")?;
         loop {
             // Probe only: a reused PID can delay cleanup, but must never receive a signal.
+            // SAFETY: signal 0 checks that the PID exists and delivers nothing.
             if unsafe { libc::kill(pid, 0) } == -1 {
                 let error = io::Error::last_os_error();
                 if error.raw_os_error() == Some(libc::ESRCH) {
@@ -464,11 +465,11 @@ mod windows {
     }
 
     unsafe extern "system" fn console_handler(control: u32) -> i32 {
-        if matches!(control, CTRL_C_EVENT | CTRL_BREAK_EVENT) {
-            if let Some(flag) = CONSOLE_FLAG.get() {
-                flag.store(2, std::sync::atomic::Ordering::Relaxed);
-                return TRUE;
-            }
+        if matches!(control, CTRL_C_EVENT | CTRL_BREAK_EVENT)
+            && let Some(flag) = CONSOLE_FLAG.get()
+        {
+            flag.store(2, std::sync::atomic::Ordering::Relaxed);
+            return TRUE;
         }
         FALSE
     }
@@ -495,7 +496,7 @@ mod windows {
 
     #[cfg(test)]
     thread_local! {
-        static TEST_JOB_QUERIES: RefCell<std::collections::VecDeque<Result<u32, i32>>> = RefCell::new(std::collections::VecDeque::new());
+        static TEST_JOB_QUERIES: RefCell<std::collections::VecDeque<Result<u32, i32>>> = const { RefCell::new(std::collections::VecDeque::new()) };
         static TEST_JOB_TERMINATION: RefCell<Option<i32>> = const { RefCell::new(None) };
     }
 
@@ -536,6 +537,7 @@ mod windows {
             if let Some(result) = TEST_JOB_QUERIES.with(|queries| queries.borrow_mut().pop_front())
             {
                 // Deliberately overwrite last-error even on successful queries.
+                // SAFETY: SetLastError only writes this thread's last-error value.
                 unsafe { windows_sys::Win32::Foundation::SetLastError(6) };
                 return result.map_err(|code| {
                     format!(
@@ -652,6 +654,7 @@ mod windows {
                         Err(error) => {
                             // Keep the leader cleanup attempt even if accounting failed. The job
                             // handle remains owned until its drop fallback closes the tree.
+                            // SAFETY: child, taken from the guard above, owns this live handle.
                             let fallback =
                                 unsafe { TerminateProcess(child.as_raw_handle() as HANDLE, 1) };
                             if fallback == FALSE {
@@ -684,15 +687,16 @@ mod windows {
             let wait = wait_until(&mut child, deadline)
                 .map(|_| ())
                 .map_err(|e| format!("reap suspended child: {e}"));
-            if wait.is_ok() {
-                stop
-            } else {
-                let error = match stop {
-                    Ok(()) => wait.unwrap_err(),
-                    Err(stop) => format!("{stop}; {}", wait.unwrap_err()),
-                };
-                self.child = Some(child);
-                Err(error)
+            match wait {
+                Ok(()) => stop,
+                Err(wait) => {
+                    let error = match stop {
+                        Ok(()) => wait,
+                        Err(stop) => format!("{stop}; {wait}"),
+                    };
+                    self.child = Some(child);
+                    Err(error)
+                }
             }
         }
 
@@ -763,19 +767,12 @@ mod windows {
             TEST_SPAWN_STATE.with(|state| state.borrow_mut().extra_thread = Some(extra_thread));
         }
         #[cfg(test)]
-        let assign = if test_take_failure(TestFailure::Assignment) {
+        let injected_assignment_failure = test_take_failure(TestFailure::Assignment);
+        #[cfg(not(test))]
+        let injected_assignment_failure = false;
+        let assign = if injected_assignment_failure {
             FALSE
         } else {
-            // SAFETY: both handles are owned by the spawn guard and the process remains suspended.
-            unsafe {
-                AssignProcessToJobObject(
-                    guard.job.as_ref().unwrap().0,
-                    guard.child.as_ref().unwrap().as_raw_handle() as HANDLE,
-                )
-            }
-        };
-        #[cfg(not(test))]
-        let assign = {
             // SAFETY: both handles are owned by the spawn guard and the process remains suspended.
             unsafe {
                 AssignProcessToJobObject(
@@ -972,10 +969,10 @@ mod windows_tests {
 
     fn wait_for_pid(path: &PathBuf) -> u32 {
         for _ in 0..500 {
-            if let Ok(value) = fs::read_to_string(path) {
-                if let Ok(pid) = value.trim().parse() {
-                    return pid;
-                }
+            if let Ok(value) = fs::read_to_string(path)
+                && let Ok(pid) = value.trim().parse()
+            {
+                return pid;
             }
             thread::sleep(Duration::from_millis(10));
         }
@@ -1506,6 +1503,7 @@ mod unix_tests {
         };
         let mut status = 0;
         // ManagedChild::drop must wait for the leader after stopping its process group.
+        // SAFETY: status is a valid out pointer and WNOHANG never blocks.
         let result = unsafe { libc::waitpid(pid as i32, &mut status, libc::WNOHANG) };
         assert_eq!(result, -1);
         assert_eq!(

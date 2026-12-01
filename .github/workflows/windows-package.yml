@@ -122,7 +122,7 @@ jobs:
       - name: Set up Rust 1.98.1
         shell: pwsh
         run: |
-          rustup toolchain install 1.98.1-x86_64-pc-windows-msvc --profile minimal --no-self-update
+          rustup toolchain install 1.98.1-x86_64-pc-windows-msvc --profile minimal --component clippy --no-self-update
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default 1.98.1-x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -160,6 +160,12 @@ jobs:
         shell: pwsh
         run: |
           cargo fetch --locked --manifest-path crates/seshat/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # The Linux x64 workflow cannot lint code behind cfg(windows).
+      - name: Check Rust lints
+        shell: pwsh
+        run: |
+          cargo clippy --locked --offline --all-targets --manifest-path crates/seshat/Cargo.toml -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run native Rust tests
         shell: pwsh

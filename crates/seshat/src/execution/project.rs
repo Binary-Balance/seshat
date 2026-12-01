@@ -91,7 +91,7 @@ fn stable_path(path: &Path) -> String {
     let value = path.to_str().expect("validated UTF-8 path");
     #[cfg(windows)]
     {
-        return value.replace('\\', "/");
+        value.replace('\\', "/")
     }
     #[cfg(not(windows))]
     {
@@ -121,7 +121,7 @@ fn path_key(path: &Path) -> String {
     let value = stable_path(path);
     #[cfg(windows)]
     {
-        return value.to_ascii_lowercase();
+        value.to_ascii_lowercase()
     }
     #[cfg(not(windows))]
     {
