@@ -1,3 +1,26 @@
 # Unreleased changes
 
-No changes recorded since [Seshat 0.20.0](0.20.0.md).
+Changes since [Seshat 0.20.0](0.20.0.md).
+
+- A block comment such as `/*/ x */` between an operand and its operator no
+  longer makes the whole file an input error.
+- With `typecheckMutants` and two or more workers, a worker's typecheck no
+  longer raises the [mutant time limit](../configuration.md#mutant-time-limits).
+  Only test baselines set it.
+- An incomplete source now says why. A function left `unknown` because the
+  reports hold no statement coverage for it adds an entry to `problems`, and
+  the terminal report prints each source's coverage problems.
+- Unix `SIGHUP`, which a closed terminal sends, cancels a run as `SIGTERM`
+  does: owned jobs stop, the report has `cancelled: true` and `signal: 1`, and
+  the exit status is `129`. A `SIGHUP` that was already ignored when the native
+  executable started, as under `nohup`, stays ignored.
+- A job that reaches its deadline and also has a process, pipe or cleanup error
+  is `timed-out` in every case. With a valid receipt it was `execution-error`.
+  It still cannot continue the run or count as a kill.
+- After an input error the compiler findings helper no longer runs. Its finding
+  is `unknown` and no job is attempted.
+- A test-selection fallback caused by an unusable test-file path reports the
+  code `file-outside-capture`, `unverified-file-identity` or
+  `invalid-file-identity`, never free text.
+- A malformed browser entry or compiler findings receipt yields `unknown`
+  instead of a panic, and `mutation.error` keeps the first run error.
