@@ -5,7 +5,7 @@ import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {packageFiles, readArchiveBuild, repeatArtifacts, repeatPassed} from './repeat-proof.mjs';
 import {
-  brokenReleaseNpm, brokenReleaseNpmFailure, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
+  brokenReleaseNpmCases, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
   selfCheckPublicExamples, selfCheckReleaseChecks, selfCheckRunner, validateLifecycle, validatePublicExamples,
   validateReleaseNpm, validateRunner,
 } from './release-consumer-summary.mjs';
@@ -133,7 +133,9 @@ function selfCheckSummary() {
     breakLifecycle(broken.lifecycle);
     assert.match(validate(broken).join('\n'), expected);
   }
-  assert.match(validate({...base, npm: brokenReleaseNpm(base.npm)}).join('\n'), brokenReleaseNpmFailure);
+  for (const [broken, failure] of brokenReleaseNpmCases) {
+    assert.match(validate({...base, npm: broken(base.npm)}).join('\n'), failure);
+  }
   const failed = structuredClone(base);
   failed.standalone.checks['installed-parallel'].status = 1;
   assert.match(validate(failed).join('\n'), /standalone installed-parallel check failed/);

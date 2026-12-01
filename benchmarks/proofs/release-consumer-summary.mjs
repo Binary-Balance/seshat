@@ -234,6 +234,8 @@ export const selfCheckPublicExamples = cliKind => ({
   }])), thresholds: {equality: {state: 'passed'}, failure: {state: 'failed'}, incomplete: {state: 'incomplete'}},
 });
 
-// Every summary's self-check must reject this, so no host can drop the shared rules unnoticed.
-export const brokenReleaseNpm = value => ({...value, nativeNotices: {...value.nativeNotices, hasUnlicense: false}});
-export const brokenReleaseNpmFailure = /release npm native notices are incomplete/;
+// Every summary's self-check must reject each of these, so no host can drop a shared rule unnoticed.
+export const brokenReleaseNpmCases = [
+  [value => ({...value, nativeNotices: {...value.nativeNotices, hasUnlicense: false}}), /release npm native notices are incomplete/],
+  [value => ({...value, build: {...value.build, package: '@binary-balance/seshat'}}), /release npm BUILD package identity is invalid/],
+];

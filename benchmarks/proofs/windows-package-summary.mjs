@@ -4,7 +4,7 @@ import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {readArchiveBuild, repeatPassed as sharedRepeatPassed, windowsPackageFiles as packageFiles} from './repeat-proof.mjs';
 import {
-  brokenReleaseNpm, brokenReleaseNpmFailure, environmentNames, runnerCases, selfCheckPublicExamples,
+  brokenReleaseNpmCases, environmentNames, runnerCases, selfCheckPublicExamples,
   selfCheckReleaseChecks, validatePublicExamples, validateReleaseNpm,
 } from './release-consumer-summary.mjs';
 
@@ -284,7 +284,12 @@ function selfCheck() {
   delete missingProvenance.preflight.environment.toolchain.rust.cargo;
   assert.match(validate(missingProvenance).failures.join('\n'), /preflight Rust\/Cargo provenance/);
   assert.equal(validate({...base, runtime:null}).failures[0], 'Windows runtime CLI/lifecycle result missing');
-  assert.match(validate({...base, releaseNpm: brokenReleaseNpm(releaseNpm)}).failures.join('\n'), brokenReleaseNpmFailure);
+  for (const [broken, failure] of brokenReleaseNpmCases) {
+    assert.match(validate({...base, releaseNpm: broken(releaseNpm)}).failures.join('\n'), failure);
+  }
+  // A result of another kind skips the shared checks, so it must fail by itself.
+  assert.match(validate({...base, releaseNpm: {...releaseNpm, kind: 'other'}}).failures.join('\n'),
+    /release npm identity is incomplete/);
   console.log('Windows package summary self-check passed');
 }
 

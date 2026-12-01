@@ -4,7 +4,7 @@ import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {packageFiles, readArchiveBuild, repeatArtifacts, repeatPassed} from './repeat-proof.mjs';
 import {
-  brokenReleaseNpm, brokenReleaseNpmFailure, failuresOf, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
+  brokenReleaseNpmCases, failuresOf, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
   selfCheckPublicExamples, selfCheckReleaseChecks, selfCheckRunner, validateLifecycle, validatePublicExamples,
   validateReleaseNpm, validateRunner,
 } from './release-consumer-summary.mjs';
@@ -152,7 +152,9 @@ function selfCheckSummary() {
     breakLifecycle(broken.lifecycle);
     assert.match(validate(broken).join('\n'), expected);
   }
-  assert.match(validate({...base, npm: brokenReleaseNpm(base.npm)}).join('\n'), brokenReleaseNpmFailure);
+  for (const [broken, failure] of brokenReleaseNpmCases) {
+    assert.match(validate({...base, npm: broken(base.npm)}).join('\n'), failure);
+  }
   const wrongArchive = structuredClone(base);
   wrongArchive.jestExpo.cli.tarballSha256 = 'changed';
   assert.match(validate(wrongArchive, {}, null, artifacts).join('\n'), /Jest\/Expo tarball hash differs/);
