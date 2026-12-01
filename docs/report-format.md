@@ -726,7 +726,9 @@ Compiler errors, suppressed recovery types, `noCheck`, unsupported compilers
 and failed helper jobs produce unknown findings. Some untyped JavaScript
 imports use the compiler's recovery types even without diagnostics and are
 therefore unknown. Without `maxInferredAny`, unknown findings do not change
-assessment completeness, thresholds or mutation scores. When that limit is
+assessment completeness, thresholds or mutation scores, except when the helper
+itself could not be cleaned up: then no further job starts and the run is
+incomplete. When that limit is
 configured, missing required inferred evidence makes the report incomplete while retaining
 collected assessment evidence. Static syntax counts remain available. See the
 [compatibility and cost evidence](research/inferred-any.md).

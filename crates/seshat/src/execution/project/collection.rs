@@ -1393,7 +1393,15 @@ impl CapturedProject {
             if path.exists()
                 && let Err(error) = fs::remove_file(path)
             {
-                lifecycle_error.get_or_insert(format!("remove strictness evidence: {error}"));
+                // Recorded on the job, as an artifact that any other job cannot remove.
+                let error = format!("remove strictness evidence: {error}");
+                if let Some(job) = result.get_mut("job")
+                    && job["cleanupError"].is_null()
+                {
+                    job["cleanupError"] = json!(error);
+                }
+                lifecycle_error
+                    .get_or_insert(format!("compiler findings helper cleanup failed: {error}"));
             }
         }
         if let Some(error) = &lifecycle_error {
@@ -3180,19 +3188,21 @@ mod tests {
         // Its receipt path is a directory, which cannot be removed as a file.
         let unremovable = (
             "require('fs').mkdirSync(process.argv[3]); process.exit(0);",
-            "remove strictness evidence",
+            "cleanupError",
         );
         // A detached descendant keeps the helper's output pipe open after it
         // exits. Windows stops it with the helper's Job, so the pipe closes.
         let held_pipe: &[(&str, &str)] = if cfg!(unix) {
             &[(
                 "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], {detached:true, stdio:'inherit'}); require('fs').writeFileSync(process.argv[3], '{}'); process.exit(0);",
-                "compiler findings helper cleanup failed",
+                "pipeError",
             )]
         } else {
             &[]
         };
-        for &(script, error) in [unremovable].iter().chain(held_pipe) {
+        let faults = [unremovable].into_iter().chain(held_pipe.iter().copied());
+        for ((script, recorded), mode) in faults.zip([AssessmentMode::Check, AssessmentMode::Crap])
+        {
             let fixture = super::super::tests::Fixture::new();
             let typecheck = stub_typescript_script(&fixture.project, script);
             let mut captured = fixture.capture().unwrap();
@@ -3201,18 +3211,27 @@ mod tests {
             second.name = "second".into();
             second.coverage.report = "second-coverage.json".into();
             captured.config.setups.push(second);
-            let result = captured.assess(AssessmentMode::Crap, false).unwrap();
+            let result = captured.assess(mode, false).unwrap();
             assert_eq!(result["complete"], false, "{result}");
+            if mode == AssessmentMode::Check {
+                // No mutant ran and no score is reported.
+                assert_eq!(result["mutation"]["jobsAttempted"], 0, "{result}");
+                assert!(result["mutation"]["score"].is_null(), "{result}");
+            }
             // Only the first setup's helper ran.
             assert_eq!(result["jobsAttempted"], 1, "{result}");
             let [first, second] = [&result["setups"][0], &result["setups"][1]];
             let finding = &first["compilerStrictness"];
             assert_eq!(finding["state"], "unknown", "{result}");
             assert!(
-                finding["error"].as_str().unwrap().starts_with(error),
+                finding["error"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("compiler findings helper cleanup failed"),
                 "{result}"
             );
             assert_eq!(finding["job"]["exit"], 0, "{result}");
+            assert!(finding["job"][recorded].is_string(), "{result}");
             assert_eq!(
                 second["compilerStrictness"]["error"],
                 "not run: an earlier compiler findings helper could not be cleaned up"
@@ -3228,22 +3247,24 @@ mod tests {
 
     #[test]
     fn an_ordinary_helper_failure_keeps_its_job_and_blocks_nothing() {
-        for (script, error) in [
+        for (script, error, timeout_ms) in [
             (
                 "while (true) {}",
                 "compiler strictness helper did not complete successfully",
+                500,
             ),
             // A changed source is caught again by the next job's own check.
             (
                 "require('fs').writeFileSync('src/calc.ts', 'changed'); require('fs').writeFileSync(process.argv[3], '{}'); process.exit(0);",
-                "",
+                "captured source changed during execution",
+                30_000,
             ),
         ] {
             let fixture = super::super::tests::Fixture::new();
             let typecheck = stub_typescript_script(&fixture.project, script);
             let mut captured = fixture.capture().unwrap();
             captured.config.setups[0].typecheck = Some(typecheck);
-            captured.config.setups[0].timeout_ms = 500;
+            captured.config.setups[0].timeout_ms = timeout_ms;
             let result = captured.assess(AssessmentMode::Crap, false).unwrap();
             let setup = &result["setups"][0];
             let finding = &setup["compilerStrictness"];

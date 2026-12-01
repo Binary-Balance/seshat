@@ -1292,7 +1292,8 @@ unknown required findings make a configured `maxInferredAny` check incomplete,
 mark the report incomplete and exit 2. Valid CRAP and mutation evidence remains
 in the report. Compiler failures alone do not block `maxTypeEscapes`, which uses
 independent syntax counts. With these limits disabled, compiler findings retain
-their existing non-blocking behavior. Declaration-only files must still be
+their existing non-blocking behavior, apart from a helper that could not be
+cleaned up. Declaration-only files must still be
 excluded from assessment source; capture them as compiler inputs instead.
 
 For consistent inferred counts, use the same compiler version and inputs on
