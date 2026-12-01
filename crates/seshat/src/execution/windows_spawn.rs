@@ -451,6 +451,7 @@ fn output_pipe(attributes: &SECURITY_ATTRIBUTES) -> io::Result<(OwnedHandle, Own
     let reader = unsafe { OwnedHandle::from_raw_handle(reader) };
     let writer = unsafe { OwnedHandle::from_raw_handle(writer) };
     // The child inherits only the write end, so the parent can observe EOF.
+    // SAFETY: reader is the live pipe handle owned just above.
     check(unsafe { SetHandleInformation(reader.as_raw_handle(), HANDLE_FLAG_INHERIT, 0) })?;
     Ok((reader, writer))
 }

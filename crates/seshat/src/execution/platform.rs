@@ -637,7 +637,7 @@ mod windows {
                         Err(error) => {
                             // Keep the leader cleanup attempt even if accounting failed. The job
                             // handle remains owned until its drop fallback closes the tree.
-                            // SAFETY: the guard still owns this child's live process handle.
+                            // SAFETY: child, taken from the guard above, owns this live handle.
                             let fallback =
                                 unsafe { TerminateProcess(child.as_raw_handle() as HANDLE, 1) };
                             if fallback == FALSE {
