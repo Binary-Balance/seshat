@@ -2435,8 +2435,9 @@ impl Analysis {
                     let gap = &source[offset..];
                     let trimmed = gap.trim_start_matches(javascript_whitespace);
                     offset += gap.len() - trimmed.len();
-                    if trimmed.starts_with("/*") {
-                        offset += trimmed.find("*/").ok_or("unclosed comment")? + 2;
+                    if let Some(body) = trimmed.strip_prefix("/*") {
+                        // Search after the opener: `/*/` does not close itself.
+                        offset += body.find("*/").ok_or("unclosed comment")? + 4;
                     } else if trimmed.starts_with("//") {
                         offset += trimmed
                             .find(['\r', '\n', '\u{2028}', '\u{2029}'])
@@ -3406,6 +3407,8 @@ fn operator_replacements_preserve_token_boundaries() {
         ("a+-b;", "a - -b;"),
         ("a-+b;", "a + +b;"),
         ("a*/*comment*/b;", "a / /*comment*/b;"),
+        // The opener's `*` and a following `/` are not a closing `*/`.
+        ("a /*/ x */ + b;", "a /*/ x */ - b;"),
         ("8*/xx/.source.length;", "8 / /xx/.source.length;"),
         ("a/-b;", "a * -b;"),
         ("a+// comment\nb;", "a - // comment\nb;"),

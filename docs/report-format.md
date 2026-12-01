@@ -146,7 +146,7 @@ coverage attribution ran, it also has `result`:
 | --- | --- |
 | `complete` | Whether this source's coverage mapping was usable for all normal function scopes. |
 | `functions` | Function and implicit-scope measurements. |
-| `problems` | Coverage mapping problems. The list is diagnostic evidence; its exact wording is not stable. |
+| `problems` | Coverage mapping problems, including each function left `unknown` because it has no statement coverage. The list is diagnostic evidence; its exact wording is not stable. Terminal output prints each one under its source. |
 | `coverageSuppressions` | Static hint findings: `count` and `hints`, described below. Available even when coverage is incomplete. |
 | `equivalentDeclarations` | Equivalent mutant declarations in this source. See [Equivalent mutant declarations](#equivalent-mutant-declarations). |
 

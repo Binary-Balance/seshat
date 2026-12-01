@@ -2603,7 +2603,10 @@ impl CapturedProject {
                 let slowest = workers
                     .baselines
                     .iter()
-                    .filter(|baseline| baseline["name"] == setup.name)
+                    // Worker typechecks share this list; only test runs are baselines.
+                    .filter(|baseline| {
+                        baseline["name"] == setup.name && baseline["phase"].is_null()
+                    })
                     .chain([&row["baseline"]])
                     .filter_map(|baseline| baseline["ms"].as_f64())
                     .fold(0.0, f64::max);
@@ -3233,11 +3236,16 @@ mod tests {
             captured.config.workers = 2;
             let setup = &mut captured.config.setups[0];
             setup.typecheck_mutants = checked;
-            // Rejects the `>=` mutant, as tsc rejects a type-invalid one.
+            // A low floor and a high factor let the baseline set the limit
+            // while leaving quick mutant jobs ample room.
+            setup.mutant_timeout_factor = 20.0;
+            setup.mutant_timeout_min_ms = 1;
+            // Rejects the `>=` mutant, as tsc rejects a type-invalid one. The
+            // wait makes each typecheck slower than the tests.
             setup.typecheck = Some(vec![
                 "node".into(),
                 "-e".into(),
-                "process.exitCode = require('fs').readFileSync('src/calc.ts', 'utf8').includes('>=') ? 2 : 0".into(),
+                "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300); process.exitCode = require('fs').readFileSync('src/calc.ts', 'utf8').includes('>=') ? 2 : 0".into(),
             ]);
             // Mutant 0 (`<=`) survives; mutant 1 (`>=`) fails its tests.
             setup.test = vec![
@@ -3294,6 +3302,20 @@ mod tests {
                 expected.insert(0, (json!("typecheck"), json!("passed")));
             }
             assert_eq!(phases, expected);
+            // A worker's typecheck is not a baseline and must not set the limit.
+            let slowest = mutation["workerBaselines"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|row| row["phase"].is_null())
+                .chain([&result["setups"][0]["baseline"]])
+                .map(|row| row["ms"].as_f64().unwrap())
+                .fold(0.0, f64::max);
+            assert_eq!(
+                result["setups"][0]["mutantTimeoutMs"],
+                (slowest * 20.0).ceil() as u64,
+                "{result}"
+            );
             assert_eq!(mutation["compileErrors"], usize::from(checked));
             assert_eq!(
                 mutation["perOperator"][0]["compileErrors"],

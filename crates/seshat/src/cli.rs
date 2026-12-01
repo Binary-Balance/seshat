@@ -495,6 +495,9 @@ fn readable(report: &Value) -> String {
                 );
             }
         }
+        for problem in array(&source["result"]["problems"]) {
+            let _ = writeln!(output, "  Coverage problem: {problem}");
+        }
         if let Some(error) = source.get("error").filter(|v| !v.is_null()) {
             let _ = writeln!(output, "  Error: {error}");
         }
@@ -1104,6 +1107,17 @@ mod tests {
         let report = json!({"timings":{"wallMs":1},"result":{"setups":[{"name":"browser",
             "baseline":{"state":"execution-error","report":{"adapterError":"runner.runTask already exists"}}}]}});
         assert!(readable(&report).contains("  baseline: \"runner.runTask already exists\"\n"));
+    }
+
+    #[test]
+    fn readable_names_coverage_problems_per_source() {
+        let output = readable(&json!({"timings":{"wallMs":1},"result":{"sources":[
+            {"path":"src/a.ts","result":{"functions":[],"problems":["missing source coverage: /a.ts","bad\u{1b}[31m"]}},
+            {"path":"src/b.ts","result":{"functions":[],"problems":[]}}
+        ]}}));
+        assert!(output.contains(
+            "Source \"src/a.ts\"\n  Coverage problem: \"missing source coverage: /a.ts\"\n  Coverage problem: \"bad\\u001b[31m\"\nSource \"src/b.ts\"\n"
+        ), "{output}");
     }
 
     #[test]
