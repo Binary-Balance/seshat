@@ -397,7 +397,7 @@ impl Ranking {
         if let Some(sources) = result["sources"].as_array_mut() {
             for source in sources.iter_mut() {
                 let path = source["path"].as_str().expect("source rows have paths");
-                source["changedCommits"] = json!(evidence.changes[path]);
+                source["changedCommits"] = json!(evidence.changes.get(path));
             }
             sources.sort_by(|left, right| {
                 right["changedCommits"]

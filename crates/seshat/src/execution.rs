@@ -621,20 +621,28 @@ impl Session {
     }
 }
 
+/// The state a job's own outcome forces, whatever its receipt says:
+/// cancellation first, then the deadline, then process and pipe errors.
+fn job_failure(details: &Value) -> Option<TestState> {
+    if details["cancelled"] == true {
+        Some(TestState::Cancelled)
+    } else if details["timedOut"] == true {
+        Some(TestState::TimedOut)
+    } else if !details["pipeError"].is_null()
+        || !details["error"].is_null()
+        || !details["cleanupError"].is_null()
+    {
+        Some(TestState::ExecutionError)
+    } else {
+        None
+    }
+}
+
 fn classify(runner: &str, evidence: &Value) -> TestState {
-    if evidence["cancelled"] == true {
-        return TestState::Cancelled;
+    if let Some(state) = job_failure(evidence) {
+        return state;
     }
     // ponytail: legacy Jest/Vitest use single-test totals; captured jobs require observed receipts.
-    if evidence["timedOut"] == true {
-        return TestState::TimedOut;
-    }
-    if !evidence["pipeError"].is_null()
-        || !evidence["error"].is_null()
-        || !evidence["cleanupError"].is_null()
-    {
-        return TestState::ExecutionError;
-    }
     let report = &evidence["report"];
     let (passed, failed, errors) = if matches!(runner, "node" | "observed") {
         if report["complete"] != true {
@@ -995,4 +1003,28 @@ fn proof_clock_before_epoch_is_a_controlled_error() {
             .unwrap_err()
             .contains("clock")
     );
+}
+
+#[test]
+fn a_job_outcome_forces_its_state_in_one_order() {
+    let details = |cancelled: bool, timed_out: bool, cleanup: Option<&str>| {
+        json!({"cancelled":cancelled,"timedOut":timed_out,"error":null,"pipeError":null,
+            "cleanupError":cleanup})
+    };
+    for (cancelled, timed_out, cleanup, expected) in [
+        (true, true, Some("unconfirmed"), Some(TestState::Cancelled)),
+        (false, true, Some("unconfirmed"), Some(TestState::TimedOut)),
+        (
+            false,
+            false,
+            Some("unconfirmed"),
+            Some(TestState::ExecutionError),
+        ),
+        (false, false, None, None),
+    ] {
+        assert_eq!(
+            job_failure(&details(cancelled, timed_out, cleanup)),
+            expected
+        );
+    }
 }

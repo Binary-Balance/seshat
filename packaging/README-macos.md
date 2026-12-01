@@ -32,7 +32,7 @@ isolation, not a security sandbox.
 `check` runs CRAP and mutation testing, `crap` only CRAP, and `mutate` only
 mutation testing with original typechecks and baselines. Exit 0 means complete
 with no failed applicable threshold; 1 means unmet thresholds; 2 means invalid
-input or incomplete assurance. Handled SIGINT/SIGTERM exits 130/143.
+input or incomplete assurance. Handled SIGINT/SIGTERM/SIGHUP exits 130/143/129.
 
 The native package is a local proof artifact. It is not published to npm and
 the packaging workflow makes no release, update, signing or notarization claim.

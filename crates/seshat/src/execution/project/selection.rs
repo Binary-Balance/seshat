@@ -80,10 +80,11 @@ fn identity(root: &Path, value: &Value) -> Result<String, String> {
     if !path.is_absolute() {
         return Err("invalid-file-identity".into());
     }
-    super::collection::regular_path(root, path, false)?;
     let relative = relative_path(root, path).ok_or("file-outside-capture")?;
+    // These checks describe the path in prose; the report needs a stable code.
+    super::collection::regular_path(root, path, false).map_err(|_| "unverified-file-identity")?;
     let relative = stable_path(&relative);
-    super::relative(&relative, false)?;
+    super::relative(&relative, false).map_err(|_| "invalid-file-identity")?;
     Ok(relative)
 }
 
@@ -416,17 +417,45 @@ impl SetupEvidence {
         let Ok(observed) = tests(root, receipt) else {
             return false;
         };
-        let expected: BTreeMap<_, _> = selected
+        let expected: Option<BTreeMap<_, _>> = selected
             .iter()
-            .map(|file| (file.clone(), self.tests[file].clone()))
+            .map(|file| Some((file.clone(), self.tests.get(file)?.clone())))
             .collect();
-        observed == expected
+        expected.is_some_and(|expected| observed == expected)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_identity_failures_use_stable_codes() {
+        let fixture = super::super::tests::Fixture::new();
+        let root = fixture.project.canonicalize().unwrap();
+        assert_eq!(
+            identity(&root, &json!(root.join("src/calc.ts"))).unwrap(),
+            "src/calc.ts"
+        );
+        for (value, code) in [
+            (json!(1), "invalid-file-identity"),
+            (json!("src/calc.ts"), "invalid-file-identity"),
+            (
+                json!(root.parent().unwrap().join("outside.ts")),
+                "file-outside-capture",
+            ),
+            (
+                json!(root.join("src/missing.ts")),
+                "unverified-file-identity",
+            ),
+            (
+                json!(root.join("node_modules/@fixture/rules/index.ts")),
+                "unverified-file-identity",
+            ),
+        ] {
+            assert_eq!(identity(&root, &value).unwrap_err(), code, "{value}");
+        }
+    }
 
     #[test]
     fn filtering_preserves_supported_options_and_rejects_unknown_workloads() {

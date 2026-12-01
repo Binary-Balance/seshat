@@ -481,6 +481,85 @@ fn wait_and_cleanup_errors_keep_partial_output() {
     fixture.clean();
 }
 
+// A closed terminal sends SIGHUP to Seshat alone: each job leads its own
+// process group, so Seshat must stop it as it does for SIGINT and SIGTERM.
+// Under nohup the hangup is ignored and the run completes.
+#[cfg(unix)]
+#[test]
+fn hangup_cancels_the_run_and_stops_its_job_unless_ignored() {
+    use std::os::unix::process::CommandExt;
+    let _guard = CHILD_PROCESS_LOCK.lock().unwrap();
+    // Poll for up to 30 s; `ready` returns its value as soon as one is available.
+    let poll = |ready: &dyn Fn() -> Option<i32>| {
+        (0..3000).find_map(|_| {
+            let value = ready();
+            if value.is_none() {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            value
+        })
+    };
+    for ignored in [false, true] {
+        let mut fixture = Fixture::new();
+        let marker = fixture.root.join("job.pid");
+        // The ignoring run needs a job that ends by itself once the signal has been sent.
+        let finish = if ignored {
+            "setTimeout(() => require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({complete:true,passed:1,failed:0,errors:0,timeouts:0})), 500)"
+        } else {
+            "setInterval(() => {}, 1000)"
+        };
+        fixture.config["test"] = node(&format!(
+            "require('fs').writeFileSync({marker:?}, String(process.pid)); {finish}"
+        ));
+        let mut command = fixture.execute("replace");
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        // Set the disposition either way: the test runner may itself run under nohup.
+        let disposition = if ignored {
+            libc::SIG_IGN
+        } else {
+            libc::SIG_DFL
+        };
+        // SAFETY: the hook only sets a signal disposition before exec, as nohup does.
+        unsafe {
+            command.pre_exec(move || {
+                if libc::signal(libc::SIGHUP, disposition) == libc::SIG_ERR {
+                    return Err(io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+        let child = command.spawn().unwrap();
+        let job = poll(&|| {
+            fs::read_to_string(&marker)
+                .ok()?
+                .parse()
+                .ok()
+                .filter(|pid| *pid > 1)
+        })
+        .expect("job did not publish its PID");
+        // SAFETY: the PID belongs to this test's live child.
+        unsafe { libc::kill(child.id() as i32, libc::SIGHUP) };
+        let output = child.wait_with_output().unwrap();
+        // SAFETY: signal 0 only probes the job's PID.
+        let stopped = poll(&|| (unsafe { libc::kill(job, 0) } == -1).then_some(0)).is_some();
+        if !stopped {
+            // SAFETY: the job leads its own process group; do not leave it running.
+            unsafe { libc::kill(-job, libc::SIGKILL) };
+        }
+        assert!(stopped, "the job outlived the run (ignored: {ignored})");
+        if ignored {
+            let value = report(&output, 0);
+            assert_eq!(value["complete"], true, "{value}");
+        } else {
+            let value = report(&output, 129);
+            assert_eq!(value["complete"], false, "{value}");
+            assert_eq!(value["cancelled"], true, "{value}");
+            assert_eq!(value["signal"], 1, "{value}");
+        }
+        fixture.clean();
+    }
+}
+
 #[test]
 fn consumed_legacy_evidence_is_released_between_jobs() {
     let _guard = CHILD_PROCESS_LOCK.lock().unwrap();

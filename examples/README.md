@@ -254,7 +254,7 @@ applicable.
 Exit 0 means complete execution with no failed applicable threshold. Exit 1
 means complete execution with an unmet threshold. Exit 2 means invalid input,
 a failed baseline, incomplete execution or output failure. Unix signal
-cancellation uses 130 or 143. On Windows, handled console cancellation uses
+cancellation uses 130, 143 or 129. On Windows, handled console cancellation uses
 exit 2 and sets `report.signal` to 2. An incomplete run takes precedence over a
 threshold failure. Without thresholds, a complete run reports its measurements
 with `quality.state: "not-configured"`.

@@ -39,7 +39,7 @@ async function until(predicate,label,timeout=5000) {
 const results={};
 const signals=(process.env.SESHAT_LIFECYCLE_SIGNALS??'SIGINT,SIGTERM').split(',');
 const cases=signals.flatMap(signal=>{
-  assert.ok(['SIGINT','SIGTERM','SIGKILL'].includes(signal));
+  assert.ok(['SIGINT','SIGTERM','SIGHUP','SIGKILL'].includes(signal));
   return (signal==='SIGKILL'?['baseline']:['typecheck','baseline','coverage','mutation']).map(phase=>({name:signal+'-'+phase,phase,signal}));
 });
 cases.push(...['timeout','overflow','leader-exit'].map(name=>({name,phase:'baseline'})));
@@ -90,7 +90,7 @@ for(const {name,phase,signal} of cases) {
       assert.deepEqual(result.remainingScratch,[]);
       const report=JSON.parse(stdout);assert.equal(report.complete,false);
       if(signal) {
-        assert.equal(report.cancelled,true);assert.equal(exit.code,signal==='SIGINT'?130:143);
+        assert.equal(report.cancelled,true);assert.equal(exit.code,{SIGINT:130,SIGTERM:143,SIGHUP:129}[signal]);
         if(phase==='mutation') {
           assert.equal(report.mutation.score,null);
           assert.deepEqual(report.mutation.outcomes.map(m=>m.verdict),['survived','cancelled','not-run','not-run']);
