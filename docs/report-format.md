@@ -668,7 +668,7 @@ Each setup has `compilerStrictness`:
 
 | Field | Meaning |
 | --- | --- |
-| `state` | `known` or `unknown`. Unknown findings do not change run completeness. |
+| `state` | `known` or `unknown`. Unknown findings do not change run completeness, except when the helper itself could not be cleaned up: then no further job starts and the run is incomplete. |
 | `compilerVersion` | Loaded TypeScript version, or `null` before it is available. |
 | `config` | Captured project-relative config path, or `null` for direct source arguments or unavailable configuration. |
 | `configSource` | `project`, `search`, `command-line`, or `null` when unavailable. |
@@ -677,7 +677,7 @@ Each setup has `compilerStrictness`:
 | `unsupported` | Named options absent in this compiler, kept separate from disabled options. |
 | `enabledBypassOptions` | Enabled `noCheck` and `skipLibCheck` options, or `null` when unknown. |
 | `error` | Diagnostic text for unknown findings, otherwise `null`. |
-| `job` | Optional bounded execution evidence when the metadata helper ran. |
+| `job` | Bounded execution evidence, present whenever the metadata helper ran. |
 
 `options` includes `strict`, every strict-mode member declared by the compiler,
 `alwaysStrict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`,

@@ -177,6 +177,15 @@ struct MutationSchedule {
     run_error: Option<String>,
 }
 
+/// What the compiler findings helper reported, and whether it could be cleaned up.
+struct CompilerFindings {
+    finding: Value,
+    /// The helper ran as a job and counts as one.
+    attempted: bool,
+    /// Its process or files may remain, so no later job may start.
+    lifecycle_error: Option<String>,
+}
+
 struct OriginalChecks {
     setups: Vec<Value>,
     baselines: Vec<TestState>,
@@ -1292,19 +1301,26 @@ impl CapturedProject {
         Ok(outcome)
     }
 
-    fn compiler_strictness(&self, setup: &Setup, evidence: &Path, index: usize) -> (Value, bool) {
+    fn compiler_strictness(
+        &self,
+        setup: &Setup,
+        evidence: &Path,
+        index: usize,
+    ) -> CompilerFindings {
         let unknown = unknown_strictness;
         let Some((compiler, args)) = setup.typecheck.as_deref().and_then(direct_typescript) else {
-            return (
-                unknown(
+            return CompilerFindings {
+                finding: unknown(
                     "compiler reporting requires a direct node invocation of typescript/bin/tsc or typescript/lib/tsc.js",
                 ),
-                false,
-            );
+                attempted: false,
+                lifecycle_error: None,
+            };
         };
         let context = evidence.join(format!("strictness-{index}-context.json"));
         let receipt = evidence.join(format!("strictness-{index}.json"));
         let mut attempted = false;
+        let mut lifecycle_error = None;
         let run = || -> Result<Value, String> {
             self.unchanged()?;
             let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd))
@@ -1337,10 +1353,22 @@ impl CapturedProject {
                 .env_remove("NODE_OPTIONS")
                 .env_remove("NODE_PATH");
             attempted = true;
-            let job = job::run(&mut command, Duration::from_millis(setup.timeout_ms))?;
-            temporary.close()?;
-            self.unchanged()?;
-            let mut result = if job["exit"] == 0
+            let mut job = job::run(&mut command, Duration::from_millis(setup.timeout_ms))?;
+            // As for any job, a temporary directory that cannot be removed is a cleanup failure.
+            if let Err(error) = temporary.close()
+                && job["cleanupError"].is_null()
+            {
+                job["cleanupError"] = json!(error);
+            }
+            // An unconfirmed exit or a pipe still held open means part of the helper may remain.
+            lifecycle_error = ["cleanupError", "pipeError"]
+                .into_iter()
+                .find_map(|key| job[key].as_str())
+                .map(|error| format!("compiler findings helper cleanup failed: {error}"));
+            // From here every outcome keeps the job record.
+            let mut result = if let Err(error) = self.unchanged() {
+                unknown(&error)
+            } else if job["exit"] == 0
                 && job["cancelled"] == false
                 && job["timedOut"] == false
                 && job["error"].is_null()
@@ -1348,11 +1376,11 @@ impl CapturedProject {
                 && job["pipeError"].is_null()
             {
                 // The helper loads the project's own TypeScript, which can write anything here.
-                let report = read_report(evidence, &receipt)?;
-                if !report.is_object() {
-                    return Err("compiler strictness receipt is not an object".into());
+                match read_report(evidence, &receipt) {
+                    Ok(report) if report.is_object() => report,
+                    Ok(_) => unknown("compiler strictness receipt is not an object"),
+                    Err(error) => unknown(&error),
                 }
-                report
             } else {
                 unknown("compiler strictness helper did not complete successfully")
             };
@@ -1365,12 +1393,22 @@ impl CapturedProject {
             if path.exists()
                 && let Err(error) = fs::remove_file(path)
             {
-                result["state"] = json!("unknown");
-                result["error"] = json!(format!("remove strictness evidence: {error}"));
-                result.as_object_mut().unwrap().remove("inferredAny");
+                lifecycle_error.get_or_insert(format!("remove strictness evidence: {error}"));
             }
         }
-        (result, attempted)
+        if let Some(error) = &lifecycle_error {
+            // Findings from a helper that could not be cleaned up are not used.
+            let job = result.get("job").cloned();
+            result = unknown(error);
+            if let Some(job) = job {
+                result["job"] = job;
+            }
+        }
+        CompilerFindings {
+            finding: result,
+            attempted,
+            lifecycle_error,
+        }
     }
 
     fn replace_source(&mut self, index: usize, replacement: Option<String>) -> Result<(), String> {
@@ -2311,17 +2349,21 @@ impl CapturedProject {
         let mut inferred_sources = Vec::new();
         let mut helper_typechecks = Vec::new();
         let mut commands_run = 0;
+        // An input error stops every job, this helper included. So does a
+        // helper that could not be cleaned up, as for any other job.
+        let mut blocked = (!complete).then_some("a source has an input error");
         for (index, setup) in self.config.setups.iter().enumerate() {
             let phase_started = Instant::now();
-            let (mut strictness, attempted) = if complete {
-                progress.phase(format_args!("compiler findings {:?}", setup.name));
-                self.compiler_strictness(setup, evidence, index)
+            let (mut strictness, attempted) = if let Some(reason) = blocked {
+                (unknown_strictness(&format!("not run: {reason}")), false)
             } else {
-                // An input error stops every job, this helper included.
-                (
-                    unknown_strictness("not run: a source has an input error"),
-                    false,
-                )
+                progress.phase(format_args!("compiler findings {:?}", setup.name));
+                let findings = self.compiler_strictness(setup, evidence, index);
+                if findings.lifecycle_error.is_some() {
+                    complete = false;
+                    blocked = Some("an earlier compiler findings helper could not be cleaned up");
+                }
+                (findings.finding, findings.attempted)
             };
             let typechecked = strictness.as_object_mut().unwrap().remove("typecheck");
             helper_typechecks
@@ -2931,8 +2973,12 @@ mod tests {
             "node".into(),
             "node_modules/typescript/bin/tsc".into(),
         ]);
-        let (missing, attempted) =
-            captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        let CompilerFindings {
+            finding: missing,
+            attempted,
+            lifecycle_error,
+        } = captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        assert_eq!(lifecycle_error, None);
         assert!(attempted);
         assert_eq!(missing["state"], "unknown");
         assert_eq!(missing["options"], Value::Null);
@@ -2940,8 +2986,12 @@ mod tests {
         assert_eq!(missing["job"]["exit"], 0);
 
         captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
-        let (wrapper, attempted) =
-            captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        let CompilerFindings {
+            finding: wrapper,
+            attempted,
+            lifecycle_error,
+        } = captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        assert_eq!(lifecycle_error, None);
         assert!(!attempted);
         assert_eq!(wrapper["state"], "unknown");
         assert!(wrapper.get("job").is_none());
@@ -2957,8 +3007,12 @@ mod tests {
             "node_modules/typescript/bin/tsc".into(),
         ]);
         captured.config.setups[0].timeout_ms = 30;
-        let (timeout, attempted) =
-            captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        let CompilerFindings {
+            finding: timeout,
+            attempted,
+            lifecycle_error,
+        } = captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        assert_eq!(lifecycle_error, None);
         assert!(attempted);
         assert_eq!(timeout["state"], "unknown");
         assert_eq!(timeout["job"]["timedOut"], true);
@@ -3104,17 +3158,105 @@ mod tests {
     // A stand-in TypeScript package whose `lib/typescript.js` runs inside the
     // compiler findings helper and writes `receipt` in its place.
     fn stub_typescript(project: &Path, receipt: &str) -> Vec<String> {
+        stub_typescript_script(
+            project,
+            &format!("require('fs').writeFileSync(process.argv[3], {receipt:?}); process.exit(0);"),
+        )
+    }
+
+    // As above, with `script` as the whole stand-in module.
+    fn stub_typescript_script(project: &Path, script: &str) -> Vec<String> {
         let compiler = project.join("node_modules/typescript");
         fs::create_dir_all(compiler.join("bin")).unwrap();
         fs::create_dir_all(compiler.join("lib")).unwrap();
         fs::write(compiler.join("bin/tsc"), "").unwrap();
         fs::write(compiler.join("package.json"), r#"{"name":"typescript"}"#).unwrap();
-        fs::write(
-            compiler.join("lib/typescript.js"),
-            format!("require('fs').writeFileSync(process.argv[3], {receipt:?}); process.exit(0);"),
-        )
-        .unwrap();
+        fs::write(compiler.join("lib/typescript.js"), script).unwrap();
         vec!["node".into(), "node_modules/typescript/bin/tsc".into()]
+    }
+
+    #[test]
+    fn a_helper_that_cannot_be_cleaned_up_stops_every_later_job() {
+        // Its receipt path is a directory, which cannot be removed as a file.
+        let unremovable = (
+            "require('fs').mkdirSync(process.argv[3]); process.exit(0);",
+            "remove strictness evidence",
+        );
+        // A detached descendant keeps the helper's output pipe open after it
+        // exits. Windows stops it with the helper's Job, so the pipe closes.
+        let held_pipe: &[(&str, &str)] = if cfg!(unix) {
+            &[(
+                "require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 4000)'], {detached:true, stdio:'inherit'}); require('fs').writeFileSync(process.argv[3], '{}'); process.exit(0);",
+                "compiler findings helper cleanup failed",
+            )]
+        } else {
+            &[]
+        };
+        for &(script, error) in [unremovable].iter().chain(held_pipe) {
+            let fixture = super::super::tests::Fixture::new();
+            let typecheck = stub_typescript_script(&fixture.project, script);
+            let mut captured = fixture.capture().unwrap();
+            captured.config.setups[0].typecheck = Some(typecheck);
+            let mut second = captured.config.setups[0].clone();
+            second.name = "second".into();
+            second.coverage.report = "second-coverage.json".into();
+            captured.config.setups.push(second);
+            let result = captured.assess(AssessmentMode::Crap, false).unwrap();
+            assert_eq!(result["complete"], false, "{result}");
+            // Only the first setup's helper ran.
+            assert_eq!(result["jobsAttempted"], 1, "{result}");
+            let [first, second] = [&result["setups"][0], &result["setups"][1]];
+            let finding = &first["compilerStrictness"];
+            assert_eq!(finding["state"], "unknown", "{result}");
+            assert!(
+                finding["error"].as_str().unwrap().starts_with(error),
+                "{result}"
+            );
+            assert_eq!(finding["job"]["exit"], 0, "{result}");
+            assert_eq!(
+                second["compilerStrictness"]["error"],
+                "not run: an earlier compiler findings helper could not be cleaned up"
+            );
+            for setup in [first, second] {
+                for phase in ["typecheck", "baseline", "coverage"] {
+                    assert_eq!(setup[phase]["state"], "not-run", "{phase}: {result}");
+                }
+            }
+            fixture.assert_clean();
+        }
+    }
+
+    #[test]
+    fn an_ordinary_helper_failure_keeps_its_job_and_blocks_nothing() {
+        for (script, error) in [
+            (
+                "while (true) {}",
+                "compiler strictness helper did not complete successfully",
+            ),
+            // A changed source is caught again by the next job's own check.
+            (
+                "require('fs').writeFileSync('src/calc.ts', 'changed'); require('fs').writeFileSync(process.argv[3], '{}'); process.exit(0);",
+                "",
+            ),
+        ] {
+            let fixture = super::super::tests::Fixture::new();
+            let typecheck = stub_typescript_script(&fixture.project, script);
+            let mut captured = fixture.capture().unwrap();
+            captured.config.setups[0].typecheck = Some(typecheck);
+            captured.config.setups[0].timeout_ms = 500;
+            let result = captured.assess(AssessmentMode::Crap, false).unwrap();
+            let setup = &result["setups"][0];
+            let finding = &setup["compilerStrictness"];
+            assert_eq!(finding["state"], "unknown", "{result}");
+            assert!(finding["job"].is_object(), "{result}");
+            assert!(
+                finding["error"].as_str().unwrap().starts_with(error),
+                "{result}"
+            );
+            // The next job was still started.
+            assert_ne!(setup["typecheck"]["state"], "not-run", "{result}");
+            fixture.assert_clean();
+        }
     }
 
     #[test]
@@ -3134,6 +3276,8 @@ mod tests {
             if !error.is_empty() {
                 assert_eq!(setup["compilerStrictness"]["state"], "unknown");
                 assert_eq!(setup["compilerStrictness"]["error"], error);
+                // A rejected receipt still keeps the job that wrote it.
+                assert_eq!(setup["compilerStrictness"]["job"]["exit"], 0);
             }
             fixture.assert_clean();
         }
