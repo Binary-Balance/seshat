@@ -588,7 +588,10 @@ pub fn attribute<'a>(
             else if s.coverage_partial_suppression { "partially-suppressed" }
             else if total == 0 {
                 complete = false;
-                problems.push(format!("no statement coverage for function {} at {}", s.name, s.span.start));
+                // Without any report, "no coverage reports" already explains every function.
+                if report_count > 0 {
+                    problems.push(format!("no statement coverage for function {} at {}", s.name, s.span.start));
+                }
                 "unknown"
             } else { "measured" };
         json!({"name":s.name,"start":s.span.start,"complexity":s.complexity,"cognitiveComplexity":s.cognitive_complexity,"status":status,
@@ -1465,6 +1468,10 @@ fn recorded_branches_drive_crap_without_changing_statement_coverage() {
     assert_eq!(result["complete"], false);
     // An incomplete result always says why.
     assert_eq!(result["problems"], json!([PARAMETER_ONLY_PROBLEM]));
+    // With no report at all, one problem covers every function.
+    let unreported = attribute(&analysis, path, source, std::iter::empty());
+    assert_eq!(unreported["complete"], false);
+    assert_eq!(unreported["problems"], json!(["no coverage reports"]));
 }
 
 #[test]

@@ -3236,10 +3236,10 @@ mod tests {
             captured.config.workers = 2;
             let setup = &mut captured.config.setups[0];
             setup.typecheck_mutants = checked;
-            // A low floor and a high factor let the baseline set the limit
-            // while leaving quick mutant jobs ample room.
+            // With this factor a worker typecheck would lift the limit above
+            // the floor; the test baselines alone leave it there.
             setup.mutant_timeout_factor = 20.0;
-            setup.mutant_timeout_min_ms = 1;
+            setup.mutant_timeout_min_ms = 3000;
             // Rejects the `>=` mutant, as tsc rejects a type-invalid one. The
             // wait makes each typecheck slower than the tests.
             setup.typecheck = Some(vec![
@@ -3313,7 +3313,7 @@ mod tests {
                 .fold(0.0, f64::max);
             assert_eq!(
                 result["setups"][0]["mutantTimeoutMs"],
-                (slowest * 20.0).ceil() as u64,
+                ((slowest * 20.0).ceil() as u64).max(3000),
                 "{result}"
             );
             assert_eq!(mutation["compileErrors"], usize::from(checked));
