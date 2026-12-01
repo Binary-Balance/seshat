@@ -296,7 +296,12 @@ mod unix {
     }
 
     pub(super) fn install_cancellation(flag: Arc<AtomicUsize>) -> Result<(), String> {
-        for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
+        // SIGHUP: a closed terminal reaches Seshat but not its jobs' own process groups.
+        for signal in [
+            signal_hook::consts::SIGINT,
+            signal_hook::consts::SIGTERM,
+            signal_hook::consts::SIGHUP,
+        ] {
             signal_hook::flag::register_usize(signal, flag.clone(), signal as usize)
                 .map_err(|e| format!("install cancellation handler: {e}"))?;
         }

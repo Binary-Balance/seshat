@@ -26,7 +26,7 @@ fn interruption_signal(status: &ExitStatus) -> Option<usize> {
         use std::os::unix::process::ExitStatusExt;
         status
             .signal()
-            .filter(|signal| matches!(*signal, libc::SIGINT | libc::SIGTERM))
+            .filter(|signal| matches!(*signal, libc::SIGINT | libc::SIGTERM | libc::SIGHUP))
             .map(|signal| signal as usize)
     }
 }
