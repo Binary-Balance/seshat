@@ -2,7 +2,9 @@
 
 This tracks native build and packaging slices of [#125](https://github.com/Binary-Balance/seshat/issues/125).
 It tests native musl builds and the existing assessment and process supervision
-proofs, then stages and installs the musl packages locally. Alpine support remains unpublished.
+proofs, then stages and installs the musl packages locally. These are historical
+prerequisite proofs. Alpine packages were published in [0.19.0](releases/0.19.0.md);
+the current release is [0.20.0](releases/0.20.0.md).
 
 ## Candidate environment
 

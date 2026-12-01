@@ -1,5 +1,9 @@
 # Native platform support
 
+The current release is [0.20.0](releases/0.20.0.md). It retains the platform
+scope below; its release notes link the current publication and installation
+checks.
+
 The published [0.19.0 release](releases/0.19.0.md) supports Linux glibc
 x64/ARM64, macOS x64/ARM64 and Windows x64, and adds these native targets:
 
