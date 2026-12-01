@@ -2053,7 +2053,7 @@ impl CapturedProject {
                         Ok(handle) => handles.push(handle),
                         Err(error) => {
                             stopped.store(true, Ordering::Relaxed);
-                            run_error = Some(format!("start worker: {error}"));
+                            run_error.get_or_insert(format!("start worker: {error}"));
                             break;
                         }
                     }
@@ -2063,7 +2063,7 @@ impl CapturedProject {
                     match handle.join() {
                         Ok(results) => finished.extend(results),
                         Err(_) => {
-                            run_error = Some("mutation worker panicked".into());
+                            run_error.get_or_insert("mutation worker panicked".into());
                         }
                     }
                 }
@@ -2312,9 +2312,9 @@ impl CapturedProject {
         let mut helper_typechecks = Vec::new();
         let mut commands_run = 0;
         for (index, setup) in self.config.setups.iter().enumerate() {
-            progress.phase(format_args!("compiler findings {:?}", setup.name));
             let phase_started = Instant::now();
             let (mut strictness, attempted) = if complete {
+                progress.phase(format_args!("compiler findings {:?}", setup.name));
                 self.compiler_strictness(setup, evidence, index)
             } else {
                 // An input error stops every job, this helper included.
@@ -4230,6 +4230,52 @@ mod tests {
             assert!(!temporary.exists());
             previous = Some(temporary);
         }
+        evidence.close().unwrap();
+        drop(captured);
+        fixture.assert_clean();
+    }
+
+    // The deadline outranks an error from the same job, with a valid receipt too.
+    #[test]
+    #[cfg(unix)]
+    fn a_job_past_its_deadline_is_timed_out_despite_a_pipe_error() {
+        let fixture = super::super::tests::Fixture::new();
+        let captured = fixture.capture().unwrap();
+        let evidence = captured.prepare_evidence().unwrap();
+        let stopped = AtomicBool::new(false);
+        // A detached descendant keeps the output pipe open after the job's
+        // process group is stopped, and exits by itself soon after.
+        let args = vec![
+            "node".into(),
+            "-e".into(),
+            r#"
+            require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
+                executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node,
+                complete:true, passed:1, failed:0, errors:0}));
+            require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'],
+                {detached:true, stdio:'inherit'});
+            setInterval(() => {}, 1000);
+        "#
+            .into(),
+        ];
+        let result = captured
+            .run_job(
+                &captured.config.setups[0],
+                &args,
+                &evidence.0,
+                "deadline",
+                JobKind::Mutant(Duration::from_secs(3), &stopped),
+            )
+            .unwrap();
+        assert_eq!(result.details["timedOut"], true, "{}", result.details);
+        assert!(
+            result.details["pipeError"].is_string(),
+            "{}",
+            result.details
+        );
+        assert!(result.details["report"].is_object(), "{}", result.details);
+        assert_eq!(result.state, TestState::TimedOut);
+        assert!(!result.can_continue_mutation());
         evidence.close().unwrap();
         drop(captured);
         fixture.assert_clean();

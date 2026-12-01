@@ -295,6 +295,14 @@ mod unix {
         }
     }
 
+    fn ignored(signal: i32) -> bool {
+        // SAFETY: an all-zero sigaction is a valid value for the query to overwrite.
+        let mut current: libc::sigaction = unsafe { std::mem::zeroed() };
+        // SAFETY: a null new action only reads the current disposition into `current`.
+        let queried = unsafe { libc::sigaction(signal, std::ptr::null(), &mut current) };
+        queried == 0 && current.sa_sigaction == libc::SIG_IGN
+    }
+
     pub(super) fn install_cancellation(flag: Arc<AtomicUsize>) -> Result<(), String> {
         // SIGHUP: a closed terminal reaches Seshat but not its jobs' own process groups.
         for signal in [
@@ -302,6 +310,10 @@ mod unix {
             signal_hook::consts::SIGTERM,
             signal_hook::consts::SIGHUP,
         ] {
+            // Under nohup the hangup stays ignored, as the caller asked.
+            if signal == signal_hook::consts::SIGHUP && ignored(signal) {
+                continue;
+            }
             signal_hook::flag::register_usize(signal, flag.clone(), signal as usize)
                 .map_err(|e| format!("install cancellation handler: {e}"))?;
         }

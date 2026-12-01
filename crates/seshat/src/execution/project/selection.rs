@@ -82,7 +82,7 @@ fn identity(root: &Path, value: &Value) -> Result<String, String> {
     }
     let relative = relative_path(root, path).ok_or("file-outside-capture")?;
     // These checks describe the path in prose; the report needs a stable code.
-    super::collection::regular_path(root, path, false).map_err(|_| "unsafe-file-identity")?;
+    super::collection::regular_path(root, path, false).map_err(|_| "unverified-file-identity")?;
     let relative = stable_path(&relative);
     super::relative(&relative, false).map_err(|_| "invalid-file-identity")?;
     Ok(relative)
@@ -444,10 +444,13 @@ mod tests {
                 json!(root.parent().unwrap().join("outside.ts")),
                 "file-outside-capture",
             ),
-            (json!(root.join("src/missing.ts")), "unsafe-file-identity"),
+            (
+                json!(root.join("src/missing.ts")),
+                "unverified-file-identity",
+            ),
             (
                 json!(root.join("node_modules/@fixture/rules/index.ts")),
-                "unsafe-file-identity",
+                "unverified-file-identity",
             ),
         ] {
             assert_eq!(identity(&root, &value).unwrap_err(), code, "{value}");

@@ -457,7 +457,7 @@ compiler programs, syntax-only limits with unavailable compiler findings,
 unknown or unmeasured source, JSON states and readable setup names.
 Thresholds never change which tests or sources are assessed.
 Exit 2 means invalid input, execution failure, incomplete assurance or output
-write failure. Handled cancellation exits 130 for SIGINT or 143 for SIGTERM,
+write failure. Handled cancellation exits 130 for SIGINT, 143 for SIGTERM or 129 for SIGHUP,
 retains available evidence and withholds the mutation score. Zero planned mutants
 means a complete run with a null, not-applicable score, not 100%. That threshold
 is not evaluated and does not fail CI. `crap` and `mutate` do not evaluate limits
@@ -1956,7 +1956,7 @@ an error. Rust regressions cover normal exit, retries before and after reaping,
 unexpected loss of child ownership, and dropping an active child.
 
 Cancellation returns JSON with `complete: false`, `cancelled: true` and the signal
-number, then exits 130 for SIGINT or 143 for SIGTERM. The interrupted job is
+number, then exits 130 for SIGINT, 143 for SIGTERM or 129 for SIGHUP. The interrupted job is
 `cancelled`; unstarted setups and mutants remain `not-run`. Earlier measurements
 remain visible, but no complete mutation score is returned. The regression
 cancels the second setup of the second mutant: the earlier survivor remains,
@@ -1966,8 +1966,8 @@ pass, mutant verdicts remain `unassessed` as before.
 
 A child can receive a Windows console event before the host's handler records
 it. A completed job is attributed to cancellation only for
-`STATUS_CONTROL_C_EXIT` on Windows or a matching native SIGINT/SIGTERM exit on
-Unix, with the same signal observed by the host within 100 ms. Normal exits,
+`STATUS_CONTROL_C_EXIT` on Windows or a matching native SIGINT, SIGTERM or
+SIGHUP exit on Unix, with the same signal observed by the host within 100 ms. Normal exits,
 other failures and interrupt exits without matching host cancellation keep
 their results. Rust job regressions force this ordering with real exited
 children and a delayed cancellation observation, independently of signal timing.
