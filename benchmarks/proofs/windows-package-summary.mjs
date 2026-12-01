@@ -3,17 +3,17 @@ import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {readArchiveBuild, repeatPassed as sharedRepeatPassed, windowsPackageFiles as packageFiles} from './repeat-proof.mjs';
-import {validatePublicExamples, validateReleaseArchives} from './release-consumer-summary.mjs';
+import {
+  brokenReleaseNpm, brokenReleaseNpmFailure, environmentNames, runnerCases, selfCheckPublicExamples,
+  selfCheckReleaseChecks, validatePublicExamples, validateReleaseNpm,
+} from './release-consumer-summary.mjs';
 
 const selfCheckMode = process.argv[2] === '--self-check';
 assert.ok(selfCheckMode || process.argv.length === 3,
   'usage: node benchmarks/proofs/windows-package-summary.mjs <artifact directory> | --self-check');
 
 const runtimeCases = ['baseline', 'timeout', 'overflow', 'leaderExit', 'leaderExitRepeat', 'consoleCancellation'];
-const runnerCases = {
-  jestExpo: ['normal-1', 'assertion-kill', 'survivor', 'before-all'],
-  vitest: ['stack', 'assertion', 'survived', 'before-all'],
-};
+const windowsReleaseNpmStatuses = {'signal-lifecycle': 2, 'windows-shim-version': 0, 'windows-shim-argument-forwarding': 2};
 const hash = value => createHash('sha256').update(value).digest('hex');
 const hashFile = path => hash(readFileSync(path));
 const isCommit = value => typeof value === 'string' && /^(?!0{40})[\da-f]{40}$/i.test(value);
@@ -50,39 +50,6 @@ function validatePreflight(value, fail, artifactDirectory = null) {
   if (!environment.shell?.systemRoot || !environment.shell?.comspec) fail('preflight Windows shell provenance is incomplete');
 }
 
-function validateReleaseNpm(value, packed, artifacts, publicExamples, artifactDirectory, fail) {
-  if (!value) {
-    fail('release npm result missing');
-    return;
-  }
-  if (value.kind !== 'seshat-release-npm-install' || value.schemaVersion !== 1 || value.version !== packed?.version) {
-    fail('release npm identity is incomplete');
-  }
-  const expectedStatuses = {
-    'registry-install': 0, 'native-version': 0, 'launcher-version': 0,
-    'npm-exec': 0, 'package-script': 0, 'windows-shim-version': 0,
-    'public-examples': 0, 'unknown-command-json': 2, 'argument-forwarding-json': 2,
-    'windows-shim-argument-forwarding': 2, 'unsupported-platform-json': 2,
-    'missing-payload-json': 2, 'version-mismatch-json': 2,
-    'signal-lifecycle': 2, 'offline-ci': 0, 'version-after-ci': 0,
-  };
-  for (const [name, expected] of Object.entries(expectedStatuses)) {
-    if (value.checks?.[name]?.status !== expected) fail(`release npm check failed: ${name}`);
-  }
-  if (value.checks?.['signal-lifecycle']?.route !== 'windows-console-helper/cmd-shim') {
-    fail('release npm cancellation did not use the Windows console helper and npm shim');
-  }
-  if (packed && value.build?.binarySha256 !== packed.binary) fail('release npm binary hash differs from package metadata');
-  if (value.build?.packageVersion !== value.version || value.build?.package !== '@binary-balance/seshat-win32-x64') {
-    fail('release npm BUILD package identity is invalid');
-  }
-  if (value.nativeNotices?.hasCopyright !== true || value.nativeNotices?.hasUnlicense !== true) {
-    fail('release npm native notices are incomplete');
-  }
-  if (artifactDirectory) validateReleaseArchives(value, artifacts, '@binary-balance/seshat-win32-x64', fail);
-  validatePublicExamples(publicExamples, 'windows-npm-shim', fail);
-}
-
 function checkStatuses(value, names, fail) {
   for (const [name, expected] of names) {
     if (value?.checks?.[name]?.status !== expected) fail(`Windows package check failed: ${name}`);
@@ -100,8 +67,7 @@ function checkInstalledControl(value, label, cases, packed, fail) {
   }
   if (value.originalsPreserved !== true) fail(`${label} evidence did not preserve its fixture inputs`);
   if (!value.noConsumingRust?.probes?.every(probe => probe.unavailable === true) ||
-      !['CARGO_HOME', 'RUSTUP_HOME', 'CARGO_TARGET_DIR', 'NODE_OPTIONS', 'SESHAT_MUTANT_ID']
-        .every(name => value.noConsumingRust?.environmentUnset?.includes(name))) {
+      !environmentNames.every(name => value.noConsumingRust?.environmentUnset?.includes(name))) {
     fail(`${label} no-Rust consumer evidence is incomplete`);
   }
 }
@@ -228,7 +194,17 @@ function validate({preflight, packed, repeat, install, runtime, releaseNpm, publ
     }
   }
 
-  validateReleaseNpm(releaseNpm, packed, artifacts, publicExamples, artifactDirectory, fail);
+  if (!releaseNpm) fail('release npm result missing');
+  else {
+    if (!validateReleaseNpm(releaseNpm, {packed, artifacts, artifactDirectory,
+      nativeName: '@binary-balance/seshat-win32-x64', hostStatuses: windowsReleaseNpmStatuses}, fail)) {
+      fail('release npm identity is incomplete');
+    }
+    if (releaseNpm.checks?.['signal-lifecycle']?.route !== 'windows-console-helper/cmd-shim') {
+      fail('release npm cancellation did not use the Windows console helper and npm shim');
+    }
+    validatePublicExamples(publicExamples, 'windows-npm-shim', fail);
+  }
 
   const integrationGaps = [];
   if (!sharedCli) integrationGaps.push('shared 85-scenario CLI fixture evidence was not retained');
@@ -263,13 +239,7 @@ function selfCheck() {
     checks:Object.fromEntries([['offline-install',0], ['installed-version',0], ['installed-help',0], ['offline-ci',0], ['cargo-probe',1], ['rustc-probe',1], ['standalone-list',0], ['standalone-extract',0],
       ['standalone-version',0], ['standalone-help',0]].map(([name,status]) => [name,{status}]))};
   const runtime = {validation:{passed:true}, binary:{path:'seshat.exe', sha256:binaryHash}, scenarios:Object.fromEntries(runtimeCases.map(name => [name, {}]))};
-  const releaseChecks = Object.fromEntries([
-    ['registry-install', 0], ['native-version', 0], ['launcher-version', 0], ['npm-exec', 0],
-    ['package-script', 0], ['windows-shim-version', 0], ['public-examples', 0],
-    ['unknown-command-json', 2], ['argument-forwarding-json', 2], ['windows-shim-argument-forwarding', 2],
-    ['unsupported-platform-json', 2], ['missing-payload-json', 2], ['version-mismatch-json', 2],
-    ['signal-lifecycle', 2], ['offline-ci', 0], ['version-after-ci', 0],
-  ].map(([name, status]) => [name, {status}]));
+  const releaseChecks = selfCheckReleaseChecks(windowsReleaseNpmStatuses);
   releaseChecks['signal-lifecycle'].route = 'windows-console-helper/cmd-shim';
   const releaseNpm = {
     kind:'seshat-release-npm-install', schemaVersion:1, version:packed.version,
@@ -278,11 +248,7 @@ function selfCheck() {
     build:{package:'@binary-balance/seshat-win32-x64', packageVersion:packed.version, binarySha256:binaryHash},
     nativeNotices:{hasCopyright:true, hasUnlicense:true}, checks:releaseChecks,
   };
-  const publicExamples = {schemaVersion:1, cli:{kind:'windows-npm-shim', sha256:'a'.repeat(64), bytes:1}, validation:{passed:true},
-    examples:Object.fromEntries(['node', 'jest', 'jest-expo', 'vitest', 'workspaces'].map(name => [name, {
-      sourceFiles:['src/example.ts'], normal:{scope:{files:['src/example.ts']}, result:{sources:[], mutation:{}}},
-      workers:{one:1, two:2, parity:true},
-    }])), thresholds:{equality:{state:'passed'}, failure:{state:'failed'}, incomplete:{state:'incomplete'}}};
+  const publicExamples = selfCheckPublicExamples('windows-npm-shim');
   const base = {preflight:{validation:{passed:true}, provenance:{sourceCommit}, candidate:{runner:'windows-2022', os:'Windows Server 2022', kernelBuild:20348, node:'24.20.0', rust:'1.98.1', target:'x86_64-pc-windows-msvc', cpu:'x64', crtStatic:true}, environment:{
       platform:'win32', architecture:{node:'x64', os:'x64'}, os:{kernelBuild:20348, release:'10.0.20348', version:'Windows Server 2022 Datacenter'}, node:{version:'v24.20.0'}, npm:{available:true, version:'11.0.0'},
       runnerImage:{label:'windows-2022', os:'Windows'}, toolchain:{rust:{rustc:{available:true, version:'rustc 1.98.1'}, cargo:{available:true, version:'cargo 1.98.1'}, host:'x86_64-pc-windows-msvc'}, msvc:{available:true, version:'cl'}, linker:{available:true, version:'link'}, sdk:{version:'sdk'}, visualStudio:{available:true, edition:'Enterprise', productVersion:'17.14.20', toolset:'14.44.35207'}}, shell:{systemRoot:'C:', comspec:'C:'}},
@@ -300,7 +266,7 @@ function selfCheck() {
     requestedCases: cases,
     cli: {source:'executable', binarySha256:binaryHash, version:'seshat 0.2.0'},
     originalsPreserved: true,
-    noConsumingRust: {probes:[{unavailable:true}], environmentUnset:['CARGO_HOME', 'RUSTUP_HOME', 'CARGO_TARGET_DIR', 'NODE_OPTIONS', 'SESHAT_MUTANT_ID']},
+    noConsumingRust: {probes:[{unavailable:true}], environmentUnset:environmentNames},
   });
   const runners = {jestExpo:runnerEvidence(runnerCases.jestExpo), vitest:runnerEvidence(runnerCases.vitest)};
   assert.deepEqual(validate({...base, ...runners}).failures, []);
@@ -318,6 +284,7 @@ function selfCheck() {
   delete missingProvenance.preflight.environment.toolchain.rust.cargo;
   assert.match(validate(missingProvenance).failures.join('\n'), /preflight Rust\/Cargo provenance/);
   assert.equal(validate({...base, runtime:null}).failures[0], 'Windows runtime CLI/lifecycle result missing');
+  assert.match(validate({...base, releaseNpm: brokenReleaseNpm(releaseNpm)}).failures.join('\n'), brokenReleaseNpmFailure);
   console.log('Windows package summary self-check passed');
 }
 

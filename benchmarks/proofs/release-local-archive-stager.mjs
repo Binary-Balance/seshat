@@ -38,7 +38,8 @@ const output = resolve(values.output ?? join(repo, 'work/release-local-archives'
 const evidencePath = resolve(values.evidence ?? join(dirname(output), 'archive-staging.json'));
 let downloadRoot = null;
 
-import {PACKAGE_ORDER, releasePackages, hostLibc} from './release-targets.mjs';
+import {validateManifest as validatePublicationManifest} from './npm-publishing.mjs';
+import {PACKAGE_ORDER, hostLibc} from './release-targets.mjs';
 const targets = new Map(PACKAGE_ORDER.map(target => [target.target, target]));
 
 const sourcePaths = Object.freeze(['crates', 'packages', 'packaging']);
@@ -127,50 +128,19 @@ export function assertSourceTreeEquivalence(sourceTrees, checkoutTrees) {
 }
 
 export function validateManifest(manifest) {
-  assert.equal(manifest.schemaVersion, 1, 'release audit schema must be version 1');
-  assert.equal(manifest.kind, 'seshat-release-notice-audit', 'release audit kind is invalid');
   const candidate = manifest.candidate;
-  assert.match(candidate?.sourceCommit ?? '', /^[\da-f]{40}$/i, 'candidate source commit is invalid');
-  if (candidate?.sourceTrees !== undefined) validateSourceTrees(candidate.sourceTrees);
   assert.match(candidate?.packageVersion ?? '', /^\S+$/, 'candidate package version is missing');
-  assert.ok(Array.isArray(manifest.coordinates), 'release audit coordinates are missing');
-  const expectedTargets = new Map(releasePackages(candidate.packageVersion).map(target => [target.target, target]));
-  assert.equal(manifest.coordinates.length, expectedTargets.size, `release audit must contain ${expectedTargets.size} coordinates`);
-
-  const seenTargets = new Set();
-  const seenArchivePaths = new Set();
-  const coordinates = manifest.coordinates.map(coordinate => {
-    const expected = expectedTargets.get(coordinate.target);
-    assert.ok(expected, `unexpected release target: ${coordinate.target}`);
-    assert.equal(seenTargets.has(coordinate.target), false, `duplicate release target: ${coordinate.target}`);
-    seenTargets.add(coordinate.target);
-    assert.equal(coordinate.role, expected.role, `${coordinate.target}: coordinate role is invalid`);
-    assert.equal(coordinate.canonical, true, `${coordinate.target}: coordinate is not canonical`);
-    assert.equal(coordinate.package, expected.package, `${coordinate.target}: package identity is invalid`);
-    assert.equal(coordinate.version, candidate.packageVersion, `${coordinate.target}: package version differs`);
-    assert.equal(coordinate.archivePath, coordinate.archiveFile,
-      `${coordinate.target}: archive path and file differ`);
-    assert.equal(coordinate.archiveFile, coordinate.target === 'universal' ? 'seshat-entry.tgz'
-      : `seshat-${coordinate.target}-release.tgz`, `${coordinate.target}: archive file is not canonical`);
-    assert.match(coordinate.archivePath ?? '', /^[A-Za-z0-9][A-Za-z0-9._-]*\.tgz$/,
-      `${coordinate.target}: archive path must be a direct member basename`);
-    assert.equal(seenArchivePaths.has(coordinate.archivePath), false,
-      `${coordinate.target}: archive path is duplicated`);
-    seenArchivePaths.add(coordinate.archivePath);
+  validatePublicationManifest(manifest, candidate.packageVersion);
+  if (candidate.sourceTrees !== undefined) validateSourceTrees(candidate.sourceTrees);
+  for (const coordinate of manifest.coordinates) {
     assert.ok(Number.isInteger(coordinate.runId) && coordinate.runId > 0,
       `${coordinate.target}: run id is invalid`);
     assert.match(coordinate.artifactName ?? '', /^[A-Za-z0-9][A-Za-z0-9._-]*$/,
       `${coordinate.target}: artifact name is invalid`);
-    assert.ok(Number.isInteger(coordinate.archiveBytes) && coordinate.archiveBytes > 0,
-      `${coordinate.target}: archive size is invalid`);
-    assert.match(coordinate.archiveSha256 ?? '', /^[\da-f]{64}$/i,
-      `${coordinate.target}: archive hash is invalid`);
     assert.equal(coordinate.buildProvenance?.sourceCommit, candidate.sourceCommit,
       `${coordinate.target}: artifact source commit differs from candidate`);
-    return coordinate;
-  });
-  assert.deepEqual([...seenTargets].sort(), [...expectedTargets.keys()].sort(), 'release target set is incomplete');
-  return {candidate, coordinates};
+  }
+  return {candidate, coordinates: manifest.coordinates};
 }
 
 function ensureCandidateCommit(sourceCommit) {

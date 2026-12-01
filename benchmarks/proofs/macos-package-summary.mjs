@@ -3,7 +3,11 @@ import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {packageFiles, readArchiveBuild, repeatArtifacts, repeatPassed} from './repeat-proof.mjs';
-import {validatePublicExamples, validateReleaseArchives} from './release-consumer-summary.mjs';
+import {
+  brokenReleaseNpm, brokenReleaseNpmFailure, failuresOf, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
+  selfCheckPublicExamples, selfCheckReleaseChecks, selfCheckRunner, validateLifecycle, validatePublicExamples,
+  validateReleaseNpm, validateRunner,
+} from './release-consumer-summary.mjs';
 
 const selfCheck = process.argv[2] === '--self-check';
 assert.ok(selfCheck || process.argv.length === 3,
@@ -11,105 +15,8 @@ assert.ok(selfCheck || process.argv.length === 3,
 
 const cliScenarios = value => Number(value?.checks?.['installed-cli-regression']?.stdout?.match(/CLI passed: (\d+) scenarios/)?.[1] ?? NaN) || null;
 const statuses = value => Object.fromEntries(Object.entries(value?.checks ?? {}).map(([name, check]) => [name, check.status]));
-const lifecycleCases = [
-  'SIGINT-typecheck', 'SIGINT-baseline', 'SIGINT-coverage', 'SIGINT-mutation',
-  'SIGTERM-typecheck', 'SIGTERM-baseline', 'SIGTERM-coverage', 'SIGTERM-mutation',
-  'timeout', 'overflow', 'leader-exit',
-];
-const runnerCases = {
-  jestExpo: ['normal-1', 'assertion-kill', 'survivor', 'before-all'],
-  vitest: ['stack', 'assertion', 'survived', 'before-all'],
-};
-const environmentNames = ['CARGO_HOME', 'RUSTUP_HOME', 'CARGO_TARGET_DIR', 'NODE_OPTIONS', 'SESHAT_MUTANT_ID'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const hashFile = path => sha256(readFileSync(path));
-
-function validLifecycle(value) {
-  if (!value || value.completed !== true) return false;
-  const rows = Object.fromEntries(Object.entries(value).filter(([name]) => name !== 'completed'));
-  if (JSON.stringify(Object.keys(rows).sort()) !== JSON.stringify([...lifecycleCases].sort())) return false;
-  return lifecycleCases.every(name => {
-    const result = rows[name];
-    if (!result || typeof result.ms !== 'number' || !result.exit || !Array.isArray(result.remainingScratch)) return false;
-    const expectedCode = name.startsWith('SIGINT') ? 130 : name.startsWith('SIGTERM') ? 143 : 2;
-    return result.exit.code === expectedCode && result.exit.signal === null &&
-      result.leaderAlive === false && result.descendantAlive === false && result.remainingScratch.length === 0;
-  });
-}
-
-function validateRunner(label, value, cases, packed, artifacts, fail) {
-  if (!value) {
-    fail(`${label} result missing`);
-    return;
-  }
-  if (value.version !== 1) fail(`${label} result version missing`);
-  if (value.checks?.requested !== cases.length || value.checks?.completed !== cases.length) {
-    fail(`${label} did not retain ${cases.length} requested checks`);
-  }
-  if (!value.originalsPreserved) fail(`${label} source preservation check failed`);
-  const noRust = value.noConsumingRust;
-  if (!noRust) fail(`${label} no-Rust evidence missing`);
-  else {
-    for (const command of ['cargo', 'rustc']) {
-      if (noRust.probes?.find(probe => probe.command === command)?.unavailable !== true) {
-        fail(`${label} consuming ${command} probe was available`);
-      }
-    }
-    if (!environmentNames.every(name => noRust.environmentUnset?.includes(name))) {
-      fail(`${label} consuming environment was not sanitized`);
-    }
-  }
-  if (value.cli?.source !== 'tarball') fail(`${label} did not record tarball installation`);
-  const expectedVersion = packed?.version;
-  if (expectedVersion && value.cli?.version !== `seshat ${expectedVersion}`) fail(`${label} version missing`);
-  if (packed && value.cli?.binarySha256 !== packed.binary) fail(`${label} binary hash differs from package metadata`);
-  if (artifacts.tarball?.sha256 && value.cli?.tarballSha256 !== artifacts.tarball.sha256) {
-    fail(`${label} tarball hash differs from retained archive`);
-  }
-  const runs = value.runs;
-  if (!runs || Object.keys(runs).length !== cases.length) fail(`${label} result is partial`);
-  for (const name of cases) {
-    const run = runs?.[name];
-    if (!run) {
-      fail(`${label} check missing: ${name}`);
-      continue;
-    }
-    const result = run.result ?? run.report?.result;
-    const expectedComplete = name !== 'before-all';
-    if (!run.report || run.report.complete !== expectedComplete) fail(`${label} report incomplete: ${name}`);
-    if (result?.complete !== expectedComplete) fail(`${label} result verdict mismatch: ${name}`);
-    if (run.execution?.status !== (expectedComplete ? 0 : 2)) fail(`${label} exit status mismatch: ${name}`);
-    if (result?.mutation?.unresolved !== (expectedComplete ? 0 : 1)) fail(`${label} unresolved result mismatch: ${name}`);
-  }
-}
-
-function validateReleaseNpm(value, packed, fail, artifacts, publicExamples, artifactDirectory, nativeName) {
-  if (value?.kind !== 'seshat-release-npm-install') return false;
-  if (value.schemaVersion !== 1 || value.version !== packed?.version) fail('release npm version missing');
-  const expectedStatuses = {
-    'registry-install': 0, 'native-version': 0, 'launcher-version': 0,
-    'npm-exec': 0, 'package-script': 0, 'unknown-command-json': 2,
-    'argument-forwarding-json': 2, 'unsupported-platform-json': 2,
-    'missing-payload-json': 2, 'version-mismatch-json': 2,
-    'signal-lifecycle': process.platform === 'win32' ? 2 : 143,
-    'offline-ci': 0, 'version-after-ci': 0, 'public-examples': 0,
-  };
-  for (const [name, expected] of Object.entries(expectedStatuses)) {
-    if (value.checks?.[name]?.status !== expected) fail(`release npm check failed: ${name}`);
-  }
-  if (packed && value.build?.binarySha256 !== packed.binary) fail('release npm binary hash differs from package metadata');
-  if (value.build?.packageVersion !== value.version) fail('release npm BUILD version differs from package');
-  if (!/^@binary-balance\/seshat-(linux|darwin|win32)-/.test(value.build?.package ?? '')) {
-    fail('release npm BUILD package identity is invalid');
-  }
-  if (value.nativeNotices?.hasCopyright !== true || value.nativeNotices?.hasUnlicense !== true) {
-    fail('release npm native notices are incomplete');
-  }
-  if (!/^\w+-apple-darwin$/.test(value.build?.target ?? '')) fail('release npm build target is not macOS');
-  if (artifactDirectory) validateReleaseArchives(value, artifacts, nativeName, fail);
-  validatePublicExamples(publicExamples, 'node-launcher', fail);
-  return true;
-}
 
 function validate({preflight, packed, build, npm, standalone, jestExpo, vitest, lifecycle, repeat, publicExamples}, parseErrors = {}, artifactDirectory = null, artifacts = {}) {
   const failures = Object.entries(parseErrors).map(([name, message]) => `${name}: invalid JSON (${message})`);
@@ -159,8 +66,11 @@ function validate({preflight, packed, build, npm, standalone, jestExpo, vitest, 
     if (artifactDirectory && !existsSync(join(artifactDirectory, 'BUILD.json'))) fail('artifact missing: BUILD.json');
   }
   if (!npm) fail('npm result missing');
-  else if (!validateReleaseNpm(npm, packed, fail, artifacts, publicExamples, artifactDirectory,
-    `@binary-balance/seshat-darwin-${preflight?.candidate?.cpu ?? 'unknown'}`)) {
+  else if (validateReleaseNpm(npm, {packed, artifacts, artifactDirectory,
+    nativeName: `@binary-balance/seshat-darwin-${preflight?.candidate?.cpu ?? 'unknown'}`}, fail)) {
+    if (!/^\w+-apple-darwin$/.test(npm.build?.target ?? '')) fail('release npm build target is not macOS');
+    validatePublicExamples(publicExamples, 'node-launcher', fail);
+  } else {
     if (Object.keys(npm.checks ?? {}).length !== 14) fail('npm proof did not retain 14 macOS checks');
     if (npm.checks?.['installed-cli-regression']?.status !== 0) fail('npm installed CLI check failed');
     if (cliScenarios(npm) !== 85) fail('npm proof did not retain 85 CLI scenarios');
@@ -180,41 +90,15 @@ function validate({preflight, packed, build, npm, standalone, jestExpo, vitest, 
   }
   validateRunner('Jest/Expo', jestExpo, runnerCases.jestExpo, packed, artifacts, fail);
   validateRunner('Vitest', vitest, runnerCases.vitest, packed, artifacts, fail);
-  if (!lifecycle) fail('lifecycle result missing');
-  else {
-    if (!validLifecycle(lifecycle)) fail('lifecycle proof did not retain all 11 successful cases');
-    if (artifactDirectory && !existsSync(join(artifactDirectory, 'lifecycle.log'))) fail('artifact missing: lifecycle.log');
-  }
+  validateLifecycle(lifecycle, fail);
+  if (lifecycle && artifactDirectory && !existsSync(join(artifactDirectory, 'lifecycle.log'))) fail('artifact missing: lifecycle.log');
   return failures;
 }
-
-const selfCheckRunner = (cases, binary = 'binary', tarball = 'tarball') => ({
-  version: 1,
-  cli: {source: 'tarball', version: 'seshat 0.2.0', tarballSha256: tarball, binarySha256: binary},
-  noConsumingRust: {
-    probes: [{command: 'cargo', unavailable: true}, {command: 'rustc', unavailable: true}],
-    environmentUnset: environmentNames,
-  },
-  checks: {requested: cases.length, completed: cases.length},
-  originalsPreserved: true,
-  runs: Object.fromEntries(cases.map(name => {
-    const complete = name !== 'before-all';
-    return [name, {
-      execution: {status: complete ? 0 : 2},
-      report: {complete, result: {complete, mutation: {unresolved: complete ? 0 : 1}}},
-    }];
-  })),
-});
 
 function selfCheckSummary() {
   const binaryHash = 'b'.repeat(64);
   const archiveHash = 'c'.repeat(64);
-  const checks = Object.fromEntries([
-    ['registry-install', 0], ['native-version', 0], ['launcher-version', 0], ['npm-exec', 0], ['package-script', 0],
-    ['unknown-command-json', 2], ['argument-forwarding-json', 2], ['unsupported-platform-json', 2],
-    ['missing-payload-json', 2], ['version-mismatch-json', 2], ['signal-lifecycle', 143],
-    ['offline-ci', 0], ['version-after-ci', 0], ['public-examples', 0],
-  ].map(([name, status]) => [name, {status}]));
+  const checks = selfCheckReleaseChecks();
   const base = {
     preflight: {candidate: {cpu: 'arm64', target: 'aarch64-apple-darwin'}, validation: {passed: true}, provenance: {sourceCommit: 'a'.repeat(40)}, environment: {
       platform: 'darwin', architecture: {node: 'arm64', unameMachine: 'arm64'},
@@ -237,15 +121,8 @@ function selfCheckSummary() {
     },
     jestExpo: selfCheckRunner(runnerCases.jestExpo, binaryHash, archiveHash),
     vitest: selfCheckRunner(runnerCases.vitest, binaryHash, archiveHash),
-    lifecycle: {...Object.fromEntries(lifecycleCases.map(name => [name, {
-      ms: 1, exit: {code: name.startsWith('SIGINT') ? 130 : name.startsWith('SIGTERM') ? 143 : 2, signal: null},
-      leaderAlive: false, descendantAlive: false, remainingScratch: [],
-      }])), completed: true},
-    publicExamples: {schemaVersion: 1, cli: {kind: 'node-launcher', sha256: 'a'.repeat(64), bytes: 1}, validation: {passed: true},
-      examples: Object.fromEntries(['node', 'jest', 'jest-expo', 'vitest', 'workspaces'].map(name => [name, {
-        sourceFiles: ['src/example.ts'], normal: {scope: {files: ['src/example.ts']}, result: {sources: [], mutation: {}}},
-        workers: {one: 1, two: 2, parity: true},
-      }])), thresholds: {equality: {state: 'passed'}, failure: {state: 'failed'}, incomplete: {state: 'incomplete'}}},
+    lifecycle: selfCheckLifecycle,
+    publicExamples: selfCheckPublicExamples('node-launcher'),
   };
   const repeat = {
     schemaVersion: 1, sourceCommit: 'a'.repeat(40),
@@ -270,12 +147,12 @@ function selfCheckSummary() {
   const failed = structuredClone(base);
   failed.standalone.checks['installed-parallel'].status = 1;
   assert.match(validate(failed).join('\n'), /standalone installed-parallel check failed/);
-  const missingLifecycle = structuredClone(base);
-  delete missingLifecycle.lifecycle['leader-exit'];
-  assert.match(validate(missingLifecycle).join('\n'), /lifecycle proof/);
-  const partialLastCase = structuredClone(base);
-  delete partialLastCase.lifecycle.completed;
-  assert.match(validate(partialLastCase).join('\n'), /lifecycle proof/);
+  for (const [breakLifecycle, expected] of selfCheckLifecycleFailures) {
+    const broken = structuredClone(base);
+    breakLifecycle(broken.lifecycle);
+    assert.match(validate(broken).join('\n'), expected);
+  }
+  assert.match(validate({...base, npm: brokenReleaseNpm(base.npm)}).join('\n'), brokenReleaseNpmFailure);
   const wrongArchive = structuredClone(base);
   wrongArchive.jestExpo.cli.tarballSha256 = 'changed';
   assert.match(validate(wrongArchive, {}, null, artifacts).join('\n'), /Jest\/Expo tarball hash differs/);
@@ -378,7 +255,7 @@ if (selfCheck) {
       jestExpo: jestExpo ? {environment: jestExpo.environment, cli: jestExpo.cli, dependencies: jestExpo.dependencies, noConsumingRust: jestExpo.noConsumingRust, checks: jestExpo.checks, originalsPreserved: jestExpo.originalsPreserved} : null,
       vitest: vitest ? {environment: vitest.environment, cli: vitest.cli, dependencies: vitest.dependencies, noConsumingRust: vitest.noConsumingRust, checks: vitest.checks, originalsPreserved: vitest.originalsPreserved} : null,
     },
-    lifecycle: lifecycle ? {cases: Object.keys(lifecycle).filter(name => name !== 'completed').length, completed: lifecycle.completed === true, passed: validLifecycle(lifecycle)} : null,
+    lifecycle: lifecycle ? {cases: Object.keys(lifecycle).filter(name => name !== 'completed').length, completed: lifecycle.completed === true, passed: failuresOf(fail => validateLifecycle(lifecycle, fail)).length === 0} : null,
     repeatPack: repeat ? {
       sourceCommit: repeat.sourceCommit,
       host: repeat.host,

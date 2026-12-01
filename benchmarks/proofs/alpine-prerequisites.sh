@@ -128,11 +128,12 @@ proof job-deadlines node benchmarks/proofs/job-deadlines.mjs --cli "$SESHAT_CLI_
 proof vitest node benchmarks/proofs/vitest-check.mjs --cli "$SESHAT_CLI_BINARY" --cases stack,assertion,survived,before-all
 npm ci --prefix benchmarks/proofs/fixtures/jest-expo --ignore-scripts --no-audit --no-fund 2>&1 | tee "$output/npm-jest.log"
 proof jest-expo node benchmarks/proofs/jest-expo-check.mjs --cli "$SESHAT_CLI_BINARY" --cases normal-1,assertion-kill,survivor,before-all
-node --input-type=module - "$output" "$arch" <<'JS'
+node --input-type=module - "$output" "$arch" "$pack_result" <<'JS'
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
-const [output, arch] = process.argv.slice(2);
+import {failuresOf, runnerCases, validateLifecycle, validateReleaseNpm, validateRunner} from './benchmarks/proofs/release-consumer-summary.mjs';
+const [output, arch, packResult] = process.argv.slice(2);
 const read = name => JSON.parse(readFileSync(output + '/' + name + '.json'));
 const artifact = file => {
   const bytes = readFileSync(output + '/' + file);
@@ -143,6 +144,25 @@ const npm = read('npm-package');
 const standalone = read('standalone');
 assert.equal(npm.build.binarySha256, build.binarySha256);
 assert.equal(standalone.build.binarySha256, build.binarySha256);
+const packed = JSON.parse(readFileSync(packResult));
+const nativeName = '@binary-balance/seshat-linux-' + arch + '-musl';
+const archives = {entry:artifact('seshat-entry.tgz'), native:artifact('seshat-linux-' + arch + '-musl-release.tgz')};
+const artifacts = {entry:archives.entry, releaseNative:archives.native};
+// These proofs run the built executable, so there is no installed tarball to bind them to.
+const runner = (label, name, cases) => failuresOf(fail =>
+  validateRunner(label, read(name), cases, packed, artifacts, fail, 'executable'));
+const checks = {
+  installedNpm:failuresOf(fail => {
+    if (!validateReleaseNpm(npm, {packed, artifacts, artifactDirectory:output, nativeName}, fail)) {
+      fail('release npm result kind is invalid');
+    }
+  }),
+  lifecycle:failuresOf(fail => validateLifecycle(read('lifecycle'), fail)),
+  vitest:runner('Vitest', 'vitest', runnerCases.vitest),
+  jest:runner('Jest/Expo', 'jest-expo', runnerCases.jestExpo),
+};
+const failures = Object.values(checks).flat();
+const passed = name => checks[name].length === 0;
 const provenance = {
   repository:process.env.GITHUB_REPOSITORY ?? null, ref:process.env.GITHUB_REF ?? null,
   workflow:process.env.GITHUB_WORKFLOW ?? null, workflowRef:process.env.GITHUB_WORKFLOW_REF ?? null,
@@ -150,17 +170,22 @@ const provenance = {
   runId:process.env.GITHUB_RUN_ID ?? null, runAttempt:process.env.GITHUB_RUN_ATTEMPT ?? null,
   sourceCommit:build.sourceCommit,
 };
+// Values still written as true have no shared validator; set -e has already stopped the script if their proof failed.
 const summary = {schemaVersion:1, kind:'seshat-linux-' + arch + '-musl-package-proof',
   sourceCommit:build.sourceCommit, host:read('host'), node:process.version,
   preflight:{provenance, validation:{passed:true}},
-  artifacts:{entryArchive:artifact('seshat-entry.tgz'),
-    releaseNativeArchive:artifact('seshat-linux-' + arch + '-musl-release.tgz'),
+  artifacts:{entryArchive:archives.entry, releaseNativeArchive:archives.native,
     binary:{bytes:build.binaryBytes, sha256:build.binarySha256}},
   package:{name:build.package, version:build.packageVersion, target:build.target, binarySha256:build.binarySha256},
-  build, archives:{entry:artifact('seshat-entry.tgz'), native:artifact('seshat-linux-' + arch + '-musl-release.tgz')},
-  validation:{passed:true, installedNpm:true, installedStandalone:true, repeatPack:true,
-    lifecycle:true, supervision:true, cancellation:true, deadlines:true, vitest:true, jest:true},
+  build, archives,
+  validation:{passed:failures.length === 0, installedNpm:passed('installedNpm'), installedStandalone:true, repeatPack:true,
+    lifecycle:passed('lifecycle'), supervision:true, cancellation:true, deadlines:true,
+    vitest:passed('vitest'), jest:passed('jest')},
 };
 writeFileSync(output + '/summary.json', JSON.stringify(summary, null, 2) + '\n');
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exit(1);
+}
 writeFileSync(output + '/result.json', '{"completed":true}\n');
 JS
