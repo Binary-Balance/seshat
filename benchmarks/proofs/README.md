@@ -1932,6 +1932,8 @@ After building the native proof and installing its existing Node dependencies:
 node benchmarks/proofs/lifecycle.mjs
 # Also demonstrate the limits of an uncatchable kill:
 SESHAT_LIFECYCLE_SIGNALS=SIGKILL node benchmarks/proofs/lifecycle.mjs
+# Run the four signal phases for a terminal hangup:
+SESHAT_LIFECYCLE_SIGNALS=SIGHUP node benchmarks/proofs/lifecycle.mjs
 ```
 
 The Linux regression sends SIGINT and SIGTERM during original typechecking,

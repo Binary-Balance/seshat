@@ -658,8 +658,9 @@ Declarations apply to operator mutants only, never to extreme mutations.
 Seshat checks every declaration before running any job, including in `crap`.
 A malformed declaration, a line comment, a duplicate, or one with no eligible
 mutant of that original and replacement after it makes the source an input
-error, as a parse error does. Seshat then runs no typecheck, baseline or
-coverage job, so no source gets CRAP results and the run is incomplete.
+error, as a parse error does. Seshat then runs no compiler findings helper,
+typecheck, baseline or coverage job, so no source gets CRAP results and the
+run is incomplete.
 A comment starting `/**` is not a declaration. Declarations are checked
 whether or not their family is enabled; a valid declaration for a disabled
 family is `inactive`.
@@ -1084,9 +1085,9 @@ Keep a faster configuration only when scores, mutant definitions and verdicts
 remain consistent. Copying and extra baselines can make more workers slower.
 
 `--scratch PATH` chooses an existing temporary parent outside the project. The
-default is the operating system's temporary directory. Handled Unix SIGINT and
-SIGTERM cancellation removes owned execution copies and stops owned child
-processes. Windows console cancellation is handled separately and reports
+default is the operating system's temporary directory. Handled Unix SIGINT,
+SIGTERM and SIGHUP cancellation removes owned execution copies and stops owned
+child processes. SIGHUP is what a closed terminal sends. Windows console cancellation is handled separately and reports
 `signal: 2`. A forced kill such as SIGKILL cannot perform cleanup.
 
 Each job gets a fresh temporary directory inside its execution copy, exposed
@@ -1301,7 +1302,7 @@ reported as not applicable, not as an invented passing score.
 | 0 | Complete execution with no failed applicable threshold |
 | 1 | Complete execution with an unmet threshold |
 | 2 | Invalid input, failed baseline, incomplete execution, output failure, or handled Windows console cancellation |
-| 130 / 143 | Handled Unix SIGINT / SIGTERM cancellation |
+| 130 / 143 / 129 | Handled Unix SIGINT / SIGTERM / SIGHUP cancellation |
 
 Without thresholds, successful execution does not mean the scores are good.
 In CI, retain both the exit status and JSON report. This POSIX example keeps a
@@ -1342,8 +1343,8 @@ preserving final measurements.
 Unknown measurements are not zero. Incomplete runs preserve available results
 but withhold the affected final score. JSON keeps execution `complete` separate
 from `quality.state`, so a completed run can still fail a threshold.
-On Unix, handled SIGINT and SIGTERM set `cancelled: true`, set `signal` to 2 or
-15 and return 130 or 143. On Windows, handled `CTRL_C_EVENT` and
+On Unix, handled SIGINT, SIGTERM and SIGHUP set `cancelled: true`, set `signal`
+to 2, 15 or 1 and return 130, 143 or 129. On Windows, handled `CTRL_C_EVENT` and
 `CTRL_BREAK_EVENT` return 2 and set `signal: 2`; that value is a Windows
 cancellation marker. Seshat cannot promise JSON when its executable or
 interpreter cannot start, stdout cannot be written, or the operating system

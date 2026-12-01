@@ -190,7 +190,7 @@ Add optional thresholds to `seshat.json`:
 | `0` | Complete run, thresholds met. |
 | `1` | Complete run, a threshold was not met. |
 | `2` | Invalid input, failed baseline or incomplete run. |
-| `130` / `143` | Cancelled by `SIGINT` / `SIGTERM` on Unix. |
+| `130` / `143` / `129` | Cancelled by `SIGINT` / `SIGTERM` / `SIGHUP` on Unix. |
 
 `maxInferredAny` limits any-typed runtime expression sites separately in each
 setup. `maxTypeEscapes` limits explicit `any` and TypeScript suppression

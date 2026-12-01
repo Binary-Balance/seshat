@@ -77,7 +77,7 @@ by default. Separate processes do not isolate external ports or databases.
 Small Node, Vitest and Jest/Expo adapters collect runner evidence. They distinguish
 test failures from setup, cleanup and import failures within their tested limits.
 The public captured-project path and proof `execute` mode handle Unix
-SIGINT/SIGTERM and Windows console cancellation by stopping scheduling, cleaning
+SIGINT/SIGTERM/SIGHUP and Windows console cancellation by stopping scheduling, cleaning
 up owned processes and withholding incomplete scores. Both use the same bounded
 process runner. It polls output pipes without reader threads, retains partial
 diagnostics, and shares one process-cleanup deadline across retries and drop.

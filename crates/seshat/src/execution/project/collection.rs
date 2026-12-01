@@ -3,8 +3,8 @@ use crate::{
     assessment::{self, TestState},
     coverage,
     execution::{
-        CommandEvidence, cancellation_signal, classify, job, module_file_url, module_path,
-        observe_node_loads,
+        CommandEvidence, cancellation_signal, classify, job, job_failure, module_file_url,
+        module_path, observe_node_loads,
     },
 };
 use std::{
@@ -617,10 +617,20 @@ fn runner_packages(runner: Runner, report: Option<&Value>) -> &'static [&'static
     }
 }
 
+fn unknown_strictness(error: &str) -> Value {
+    json!({"state":"unknown","compilerVersion":null,
+    "config":null,"configSource":null,"options":null,"disabled":null,
+    "unsupported":[],"enabledBypassOptions":null,"error":error})
+}
+
 /// Flags browser setups outside the ones the browser proof covers (#293).
 /// They still run; the flag is their warning.
 fn browser_support(report: Option<&Value>) -> Value {
-    let Some(browser) = report.and_then(|report| report["browser"].get(0)) else {
+    // Only Vitest receipts have this entry's shape validated.
+    let Some(browser) = report
+        .and_then(|report| report["browser"].get(0))
+        .filter(|browser| browser.is_object())
+    else {
         return Value::Null;
     };
     let mut browser = browser.clone();
@@ -1236,19 +1246,11 @@ impl CapturedProject {
         }
         let mut state = if matches!(kind, JobKind::Typecheck) {
             // A compiler's exit code is validation evidence, never a mutant kill.
-            if result["cancelled"] == true {
-                TestState::Cancelled
-            } else if result["timedOut"] == true {
-                TestState::TimedOut
-            } else if result["exit"] == 0
-                && result["pipeError"].is_null()
-                && result["error"].is_null()
-                && result["cleanupError"].is_null()
-            {
+            job_failure(&result).unwrap_or(if result["exit"] == 0 {
                 TestState::Passed
             } else {
                 TestState::ExecutionError
-            }
+            })
         } else {
             match read_report(evidence, &receipt).and_then(|report| {
                 validate_runner_receipt(&report, &setup.runner, id)?;
@@ -1256,32 +1258,17 @@ impl CapturedProject {
             }) {
                 Ok(report) => {
                     result["report"] = report;
-                    if result["cancelled"] == true {
-                        TestState::Cancelled
-                    } else if !result["pipeError"].is_null()
-                        || !result["error"].is_null()
-                        || !result["cleanupError"].is_null()
-                    {
-                        TestState::ExecutionError
-                    } else {
-                        classify(
-                            match setup.runner {
-                                Runner::Node => "node",
-                                _ => "observed",
-                            },
-                            &result,
-                        )
-                    }
+                    classify(
+                        match setup.runner {
+                            Runner::Node => "node",
+                            _ => "observed",
+                        },
+                        &result,
+                    )
                 }
                 Err(error) => {
                     result["evidenceError"] = json!(error);
-                    if result["cancelled"] == true {
-                        TestState::Cancelled
-                    } else if result["timedOut"] == true {
-                        TestState::TimedOut
-                    } else {
-                        TestState::ExecutionError
-                    }
+                    job_failure(&result).unwrap_or(TestState::ExecutionError)
                 }
             }
         };
@@ -1306,11 +1293,7 @@ impl CapturedProject {
     }
 
     fn compiler_strictness(&self, setup: &Setup, evidence: &Path, index: usize) -> (Value, bool) {
-        let unknown = |error: &str| {
-            json!({"state":"unknown","compilerVersion":null,
-            "config":null,"configSource":null,"options":null,"disabled":null,
-            "unsupported":[],"enabledBypassOptions":null,"error":error})
-        };
+        let unknown = unknown_strictness;
         let Some((compiler, args)) = setup.typecheck.as_deref().and_then(direct_typescript) else {
             return (
                 unknown(
@@ -1364,7 +1347,12 @@ impl CapturedProject {
                 && job["cleanupError"].is_null()
                 && job["pipeError"].is_null()
             {
-                read_report(evidence, &receipt)?
+                // The helper loads the project's own TypeScript, which can write anything here.
+                let report = read_report(evidence, &receipt)?;
+                if !report.is_object() {
+                    return Err("compiler strictness receipt is not an object".into());
+                }
+                report
             } else {
                 unknown("compiler strictness helper did not complete successfully")
             };
@@ -1886,7 +1874,7 @@ impl CapturedProject {
             match prepared {
                 Ok(sources) => Some(sources),
                 Err(error) => {
-                    run_error = Some(error);
+                    run_error.get_or_insert(error);
                     None
                 }
             }
@@ -1912,7 +1900,7 @@ impl CapturedProject {
         {
             for (worker_id, (worker, receipts)) in (1..worker_limit).zip(&mut workers.copies) {
                 if let Err(error) = worker.install_prepared_sources(sources) {
-                    run_error = Some(error);
+                    run_error.get_or_insert(error);
                     worker_ready = false;
                     break;
                 }
@@ -1935,7 +1923,7 @@ impl CapturedProject {
             && let Some(sources) = &prepared_sources
         {
             if let Err(error) = self.install_prepared_sources(sources) {
-                run_error = Some(error);
+                run_error.get_or_insert(error);
                 worker_ready = false;
             } else {
                 let prepared_baseline_started = Instant::now();
@@ -2088,7 +2076,7 @@ impl CapturedProject {
                 jobs_attempted += result.jobs;
                 if let Some(error) = result.restoration_error {
                     outcomes[id]["restorationError"] = json!(error);
-                    run_error = Some(error);
+                    run_error.get_or_insert(error);
                 }
             }
         }
@@ -2147,7 +2135,7 @@ impl CapturedProject {
             for (worker, receipts) in workers.copies.drain(..) {
                 for directory in [receipts, worker.directory] {
                     if let Err(error) = directory.close() {
-                        run_error = Some(error);
+                        run_error.get_or_insert(error);
                     }
                 }
             }
@@ -2326,7 +2314,15 @@ impl CapturedProject {
         for (index, setup) in self.config.setups.iter().enumerate() {
             progress.phase(format_args!("compiler findings {:?}", setup.name));
             let phase_started = Instant::now();
-            let (mut strictness, attempted) = self.compiler_strictness(setup, evidence, index);
+            let (mut strictness, attempted) = if complete {
+                self.compiler_strictness(setup, evidence, index)
+            } else {
+                // An input error stops every job, this helper included.
+                (
+                    unknown_strictness("not run: a source has an input error"),
+                    false,
+                )
+            };
             let typechecked = strictness.as_object_mut().unwrap().remove("typecheck");
             helper_typechecks
                 .push(strictness["state"] == "known" && typechecked == Some(json!("passed")));
@@ -2334,6 +2330,7 @@ impl CapturedProject {
                 .as_object_mut()
                 .unwrap()
                 .remove("inferredAny")
+                .filter(Value::is_object)
                 .unwrap_or_else(
                     || json!({"state":"unknown","error":strictness["error"],"ms":null}),
                 );
@@ -3104,6 +3101,44 @@ mod tests {
         fixture.assert_clean();
     }
 
+    // A stand-in TypeScript package whose `lib/typescript.js` runs inside the
+    // compiler findings helper and writes `receipt` in its place.
+    fn stub_typescript(project: &Path, receipt: &str) -> Vec<String> {
+        let compiler = project.join("node_modules/typescript");
+        fs::create_dir_all(compiler.join("bin")).unwrap();
+        fs::create_dir_all(compiler.join("lib")).unwrap();
+        fs::write(compiler.join("bin/tsc"), "").unwrap();
+        fs::write(compiler.join("package.json"), r#"{"name":"typescript"}"#).unwrap();
+        fs::write(
+            compiler.join("lib/typescript.js"),
+            format!("require('fs').writeFileSync(process.argv[3], {receipt:?}); process.exit(0);"),
+        )
+        .unwrap();
+        vec!["node".into(), "node_modules/typescript/bin/tsc".into()]
+    }
+
+    #[test]
+    fn malformed_browser_and_helper_receipts_stay_unknown() {
+        assert_eq!(browser_support(Some(&json!({"browser":[1]}))), Value::Null);
+        for (receipt, error) in [
+            ("[1]", "compiler strictness receipt is not an object"),
+            (r#"{"state":"known","inferredAny":[1]}"#, ""),
+        ] {
+            let fixture = super::super::tests::Fixture::new();
+            let typecheck = stub_typescript(&fixture.project, receipt);
+            let mut captured = fixture.capture().unwrap();
+            captured.config.setups[0].typecheck = Some(typecheck);
+            let result = captured.assess(AssessmentMode::Crap, false).unwrap();
+            let setup = &result["setups"][0];
+            assert_eq!(setup["inferredAny"]["state"], "unknown", "{result}");
+            if !error.is_empty() {
+                assert_eq!(setup["compilerStrictness"]["state"], "unknown");
+                assert_eq!(setup["compilerStrictness"]["error"], error);
+            }
+            fixture.assert_clean();
+        }
+    }
+
     #[test]
     fn invalid_declarations_stop_assessment_before_mutation() {
         let fixture = super::super::tests::Fixture::new();
@@ -3112,8 +3147,10 @@ mod tests {
             "export const below = (value: number) => value /* seshat-equivalent < -> >: r */ < 3;\n",
         )
         .unwrap();
+        // A direct compiler command would start the compiler findings helper.
+        let typecheck = stub_typescript(&fixture.project, "{}");
         let mut captured = fixture.capture().unwrap();
-        captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
+        captured.config.setups[0].typecheck = Some(typecheck);
         let result = captured.assess(AssessmentMode::Mutate, false).unwrap();
         let source = result["sources"]
             .as_array()
@@ -3131,6 +3168,12 @@ mod tests {
         assert_eq!(result["complete"], false);
         assert_eq!(result["setups"][0]["baseline"]["state"], "not-run");
         assert_eq!(result["mutation"]["jobsAttempted"], 0);
+        // An input error starts no job at all.
+        assert_eq!(result["jobsAttempted"], 0, "{result}");
+        assert_eq!(
+            result["setups"][0]["compilerStrictness"]["error"],
+            "not run: a source has an input error"
+        );
         fixture.assert_clean();
     }
 

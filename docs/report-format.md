@@ -791,8 +791,8 @@ The effective exit status has this precedence:
 
 1. A report stdout write failure returns `2`. No report can be relied on because the
    output may be incomplete.
-2. A handled Unix `SIGINT` returns `130`; a handled Unix `SIGTERM` returns
-   `143`. The report has `complete: false`, `cancelled: true`, the signal
+2. A handled Unix `SIGINT` returns `130`, `SIGTERM` returns `143` and `SIGHUP`
+   returns `129`. The report has `complete: false`, `cancelled: true`, the signal
    number, retained earlier evidence and no complete mutation score.
 3. On Windows, a handled `CTRL_C_EVENT` or `CTRL_BREAK_EVENT` records
    `signal: 2` and returns `2`. The field is a Windows cancellation marker, not
