@@ -1239,7 +1239,11 @@ reports that error rather than borrowing the ignored config's strictness.
 An unavailable compiler, unsupported metadata API, invalid configuration,
 timeout or other helper failure produces a visible `unknown` finding. Without
 `maxInferredAny`, it does not block an otherwise complete CRAP or mutation
-assessment. No settings are invented for unknown findings. Unsupported options remain separate from options
+assessment. One case does block, as it does for every other job: if the
+helper's process exit cannot be confirmed, its output pipe stays open after it
+stops, or its temporary files cannot be removed, part of it may remain. Seshat
+then reports the finding as `unknown` with that error, starts no further job
+and leaves the assessment incomplete. No settings are invented for unknown findings. Unsupported options remain separate from options
 that the compiler supports and disables.
 
 ## Quality thresholds
@@ -1288,7 +1292,8 @@ unknown required findings make a configured `maxInferredAny` check incomplete,
 mark the report incomplete and exit 2. Valid CRAP and mutation evidence remains
 in the report. Compiler failures alone do not block `maxTypeEscapes`, which uses
 independent syntax counts. With these limits disabled, compiler findings retain
-their existing non-blocking behavior. Declaration-only files must still be
+their existing non-blocking behavior, apart from a helper that could not be
+cleaned up. Declaration-only files must still be
 excluded from assessment source; capture them as compiler inputs instead.
 
 For consistent inferred counts, use the same compiler version and inputs on
