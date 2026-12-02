@@ -74,7 +74,7 @@ export function failuresOf(validate) {
 }
 
 // `source` is how the proof obtained the CLI: an installed tarball, or the built executable.
-export function validateRunner(label, value, cases, packed, artifacts, fail, source = 'tarball') {
+export function validateRunner(label, value, {cases, packed, artifacts, source = 'tarball'}, fail) {
   if (!value) {
     fail(`${label} result missing`);
     return;
@@ -216,11 +216,14 @@ export const selfCheckLifecycleFailures = [
   [value => { delete value['leader-exit']; }, /lifecycle result is partial/],
   [value => { delete value.overflow.ms; }, /lifecycle duration missing: overflow/],
   [value => { value.timeout.exit.signal = 'SIGKILL'; }, /lifecycle did not exit with a status: timeout/],
+  [value => { value['SIGTERM-typecheck'].leaderAlive = true; }, /lifecycle cleanup failed: SIGTERM-typecheck/],
   [value => { value['SIGINT-baseline'].descendantAlive = true; }, /lifecycle cleanup failed: SIGINT-baseline/],
   [value => { value.timeout.remainingScratch = ['left']; }, /lifecycle scratch was not empty: timeout/],
   [value => { value['SIGTERM-mutation'].stdout = ''; }, /lifecycle report incomplete: SIGTERM-mutation/],
+  [value => { value['SIGINT-coverage'].stdout = JSON.stringify({complete: false, cancelled: false}); }, /lifecycle cancellation verdict mismatch: SIGINT-coverage/],
   [value => { value['SIGTERM-coverage'].exit.code = 2; }, /lifecycle cancellation verdict mismatch: SIGTERM-coverage/],
   [value => { value.overflow.stdout = JSON.stringify({complete: false, cancelled: true}); }, /lifecycle failure verdict mismatch: overflow/],
+  [value => { value['leader-exit'].exit.code = 1; }, /lifecycle failure verdict mismatch: leader-exit/],
 ];
 
 export const selfCheckReleaseChecks = (hostStatuses = unixReleaseNpmStatuses) => Object.fromEntries(
@@ -234,9 +237,18 @@ export const selfCheckPublicExamples = cliKind => ({
   }])), thresholds: {equality: {state: 'passed'}, failure: {state: 'failed'}, incomplete: {state: 'incomplete'}},
 });
 
+const otherNativeName = name => name === '@binary-balance/seshat-linux-x64'
+  ? '@binary-balance/seshat-linux-arm64' : '@binary-balance/seshat-linux-x64';
+
 // Every summary's self-check must reject each of these, so no host can drop a shared rule unnoticed.
 export const brokenReleaseNpmCases = [
   [value => ({...value, nativeNotices: {...value.nativeNotices, hasUnlicense: false}}), /release npm native notices are incomplete/],
   // Another target's package: only an exact match with this host's name rejects it.
-  [value => ({...value, build: {...value.build, package: '@binary-balance/seshat-linux-x64-musl'}}), /release npm BUILD package identity is invalid/],
+  [value => ({...value, build: {...value.build, package: otherNativeName(value.build.package)}}), /release npm BUILD package identity is invalid/],
 ];
+
+// Every summary passes its host's name, so only a direct call reaches the guard against a missing one.
+export const unnamedReleaseNpmFailures = value => {
+  const {package: omitted, ...build} = value.build;
+  return failuresOf(fail => validateReleaseNpm({...value, build}, {}, fail));
+};
