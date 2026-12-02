@@ -9,6 +9,7 @@ on:
       - crates/seshat/src/**
       - crates/seshat/tests/**
       - benchmarks/proofs/windows-runtime-preflight.mjs
+      - benchmarks/proofs/preflight-probes.mjs
       - benchmarks/proofs/windows-runtime-cli.mjs
       - benchmarks/proofs/cli.mjs
       - benchmarks/proofs/parallel.mjs
@@ -34,6 +35,7 @@ on:
       - crates/seshat/src/**
       - crates/seshat/tests/**
       - benchmarks/proofs/windows-runtime-preflight.mjs
+      - benchmarks/proofs/preflight-probes.mjs
       - benchmarks/proofs/windows-runtime-cli.mjs
       - benchmarks/proofs/cli.mjs
       - benchmarks/proofs/parallel.mjs

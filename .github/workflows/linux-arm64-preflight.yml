@@ -5,12 +5,16 @@ on:
     paths:
       - .github/workflows/linux-arm64-preflight.yml
       - benchmarks/proofs/linux-arm64-preflight.mjs
+      - benchmarks/proofs/unix-preflight.mjs
+      - benchmarks/proofs/preflight-probes.mjs
       - docs/linux-arm64-preflight.md
   push:
     branches: [main]
     paths:
       - .github/workflows/linux-arm64-preflight.yml
       - benchmarks/proofs/linux-arm64-preflight.mjs
+      - benchmarks/proofs/unix-preflight.mjs
+      - benchmarks/proofs/preflight-probes.mjs
       - docs/linux-arm64-preflight.md
   workflow_dispatch:
 

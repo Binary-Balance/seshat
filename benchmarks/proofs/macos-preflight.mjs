@@ -1,31 +1,13 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {readFileSync, writeFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {release} from 'node:os';
+import {firstLine, probe, publicProbe} from './preflight-probes.mjs';
+import {option, provenance, runPreflight, runnerImage, rustInfo} from './unix-preflight.mjs';
 
 const expectedNode = 'v24.20.0';
 const expectedRust = '1.98.1';
 const expectedDeploymentTarget = '15.0';
-
-function firstLine(value) {
-  return String(value ?? '').trim().split('\n', 1)[0] || null;
-}
-
-function probe(command, args = ['--version']) {
-  const result = spawnSync(command, args, {encoding: 'utf8', maxBuffer: 128 * 1024});
-  const text = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-  return {
-    available: result.status === 0 && Boolean(text),
-    version: firstLine(text),
-    text,
-    status: result.status ?? null,
-    error: result.error?.code ?? null,
-  };
-}
-
-function publicProbe(result) {
-  return {available: result.available, version: result.version};
-}
 
 function translatedProbe() {
   // Native Intel lacks this key; omit sysctl -i so only its diagnostic is treated as absence.
@@ -40,12 +22,6 @@ function translatedProbe() {
   };
 }
 
-function sourceCommit() {
-  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
-  const result = probe('git', ['rev-parse', 'HEAD']);
-  return result.available ? result.version : null;
-}
-
 function pullRequestHead() {
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!eventPath) return null;
@@ -54,30 +30,6 @@ function pullRequestHead() {
   } catch {
     return null;
   }
-}
-
-function rustInfo() {
-  const rustc = probe('rustc');
-  const details = rustc.available ? probe('rustc', ['-vV']) : null;
-  return {
-    rustc: publicProbe(rustc),
-    cargo: publicProbe(probe('cargo')),
-    host: details?.text.match(/^host:\s*(.+)$/m)?.[1] ?? null,
-  };
-}
-
-function options() {
-  const value = name => {
-    const index = process.argv.indexOf(name);
-    assert.ok(index >= 0 && process.argv[index + 1], `${name} needs a value`);
-    return process.argv[index + 1];
-  };
-  return {
-    cpu: value('--cpu'),
-    target: value('--target'),
-    runner: value('--runner'),
-    output: process.argv.includes('--output') ? value('--output') : 'macos-preflight.json',
-  };
 }
 
 function collect({cpu, target, runner}) {
@@ -91,14 +43,6 @@ function collect({cpu, target, runner}) {
   const rust = rustInfo();
   const npm = probe('npm', ['--version']);
   const deploymentTarget = process.env.MACOSX_DEPLOYMENT_TARGET ?? null;
-  const runnerImage = {
-    label: runner,
-    os: process.env.RUNNER_OS ?? null,
-    architecture: process.env.RUNNER_ARCH ?? null,
-    name: process.env.RUNNER_NAME ?? null,
-    imageOS: process.env.ImageOS ?? null,
-    imageVersion: process.env.ImageVersion ?? null,
-  };
   return {
     schemaVersion: 1,
     kind: `seshat-macos-${cpu}-preflight`,
@@ -117,21 +61,9 @@ function collect({cpu, target, runner}) {
       npm: publicProbe(npm),
       toolchain: {rust, clang: publicProbe(clang), sdk: publicProbe(sdk)},
       deploymentTarget,
-      runnerImage,
+      runnerImage: runnerImage(runner),
     },
-    provenance: {
-      repository: process.env.GITHUB_REPOSITORY ?? null,
-      ref: process.env.GITHUB_REF ?? null,
-      event: process.env.GITHUB_EVENT_NAME ?? null,
-      workflow: process.env.GITHUB_WORKFLOW ?? null,
-      workflowRef: process.env.GITHUB_WORKFLOW_REF ?? null,
-      workflowSha: process.env.GITHUB_WORKFLOW_SHA ?? null,
-      job: process.env.GITHUB_JOB ?? null,
-      runId: process.env.GITHUB_RUN_ID ?? null,
-      runAttempt: process.env.GITHUB_RUN_ATTEMPT ?? null,
-      sourceCommit: sourceCommit(),
-      pullRequestHead: pullRequestHead(),
-    },
+    provenance: {...provenance(), pullRequestHead: pullRequestHead()},
   };
 }
 
@@ -165,53 +97,42 @@ function validate(report) {
   return failures;
 }
 
-function selfCheck() {
-  const report = {
-    candidate: {cpu: 'arm64', target: 'aarch64-apple-darwin'},
-    environment: {
-      platform: 'darwin', os: {productVersion: '15.7.1'},
-      architecture: {node: 'arm64', unameMachine: 'arm64', machine: 'arm64', translated: '0'},
-      node: {version: expectedNode}, npm: {available: true}, deploymentTarget: expectedDeploymentTarget,
-      toolchain: {sdk: {available: true}, clang: {available: true}, rust: {
-        rustc: {available: true, version: `rustc ${expectedRust}`},
-        cargo: {available: true, version: `cargo ${expectedRust}`}, host: 'aarch64-apple-darwin'}},
-    },
-  };
-  assert.deepEqual(validate(report), []);
-  for (const [change, message] of [
-    [value => { value.environment.platform = 'linux'; }, 'expected macOS'],
-    [value => { value.environment.architecture.translated = '1'; }, 'Rosetta'],
-    [value => { value.environment.architecture.unameMachine = 'x86_64'; }, 'uname'],
-    [value => { value.environment.os.productVersion = '14.7'; }, 'macOS 15'],
-    [value => { value.environment.deploymentTarget = '14.0'; }, 'deployment target'],
-    [value => { value.environment.toolchain.rust.host = 'x86_64-apple-darwin'; }, 'Rust host'],
-  ]) {
-    const changed = structuredClone(report);
-    change(changed);
-    assert.match(validate(changed).join('\n'), new RegExp(message));
-  }
-  if (process.platform === 'darwin') {
-    const actual = translatedProbe();
-    assert.equal(actual.value, '0');
-    assert.equal(actual.error, null);
-    assert.equal(actual.status === 0 || actual.absentKey, true);
-    if (process.arch === 'x64') assert.equal(actual.absentKey, true);
-  }
-  console.log('macOS preflight self-check passed');
+const passing = {
+  candidate: {cpu: 'arm64', target: 'aarch64-apple-darwin'},
+  environment: {
+    platform: 'darwin', os: {productVersion: '15.7.1'},
+    architecture: {node: 'arm64', unameMachine: 'arm64', machine: 'arm64', translated: '0'},
+    node: {version: expectedNode}, npm: {available: true}, deploymentTarget: expectedDeploymentTarget,
+    toolchain: {sdk: {available: true}, clang: {available: true}, rust: {
+      rustc: {available: true, version: `rustc ${expectedRust}`},
+      cargo: {available: true, version: `cargo ${expectedRust}`}, host: 'aarch64-apple-darwin'}},
+  },
+};
+
+function selfCheckTranslatedProbe() {
+  if (process.platform !== 'darwin') return;
+  const actual = translatedProbe();
+  assert.equal(actual.value, '0');
+  assert.equal(actual.error, null);
+  assert.equal(actual.status === 0 || actual.absentKey, true);
+  if (process.arch === 'x64') assert.equal(actual.absentKey, true);
 }
 
-if (process.argv.includes('--self-check')) {
-  selfCheck();
-} else {
-  const settings = options();
-  const report = collect(settings);
-  const failures = validate(report);
-  report.validation = {passed: failures.length === 0, failures};
-  writeFileSync(settings.output, JSON.stringify(report, null, 2) + '\n');
-  if (failures.length) {
-    console.error(failures.join('\n'));
-    process.exitCode = 1;
-  } else {
-    console.log(`macOS preflight passed. Artifact: ${settings.output}`);
-  }
-}
+runPreflight({
+  label: 'macOS',
+  defaultOutput: 'macos-preflight.json',
+  collect: () => collect({cpu: option('--cpu'), target: option('--target'), runner: option('--runner')}),
+  validate,
+  selfCheck: {
+    passing,
+    failures: [
+      [value => { value.environment.platform = 'linux'; }, 'expected macOS'],
+      [value => { value.environment.architecture.translated = '1'; }, 'Rosetta'],
+      [value => { value.environment.architecture.unameMachine = 'x86_64'; }, 'uname'],
+      [value => { value.environment.os.productVersion = '14.7'; }, 'macOS 15'],
+      [value => { value.environment.deploymentTarget = '14.0'; }, 'deployment target'],
+      [value => { value.environment.toolchain.rust.host = 'x86_64-apple-darwin'; }, 'Rust host'],
+    ],
+    also: selfCheckTranslatedProbe,
+  },
+});

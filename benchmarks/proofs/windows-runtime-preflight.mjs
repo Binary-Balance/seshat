@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +11,7 @@ import {
 } from 'node:fs';
 import {basename, dirname, join} from 'node:path';
 import {arch, release, tmpdir, version} from 'node:os';
+import {probe, publicProbe} from './preflight-probes.mjs';
 
 const expected = {
   node: 'v24.20.0',
@@ -21,26 +21,6 @@ const expected = {
   rustVersion: '1.98.1',
   rustHost: 'x86_64-pc-windows-msvc',
 };
-
-function firstLine(value) {
-  return String(value ?? '').trim().split(/\r?\n/, 1)[0] || null;
-}
-
-function probe(command, args = ['--version']) {
-  const result = spawnSync(command, args, {encoding: 'utf8', maxBuffer: 128 * 1024});
-  const text = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-  return {
-    available: result.status === 0 && Boolean(text),
-    version: firstLine(text),
-    text,
-    status: result.status ?? null,
-    error: result.error?.code ?? null,
-  };
-}
-
-function publicProbe(result) {
-  return {available: result.available, version: result.version};
-}
 
 function rustInfo() {
   const rustc = probe('rustc');
