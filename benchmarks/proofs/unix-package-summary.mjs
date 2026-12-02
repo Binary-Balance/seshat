@@ -264,6 +264,8 @@ function selfCheckScenario(host) {
 const repeatFailed = /repeat pack reproducibility proof failed/;
 // Each entry breaks one rule in a copy of the scenario; every host must report it.
 const selfCheckFailures = [
+  [({evidence}) => { evidence.preflight = null; }, /preflight result missing/],
+  [({evidence}) => { evidence.preflight.validation.passed = false; }, /preflight validation failed/],
   [({evidence}) => { delete evidence.packed.tarballSha256; }, /package (archive )?hashes missing/],
   [({evidence}) => { evidence.standalone.cliScenarios = 82; }, /standalone proof did not retain 85 CLI scenarios/],
   [({evidence}) => { evidence.standalone.archiveSha256 = 'changed'; }, /standalone archive hash differs from/],
