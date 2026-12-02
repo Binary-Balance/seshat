@@ -16,7 +16,7 @@ pub(super) struct JobOutcome {
     /// False only when cancellation arrived before the process was started.
     started: bool,
     pub(super) exit: Option<i32>,
-    pub(super) error: Option<String>,
+    error: Option<String>,
     pub(super) cleanup_error: Option<String>,
     pub(super) cancelled: bool,
     pub(super) timed_out: bool,
@@ -371,6 +371,7 @@ mod tests {
     #[test]
     fn outcomes_keep_the_report_shape() {
         let mut not_started = JobOutcome::not_started();
+        assert!(!not_started.is_clean());
         assert_eq!(
             not_started.json(),
             json!({"cancelled":true,"exit":null,"ms":0})

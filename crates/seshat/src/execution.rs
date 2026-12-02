@@ -179,7 +179,7 @@ pub struct Session {
 
 struct CommandEvidence {
     state: TestState,
-    /// Absent when no process was started for this evidence.
+    /// Absent when the job runner was never called for this evidence.
     job: Option<job::JobOutcome>,
     /// Everything else the report shows for the job, such as its receipt.
     details: Value,
@@ -875,22 +875,23 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
         TestState::CountedTimeout
     );
     assert_eq!(outcome.into_json()["testTimedOut"], true);
-    for (field, value) in [
-        ("errors", json!(1)),
-        ("passed", Value::Null),
-        ("failed", Value::Null),
-        ("complete", json!(false)),
-        ("timeouts", Value::Null),
+    // A receipt that is no longer a bounded timeout never counts as a kill.
+    // While it still reports a timeout it also stops later mutants; an
+    // invalid one is an execution error from a job that was cleaned up.
+    for (field, value, expected) in [
+        ("errors", json!(1), TestState::TimedOut),
+        ("passed", Value::Null, TestState::ExecutionError),
+        ("failed", Value::Null, TestState::ExecutionError),
+        ("complete", json!(false), TestState::ExecutionError),
+        ("timeouts", Value::Null, TestState::ExecutionError),
     ] {
         let mut changed = evidence.clone();
         changed["report"][field] = value;
         let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
-        // A receipt that is no longer a bounded timeout never counts as a kill.
-        // While it still reports a timeout it also stops later mutants; an
-        // invalid one is an execution error from a job that was cleaned up.
+        assert_eq!(outcome.state, expected, "{field}");
         assert_eq!(
             outcome.can_continue_mutation(),
-            outcome.state == TestState::ExecutionError,
+            expected == TestState::ExecutionError,
             "{field}"
         );
         assert_ne!(
@@ -969,11 +970,8 @@ fn jest_hook_kills_require_all_errors_to_be_attributed() {
         changed["report"][field] = value;
         let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
         assert_eq!(outcome.state, TestState::ExecutionError, "{field}");
-        assert_ne!(
-            outcome.assessment_state(true, true),
-            TestState::Failed,
-            "{field}"
-        );
+        // The job itself was cleaned up, so later mutants still run.
+        assert!(outcome.can_continue_mutation(), "{field}");
     }
     for (field, value) in [
         ("exit", Value::Null),
