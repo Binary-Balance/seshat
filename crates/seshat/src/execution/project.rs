@@ -1913,15 +1913,15 @@ mod tests {
             fs::write(directory.0.join(name), "keep").unwrap();
         }
         let details = json!({"report":{"complete":true},"diagnostic":"retained output"});
-        let mut outcome = CommandEvidence {
-            state: TestState::Passed,
-            details: details.clone(),
-        };
-        outcome.details["cleanupError"] = json!("process exit unconfirmed");
+        let mut outcome = CommandEvidence::from_json(TestState::Passed, details.clone());
+        outcome.job.as_mut().unwrap().cleanup_error = Some("process exit unconfirmed".into());
         outcome.clear_job_artifacts(&receipt, Some(&observer));
         assert!(receipt.exists() && observer[0].exists() && sidecars[0].exists());
-        assert_eq!(outcome.details["cleanupError"], "process exit unconfirmed");
-        outcome.details = details.clone();
+        assert_eq!(
+            outcome.job.as_ref().unwrap().cleanup_error.as_deref(),
+            Some("process exit unconfirmed")
+        );
+        let mut outcome = CommandEvidence::from_json(TestState::Passed, details.clone());
         outcome.clear_job_artifacts(&receipt, Some(&observer));
         outcome.clear_job_artifacts(&receipt, Some(&observer));
         assert!(
@@ -1932,7 +1932,12 @@ mod tests {
         for name in keep {
             assert!(directory.0.join(name).exists());
         }
-        assert_eq!(outcome.details, details);
+        assert!(!outcome.cleanup_failed());
+        assert_eq!(outcome.details["report"], details["report"]);
+        assert_eq!(
+            outcome.job.as_ref().unwrap().diagnostic.as_deref(),
+            details["diagnostic"].as_str()
+        );
         // An unexpected directory makes unlink fail without deleting its contents.
         fs::create_dir(&receipt).unwrap();
         for state in [
@@ -1941,19 +1946,17 @@ mod tests {
             TestState::TimedOut,
             TestState::Cancelled,
         ] {
-            let mut outcome = CommandEvidence {
-                state,
-                details: details.clone(),
-            };
+            let mut outcome = CommandEvidence::from_json(state, details.clone());
             outcome.clear_job_artifacts(&receipt, None);
+            let job = outcome.job.as_ref().unwrap();
             assert!(
-                outcome.details["cleanupError"]
-                    .as_str()
+                job.cleanup_error
+                    .as_deref()
                     .unwrap()
                     .contains("job artifacts")
             );
             assert_eq!(outcome.details["report"], details["report"]);
-            assert_eq!(outcome.details["diagnostic"], details["diagnostic"]);
+            assert_eq!(job.diagnostic.as_deref(), details["diagnostic"].as_str());
             assert_eq!(
                 outcome.state,
                 if matches!(state, TestState::Passed | TestState::Failed) {

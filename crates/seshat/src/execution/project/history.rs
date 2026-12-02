@@ -366,20 +366,16 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
     let (result, stdout) =
         super::super::job::run_with_stdout(&mut command, lookup_time_left(deadline)?)
             .map_err(|_| "Git is unavailable or could not be started")?;
-    if result["timedOut"] == true {
+    if result.timed_out {
         return Err("Git history lookup timed out");
     }
-    if result["outputTruncated"] == true {
+    if result.output_truncated {
         return Err("Git history output exceeded the capture limit");
     }
-    if result["cancelled"] == true
-        || ["error", "cleanupError", "pipeError"]
-            .iter()
-            .any(|key| !result[key].is_null())
-    {
+    if !result.is_clean() {
         return Err("Git history lookup did not complete");
     }
-    Ok((result["exit"] == 0, stdout))
+    Ok((result.exit == Some(0), stdout))
 }
 
 impl Ranking {

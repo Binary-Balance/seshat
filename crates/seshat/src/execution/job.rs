@@ -11,6 +11,91 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// How one job's process ended. `json` gives the fields the report shows.
+pub(super) struct JobOutcome {
+    /// False only when cancellation arrived before the process was started.
+    started: bool,
+    pub(super) exit: Option<i32>,
+    pub(super) error: Option<String>,
+    pub(super) cleanup_error: Option<String>,
+    pub(super) cancelled: bool,
+    pub(super) timed_out: bool,
+    pub(super) output_truncated: bool,
+    pub(super) pipe_error: Option<String>,
+    ms: f64,
+    /// A bounded prefix of both output streams. Passing jobs drop it.
+    pub(super) diagnostic: Option<String>,
+}
+
+impl JobOutcome {
+    fn not_started() -> Self {
+        Self {
+            started: false,
+            exit: None,
+            error: None,
+            cleanup_error: None,
+            cancelled: true,
+            timed_out: false,
+            output_truncated: false,
+            pipe_error: None,
+            ms: 0.0,
+            diagnostic: None,
+        }
+    }
+
+    /// The process was not cancelled, and no part of it can remain.
+    pub(super) fn is_clean(&self) -> bool {
+        !self.cancelled
+            && self.error.is_none()
+            && self.pipe_error.is_none()
+            && self.cleanup_error.is_none()
+    }
+
+    pub(super) fn json(&self) -> Value {
+        if !self.started {
+            // Nothing ran, so only cancellation and a later cleanup failure are known.
+            let mut value = json!({"cancelled":true,"exit":null,"ms":0});
+            if let Some(error) = &self.cleanup_error {
+                value["cleanupError"] = json!(error);
+            }
+            return value;
+        }
+        let mut value = json!({"exit":self.exit,"error":self.error,
+            "cleanupError":self.cleanup_error,"cancelled":self.cancelled,
+            "timedOut":self.timed_out,"outputTruncated":self.output_truncated,
+            "pipeError":self.pipe_error,"ms":self.ms});
+        if let Some(diagnostic) = &self.diagnostic {
+            value["diagnostic"] = json!(diagnostic);
+        }
+        value
+    }
+
+    /// Test evidence written in the report's shape: takes the job fields out
+    /// of `details`, with absent ones meaning a clean exit.
+    #[cfg(test)]
+    pub(super) fn take_from(details: &mut Value) -> Self {
+        let mut take = |key: &str| {
+            details
+                .as_object_mut()
+                .and_then(|fields| fields.remove(key))
+                .unwrap_or(Value::Null)
+        };
+        let text = |value: Value| value.as_str().map(str::to_owned);
+        Self {
+            started: true,
+            exit: take("exit").as_i64().map(|code| code as i32),
+            error: text(take("error")),
+            cleanup_error: text(take("cleanupError")),
+            cancelled: take("cancelled") == true,
+            timed_out: take("timedOut") == true,
+            output_truncated: take("outputTruncated") == true,
+            pipe_error: text(take("pipeError")),
+            ms: take("ms").as_f64().unwrap_or(0.0),
+            diagnostic: text(take("diagnostic")),
+        }
+    }
+}
+
 const STREAM_LIMIT: usize = 2 * 1024 * 1024;
 const DRAIN_TIMEOUT: Duration = Duration::from_millis(500);
 const CANCELLATION_OBSERVATION_TIMEOUT: Duration = Duration::from_millis(100);
@@ -149,16 +234,16 @@ fn read_available(pipe: &mut (impl Read + PipeHandle), buffer: &mut [u8]) -> io:
     pipe.read(&mut buffer[..count])
 }
 
-pub(super) fn run(command: &mut Command, timeout: Duration) -> Result<Value, String> {
+pub(super) fn run(command: &mut Command, timeout: Duration) -> Result<JobOutcome, String> {
     run_with_stdout(command, timeout).map(|(result, _)| result)
 }
 
 pub(super) fn run_with_stdout(
     command: &mut Command,
     timeout: Duration,
-) -> Result<(Value, Vec<u8>), String> {
+) -> Result<(JobOutcome, Vec<u8>), String> {
     if super::cancellation_signal() != 0 {
-        return Ok((json!({"cancelled":true,"exit":null,"ms":0}), Vec::new()));
+        return Ok((JobOutcome::not_started(), Vec::new()));
     }
     // Standard test children can inherit the native launcher's temporary pipe writers.
     #[cfg(all(test, windows))]
@@ -176,7 +261,7 @@ fn collect_output(
     start: Instant,
     timeout: Duration,
     mut cancellation_signal: impl FnMut() -> usize,
-) -> Result<(Value, Vec<u8>), String> {
+) -> Result<(JobOutcome, Vec<u8>), String> {
     let mut stdout = Output::new(child.take_stdout().ok_or("child stdout was not piped")?)
         .map_err(|e| format!("prepare stdout pipe: {e}"))?;
     let mut stderr = Output::new(child.take_stderr().ok_or("child stderr was not piped")?)
@@ -241,10 +326,18 @@ fn collect_output(
         .chain(String::from_utf8_lossy(&stderr.bytes).chars().take(1000))
         .collect();
     Ok((
-        json!({"exit":status.as_ref().ok().and_then(|status| status.code()),
-        "error":status.err(),"cleanupError":cleanup.err(),"cancelled":cancelled,"timedOut":timed_out,
-        "outputTruncated":stdout.truncated || stderr.truncated,"pipeError":pipe_error,
-        "ms":start.elapsed().as_secs_f64()*1000.0,"diagnostic":diagnostic}),
+        JobOutcome {
+            started: true,
+            exit: status.as_ref().ok().and_then(|status| status.code()),
+            error: status.err(),
+            cleanup_error: cleanup.err(),
+            cancelled,
+            timed_out,
+            output_truncated: stdout.truncated || stderr.truncated,
+            pipe_error,
+            ms: start.elapsed().as_secs_f64() * 1000.0,
+            diagnostic: Some(diagnostic),
+        },
         stdout.bytes,
     ))
 }
@@ -272,6 +365,45 @@ mod tests {
         collect_output(child, start, Duration::from_secs(5), signal)
             .unwrap()
             .0
+            .json()
+    }
+
+    #[test]
+    fn outcomes_keep_the_report_shape() {
+        let mut not_started = JobOutcome::not_started();
+        assert_eq!(
+            not_started.json(),
+            json!({"cancelled":true,"exit":null,"ms":0})
+        );
+        assert_eq!(
+            not_started.json().to_string(),
+            r#"{"cancelled":true,"exit":null,"ms":0}"#
+        );
+        not_started.cleanup_error = Some("left behind".into());
+        assert_eq!(not_started.json()["cleanupError"], "left behind");
+        assert!(!not_started.is_clean());
+
+        let mut ran = JobOutcome::take_from(&mut json!({"exit":1,"diagnostic":"output"}));
+        assert!(ran.is_clean());
+        assert_eq!(
+            ran.json(),
+            json!({"exit":1,"error":null,"cleanupError":null,"cancelled":false,"timedOut":false,
+                "outputTruncated":false,"pipeError":null,"ms":0.0,"diagnostic":"output"})
+        );
+        // A passing job drops its diagnostic, and the field with it.
+        ran.diagnostic = None;
+        assert!(ran.json().get("diagnostic").is_none());
+        for broken in [
+            json!({"cancelled":true}),
+            json!({"error":"wait failed"}),
+            json!({"pipeError":"read failed"}),
+            json!({"cleanupError":"child may remain"}),
+        ] {
+            assert!(
+                !JobOutcome::take_from(&mut broken.clone()).is_clean(),
+                "{broken}"
+            );
+        }
     }
 
     fn interrupt_script() -> &'static str {
@@ -295,7 +427,7 @@ mod tests {
         });
         assert_eq!(result["cancelled"], true, "{result}");
         assert_eq!(
-            super::super::classify("node", &result),
+            super::super::classify_json("node", &result),
             crate::assessment::TestState::Cancelled
         );
         assert!(result["error"].is_null(), "{result}");
@@ -311,12 +443,12 @@ mod tests {
             let mut result = completed_job(&format!("process.exit({exit})"), || 2);
             assert_eq!(result["cancelled"], false, "{result}");
             result["report"] = json!({"complete":true,"passed":passed,"failed":failed,"errors":0});
-            assert_eq!(super::super::classify("node", &result), expected);
+            assert_eq!(super::super::classify_json("node", &result), expected);
         }
         let result = completed_job("process.exit(2)", || 2);
         assert_eq!(result["cancelled"], false, "{result}");
         assert_eq!(
-            super::super::classify("node", &result),
+            super::super::classify_json("node", &result),
             crate::assessment::TestState::ExecutionError
         );
     }
@@ -326,7 +458,7 @@ mod tests {
         let result = completed_job(interrupt_script(), || 0);
         assert_eq!(result["cancelled"], false, "{result}");
         assert_eq!(
-            super::super::classify("node", &result),
+            super::super::classify_json("node", &result),
             crate::assessment::TestState::ExecutionError
         );
     }
@@ -344,7 +476,7 @@ mod tests {
             let result = completed_job(script, || 2);
             assert_eq!(result["cancelled"], false, "{result}");
             assert_eq!(
-                super::super::classify("node", &result),
+                super::super::classify_json("node", &result),
                 crate::assessment::TestState::ExecutionError
             );
         }
@@ -384,7 +516,7 @@ mod tests {
                         let mut command = Command::new("sh");
                         command.args(["-c", "exit 1"]);
                         start.wait();
-                        run(&mut command, Duration::from_secs(5)).unwrap()
+                        run(&mut command, Duration::from_secs(5)).unwrap().json()
                     })
                     .unwrap();
                 start.wait();
@@ -398,7 +530,7 @@ mod tests {
                 assert!(result["pipeError"].is_null(), "{result}");
                 result["report"] = json!({"complete":true,"passed":0,"failed":1,"errors":0});
                 assert_eq!(
-                    super::super::classify("node", &result),
+                    super::super::classify_json("node", &result),
                     crate::assessment::TestState::Failed,
                     "{result}"
                 );
@@ -443,7 +575,9 @@ mod tests {
         for _ in 0..8 {
             let mut command = Command::new("node");
             command.args(["-e", "const fs=require('fs'),chunk=Buffer.alloc(16384,120);while(true){fs.writeSync(1,chunk);fs.writeSync(2,chunk);}"]);
-            let result = run(&mut command, Duration::from_millis(500)).unwrap();
+            let result = run(&mut command, Duration::from_millis(500))
+                .unwrap()
+                .json();
             assert_eq!(result["timedOut"], true);
             // Startup can consume the deadline; finite jobs below prove truncation.
             assert!(result["cleanupError"].is_null(), "{result}");
@@ -457,7 +591,7 @@ mod tests {
                 "-e",
                 &format!("process.{stream}.write('x'.repeat(5*1024*1024))"),
             ]);
-            let result = run(&mut command, Duration::from_secs(5)).unwrap();
+            let result = run(&mut command, Duration::from_secs(5)).unwrap().json();
             assert_eq!(result["exit"], 0, "{result}");
             assert_eq!(result["timedOut"], false);
             assert_eq!(result["outputTruncated"], true);
