@@ -314,6 +314,45 @@ impl Runner {
             Self::Vitest => "vitest",
         }
     }
+
+    // Where this runner's own arguments start in a direct command, or None for any
+    // other command: `node --test`, `jest`, `node …/jest/bin/jest.js`, `vitest` or
+    // `node …/vitest/vitest.{mjs,js}`. Selection, run diagnostics and compiler
+    // findings share this so they agree on what a runner command is.
+    fn arguments_start(&self, args: &[String]) -> Option<usize> {
+        let program = args.first()?;
+        match self {
+            Self::Node => (is_node(program) && args.get(1)? == "--test").then_some(2),
+            Self::Jest | Self::Vitest if program_name(program)? == self.label() => Some(1),
+            Self::Jest => (is_node(program)
+                && Path::new(args.get(1)?).ends_with("jest/bin/jest.js"))
+            .then_some(2),
+            Self::Vitest => {
+                let script = Path::new(args.get(1)?);
+                (is_node(program)
+                    && matches!(script.file_name()?.to_str()?, "vitest.mjs" | "vitest.js")
+                    && script.parent()?.file_name()? == "vitest")
+                    .then_some(2)
+            }
+        }
+    }
+}
+
+// A program's file name, lower-cased and without one `.exe` suffix, because
+// Windows program names are case-insensitive.
+fn program_name(program: &str) -> Option<String> {
+    let name = Path::new(program)
+        .file_name()?
+        .to_str()?
+        .to_ascii_lowercase();
+    Some(match name.strip_suffix(".exe") {
+        Some(stem) => stem.to_owned(),
+        None => name,
+    })
+}
+
+fn is_node(program: &str) -> bool {
+    program_name(program).is_some_and(|name| matches!(name.as_str(), "node" | "nodejs"))
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -932,6 +971,62 @@ impl CapturedProject {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn runner_commands_are_recognised_by_one_rule() {
+        for (program, name) in [
+            ("node", "node"),
+            ("Node.EXE", "node"),
+            ("/usr/bin/nodejs", "nodejs"),
+            ("C:/tools/jest.exe", "jest"),
+            ("vitest.exe.exe", "vitest.exe"),
+        ] {
+            assert_eq!(program_name(program).as_deref(), Some(name), "{program}");
+        }
+        let start = |runner: Runner, command: &[&str]| {
+            let args: Vec<String> = command.iter().map(|arg| arg.to_string()).collect();
+            runner.arguments_start(&args)
+        };
+        for (runner, command, expected) in [
+            (Runner::Node, &["node", "--test", "a.test.js"][..], Some(2)),
+            (Runner::Node, &["NODE.exe", "--test"], Some(2)),
+            (Runner::Node, &["node", "a.test.js"], None),
+            (Runner::Jest, &["jest", "--ci"], Some(1)),
+            (Runner::Jest, &["Jest.EXE"], Some(1)),
+            (
+                Runner::Jest,
+                &["node", "node_modules/jest/bin/jest.js"],
+                Some(2),
+            ),
+            (Runner::Jest, &["nodejs", "jest/bin/jest.js"], Some(2)),
+            (Runner::Jest, &["node", "bin/jest.js"], None),
+            (
+                Runner::Jest,
+                &["node", "node_modules/other/bin/jest.js"],
+                None,
+            ),
+            (Runner::Jest, &["npx", "jest"], None),
+            (Runner::Vitest, &["vitest", "run"], Some(1)),
+            (
+                Runner::Vitest,
+                &["node", "node_modules/vitest/vitest.mjs", "run"],
+                Some(2),
+            ),
+            (
+                Runner::Vitest,
+                &["Node.exe", "node_modules/vitest/vitest.js"],
+                Some(2),
+            ),
+            (
+                Runner::Vitest,
+                &["node", "node_modules/other/vitest.mjs"],
+                None,
+            ),
+            (Runner::Vitest, &["jest"], None),
+        ] {
+            assert_eq!(start(runner, command), expected, "{command:?}");
+        }
+    }
 
     #[test]
     fn concurrent_capture_directories_have_distinct_paths() {
