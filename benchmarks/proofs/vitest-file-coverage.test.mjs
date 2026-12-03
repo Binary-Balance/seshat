@@ -3,6 +3,7 @@ import {mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'nod
 import {tmpdir} from 'node:os';
 import {basename, dirname, join} from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {after, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -25,38 +26,40 @@ function checkCounters(change, expected, initial = entry()) {
   return {result, initial};
 }
 
-const runtime = checkCounters((_, source) => source.f[0]++, true);
-assert.deepEqual(runtime.result.sources, [{path, hit:true, static:false}]);
-assert.equal(Object.getOwnPropertyDescriptor(runtime.initial.f, '0').get, undefined);
-const staticSource = entry(); staticSource.f[0] = 1;
-assert.deepEqual(checkCounters(() => {}, true, staticSource).result.sources, [{path, hit:false, static:true}]);
-assert.deepEqual(checkCounters((_, source) => source.s[0]++, true).result.sources, [{path, hit:true, static:false}]);
-checkCounters((_, source) => { source.f[0]++; source.f[0] = 0; source.f[0] += 2; }, false);
-checkCounters((_, source) => { source.s = {0:10}; }, false);
-checkCounters((coverage, source) => { coverage[path] = {...source}; }, false);
-checkCounters((_, source) => { source.fnMap[1] = {}; }, false);
-checkCounters((_, source) => { source.f[0] = NaN; }, false);
-checkCounters((coverage, source) => { coverage[absent] = {...source, path:absent}; }, false);
-checkCounters((coverage, source) => { coverage[absent] = {...source}; }, false);
-checkCounters((coverage, source) => { coverage[`${path}?variant`] = {...source, path:`${path}?variant`}; }, false);
-const incomplete = entry(); delete incomplete.s[0];
-checkCounters(() => {}, false, incomplete);
-assert.equal(beginFileCoverage([path], undefined).finish(undefined).complete, false);
-const original = {[path]:entry()};
-assert.equal(beginFileCoverage([path], original).finish({...original}).complete, false);
+test('counters distinguish runtime hits, static calls and tampering', () => {
+  const runtime = checkCounters((_, source) => source.f[0]++, true);
+  assert.deepEqual(runtime.result.sources, [{path, hit:true, static:false}]);
+  assert.equal(Object.getOwnPropertyDescriptor(runtime.initial.f, '0').get, undefined);
+  const staticSource = entry(); staticSource.f[0] = 1;
+  assert.deepEqual(checkCounters(() => {}, true, staticSource).result.sources, [{path, hit:false, static:true}]);
+  assert.deepEqual(checkCounters((_, source) => source.s[0]++, true).result.sources, [{path, hit:true, static:false}]);
+  checkCounters((_, source) => { source.f[0]++; source.f[0] = 0; source.f[0] += 2; }, false);
+  checkCounters((_, source) => { source.s = {0:10}; }, false);
+  checkCounters((coverage, source) => { coverage[path] = {...source}; }, false);
+  checkCounters((_, source) => { source.fnMap[1] = {}; }, false);
+  checkCounters((_, source) => { source.f[0] = NaN; }, false);
+  checkCounters((coverage, source) => { coverage[absent] = {...source, path:absent}; }, false);
+  checkCounters((coverage, source) => { coverage[absent] = {...source}; }, false);
+  checkCounters((coverage, source) => { coverage[`${path}?variant`] = {...source, path:`${path}?variant`}; }, false);
+  const incomplete = entry(); delete incomplete.s[0];
+  checkCounters(() => {}, false, incomplete);
+  assert.equal(beginFileCoverage([path], undefined).finish(undefined).complete, false);
+  const original = {[path]:entry()};
+  assert.equal(beginFileCoverage([path], original).finish({...original}).complete, false);
+});
 
 const work = mkdtempSync(join(tmpdir(), 'seshat-vitest-file-coverage-'));
-try {
-  symlinkSync(join(here, 'node_modules'), join(work, 'node_modules'), 'junction');
-  writeFileSync(join(work, 'package.json'), JSON.stringify({private:true, type:'module'}));
-  const sourceNames = ['before', 'beforeEach', 'after', 'afterEach', 'around', 'aroundEach',
-    'cleanup', 'finished', 'fixture', 'body', 'static', 'cold', 'absent'];
-  const sources = sourceNames.map(name => stable(join(work, `${name}.js`))).sort();
-  writeFileSync(join(work, 'sources.json'), JSON.stringify(sources));
-  for (const name of sourceNames) writeFileSync(join(work, `${name}.js`), 'export function value() { return 1; }\n');
-  const imports = sourceNames.filter(name => name !== 'absent')
-    .map(name => `import {value as ${name}Value} from './${name}.js';`).join('\n');
-  writeFileSync(join(work, 'a.test.js'), `
+after(() => rmSync(work, {recursive:true, force:true}));
+symlinkSync(join(here, 'node_modules'), join(work, 'node_modules'), 'junction');
+writeFileSync(join(work, 'package.json'), JSON.stringify({private:true, type:'module'}));
+const sourceNames = ['before', 'beforeEach', 'after', 'afterEach', 'around', 'aroundEach',
+  'cleanup', 'finished', 'fixture', 'body', 'static', 'cold', 'absent'];
+const sources = sourceNames.map(name => stable(join(work, `${name}.js`))).sort();
+writeFileSync(join(work, 'sources.json'), JSON.stringify(sources));
+for (const name of sourceNames) writeFileSync(join(work, `${name}.js`), 'export function value() { return 1; }\n');
+const imports = sourceNames.filter(name => name !== 'absent')
+  .map(name => `import {value as ${name}Value} from './${name}.js';`).join('\n');
+writeFileSync(join(work, 'a.test.js'), `
 import {beforeAll, beforeEach, afterAll, afterEach, aroundAll, aroundEach, describe, test, expect, onTestFinished} from 'vitest';
 ${imports}
 staticValue();
@@ -73,29 +76,30 @@ describe('suite 🎸', () => {
   });
 });
 `);
-  writeFileSync(join(work, 'b.test.js'), `import {test, expect} from 'vitest';\n${imports}\ntest('second', () => expect(bodyValue()).toBe(1));\n`);
-  let runNumber = 0;
-  function run({files = ['a.test.js', 'b.test.js'], options = '', provider = 'istanbul', coverage = true,
-    selection = '1', extra = '', coverageOptions = ''} = {}) {
-    const receipt = join(work, `receipt-${++runNumber}.json`);
-    writeFileSync(join(work, 'vitest.config.mjs'), `${extra}\nexport default {test:{
+writeFileSync(join(work, 'b.test.js'), `import {test, expect} from 'vitest';\n${imports}\ntest('second', () => expect(bodyValue()).toBe(1));\n`);
+let runNumber = 0;
+function run({files = ['a.test.js', 'b.test.js'], options = '', provider = 'istanbul', coverage = true,
+  selection = '1', extra = '', coverageOptions = ''} = {}) {
+  const receipt = join(work, `receipt-${++runNumber}.json`);
+  writeFileSync(join(work, 'vitest.config.mjs'), `${extra}\nexport default {test:{
       runner:${JSON.stringify(join(adapters, 'vitest-runner.mjs'))}, include:${JSON.stringify(files)},
       maxWorkers:1, fileParallelism:false, maxConcurrency:1,
       coverage:{provider:${JSON.stringify(provider)}, include:['*.js'], exclude:['*.test.js','vitest.config.mjs'],
         reporter:['json'], reportsDirectory:'coverage', ${coverageOptions}}, ${options}}};\n`);
-    const env = {...process.env, SESHAT_EXECUTION_ID:`run-${runNumber}`, SESHAT_RECEIPT:receipt,
-      SESHAT_SOURCES:join(work, 'sources.json'), SESHAT_TEST_SELECTION:selection};
-    if (coverage) env.SESHAT_COVERAGE_REPORT = join(work, 'coverage/coverage-final.json');
-    else delete env.SESHAT_COVERAGE_REPORT;
-    const child = spawnSync(process.execPath, [join(here, 'node_modules/vitest/vitest.mjs'), 'run',
-      '--config', join(work, 'vitest.config.mjs'), '--reporter', join(adapters, 'vitest-reporter.mjs'),
-      ...(coverage ? ['--coverage'] : [])], {cwd:work, env, encoding:'utf8', timeout:30000});
-    assert.equal(child.error, undefined, child.stderr);
-    assert.ok(child.status === 0 || child.status === 1, child.stderr);
-    const result = JSON.parse(readFileSync(receipt, 'utf8'));
-    return result;
-  }
+  const env = {...process.env, SESHAT_EXECUTION_ID:`run-${runNumber}`, SESHAT_RECEIPT:receipt,
+    SESHAT_SOURCES:join(work, 'sources.json'), SESHAT_TEST_SELECTION:selection};
+  if (coverage) env.SESHAT_COVERAGE_REPORT = join(work, 'coverage/coverage-final.json');
+  else delete env.SESHAT_COVERAGE_REPORT;
+  const child = spawnSync(process.execPath, [join(here, 'node_modules/vitest/vitest.mjs'), 'run',
+    '--config', join(work, 'vitest.config.mjs'), '--reporter', join(adapters, 'vitest-reporter.mjs'),
+    ...(coverage ? ['--coverage'] : [])], {cwd:work, env, encoding:'utf8', timeout:30000});
+  assert.equal(child.error, undefined, child.stderr);
+  assert.ok(child.status === 0 || child.status === 1, child.stderr);
+  const result = JSON.parse(readFileSync(receipt, 'utf8'));
+  return result;
+}
 
+test('hooks, fixtures and test bodies attribute sources to their file', () => {
   const full = run();
   const merged = JSON.parse(readFileSync(join(work, 'coverage/coverage-final.json'), 'utf8'));
   assert.ok(Object.values(merged[stable(join(work, 'absent.js'))].s).every(count => count === 0));
@@ -120,6 +124,9 @@ describe('suite 🎸', () => {
     assert.equal(byName['cold.js'].hit, false);
     assert.equal(byName['cold.js'].static, false);
   }
+});
+
+test('disabled selection, V8, shared isolation and custom instrumenters fall back', () => {
   assert.equal('fileCoverage' in run({selection:'0'}), false);
   assert.equal('fileCoverage' in run({coverage:false}), false);
   assert.deepEqual(run({provider:'v8'}).fileCoverage, {version:1, complete:false, files:[]});
@@ -130,7 +137,9 @@ describe('suite 🎸', () => {
       ignoreLines:true})`});
   assert.equal(custom.passed, 2);
   assert.deepEqual(custom.fileCoverage, {version:1, complete:false, files:[]});
+});
 
+test('files without counters and duplicate names keep identities; query imports fall back', () => {
   writeFileSync(join(work, 'no-counters.test.js'), "import {test} from 'vitest';test('no counters', () => {});\n");
   const noCounters = run({files:['no-counters.test.js']});
   assert.equal(noCounters.fileCoverage.complete, true);
@@ -148,7 +157,9 @@ import {value} from './body.js?variant';test('query import', () => expect(value(
   const query = run({files:['duplicate.test.js','query.test.js']});
   assert.equal(query.passed, 3);
   assert.deepEqual(query.fileCoverage, {version:1, complete:false, files:[]});
+});
 
+test('counter resets force fallback', () => {
   writeFileSync(join(work, 'reset.test.js'), `import {test} from 'vitest';
 import {value} from './body.js';
 test('reset', () => {
@@ -161,7 +172,9 @@ test('reset', () => {
   assert.equal(reset.passed, 1);
   assert.equal(reset.errors, 0);
   assert.deepEqual(reset.fileCoverage, {version:1, complete:false, files:[]});
+});
 
+test('assertion failures keep identities; skips and cleanup failures fall back', () => {
   writeFileSync(join(work, 'skip.test.js'), `import {test} from 'vitest';\nimport './body.js';\ntest.skip('skip', () => {});\n`);
   const skipped = run({files:['a.test.js', 'skip.test.js']});
   assert.equal(skipped.passed, 1);
@@ -185,7 +198,4 @@ test('cleanup', () => value());\n`);
   assert.equal(cleanupFailure.failed, 0);
   assert.equal(cleanupFailure.errors, 1);
   assert.deepEqual(cleanupFailure.fileCoverage, {version:1, complete:false, files:[]});
-  console.log('Vitest file coverage checks passed: counters, hook ordering, static calls, identities and conservative fallbacks.');
-} finally {
-  rmSync(work, {recursive:true, force:true});
-}
+});

@@ -201,6 +201,22 @@ rules.
 
 ## Development
 
+Run every local check from the repository root. It needs Node 24, npm and the
+Rust toolchain named in [`rust-toolchain.toml`](rust-toolchain.toml):
+
+```sh
+rustup component add rustfmt clippy
+npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund
+npm ci --prefix benchmarks/proofs --ignore-scripts --no-audit --no-fund
+npm ci --prefix benchmarks/proofs/fixtures/jest-expo --ignore-scripts --no-audit --no-fund
+node check.mjs
+```
+
+`node check.mjs` runs Rust formatting, Clippy, the Rust tests and every
+`*.test.mjs` and `*.test.cjs` file in `benchmarks/proofs/` and `packaging/`.
+`node check.mjs rust` and `node check.mjs js` run each half. The Linux x64
+package workflow runs the same command.
+
 See the [architecture](docs/architecture.md), the
 [build and regression guide](benchmarks/proofs/README.md) and the
 [packaging guide](packaging/README.md). The

@@ -26,14 +26,16 @@ not a claim that Debian 11 remains a maintained distribution.
 
 The workflow records `preflight.json`, package metadata, the repeat-pack proof,
 both retained archive hashes, native npm and standalone reports, the Debian11
-report, raw logs, Rust tests and `summary.json`. It never uploads Cargo's target
-directory. The summary is fail-closed: missing or invalid reports, a missing or
-changed archive, a failed repeat comparison, a kernel below 6.8, or an
-incomplete proof leaves `validation.passed` false and the workflow failed.
+report, raw logs, the repository check log and `summary.json`. It never uploads
+Cargo's target directory. The summary is fail-closed: missing or invalid
+reports, a missing or changed archive, a failed repeat comparison, a kernel
+below 6.8, or an incomplete proof leaves `validation.passed` false and the
+workflow failed.
 
 The native checks are:
 
-- Rust tests from the locked Cargo graph on the x64 host.
+- `node check.mjs` on the x64 host: Rust formatting, Clippy, the Rust tests
+  from the locked Cargo graph and every JavaScript unit test.
 - The x64 package built with `pack.mjs` and the three existing pinned Debian
   build archives. The packer continues to verify their SHA-256 values.
 - The npm route's 14 package controls, including the four public consumer
@@ -244,6 +246,8 @@ These checks do not require a package build:
 node benchmarks/proofs/linux-x64-preflight.mjs --self-check
 node benchmarks/proofs/linux-x64-summary.mjs --self-check
 node packaging/repeat-pack-failure-check.mjs
+node packaging/runtime-notice-check.mjs
+node benchmarks/proofs/npm-package-readiness-check.mjs
 node --check benchmarks/proofs/linux-debian.mjs
 node --check packaging/repeat-pack.mjs
 node --check benchmarks/proofs/jest-expo-check.mjs

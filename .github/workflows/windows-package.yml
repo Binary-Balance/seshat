@@ -17,6 +17,7 @@ on:
       - packages/**
       - examples/**
       - benchmarks/proofs/npm-package.mjs
+      - benchmarks/proofs/hanging-test.mjs
       - benchmarks/proofs/release-targets.mjs
       - benchmarks/proofs/release-consumer-summary.mjs
       - benchmarks/proofs/cli.mjs
@@ -64,6 +65,7 @@ on:
       - packages/**
       - examples/**
       - benchmarks/proofs/npm-package.mjs
+      - benchmarks/proofs/hanging-test.mjs
       - benchmarks/proofs/release-targets.mjs
       - benchmarks/proofs/release-consumer-summary.mjs
       - benchmarks/proofs/cli.mjs

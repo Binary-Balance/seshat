@@ -3,20 +3,16 @@ import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {writeHangingTest} from './hanging-test.mjs';
 import {alive} from './liveness.mjs';
 
 const directory = mkdtempSync(join(tmpdir(), 'seshat-readiness-'));
 const signalReady = join(directory, 'ready.json');
 const signalStop = join(directory, 'stop');
 const releaseWrite = join(directory, 'release-write');
-const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'npm-package.mjs'), 'utf8');
-const fixture = source.slice(source.indexOf('const fixtureCleanup ='), source.indexOf('const signalConfig ='));
-assert.ok(fixture.startsWith('const fixtureCleanup ='));
-new Function('writeFileSync', 'join', 'signalProject', 'signalStop', 'signalReady', fixture)(
-  writeFileSync, join, directory, signalStop, signalReady,
-);
+writeHangingTest(directory, signalReady, signalStop);
 const preload = join(directory, 'pause-write.mjs');
 writeFileSync(preload, `
 import fs from 'node:fs';
