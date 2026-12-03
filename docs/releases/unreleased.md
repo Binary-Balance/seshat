@@ -30,6 +30,5 @@ Changes since [Seshat 0.20.0](0.20.0.md).
   assessment is incomplete. Other helper failures still only leave the finding
   `unknown`. The helper's job record now stays in the report on every path.
 - Test-file selection recognises a runner program whose name differs only in
-  case or a `.exe` suffix, such as `Node.EXE`, as run diagnostics and compiler
-  findings already did. Such commands used to keep the full test command for
-  every mutant.
+  case, such as `Node.EXE`, as run diagnostics and compiler findings already
+  did. Such commands used to keep the full test command for every mutant.
