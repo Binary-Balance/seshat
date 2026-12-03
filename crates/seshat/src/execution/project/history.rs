@@ -52,12 +52,20 @@ impl Config {
     }
 }
 
+// The wall-clock budget for every Git command of one lookup.
+#[cfg(not(test))]
+const LOOKUP_BUDGET: Duration = Duration::from_secs(5);
+// Windows tests share one process launch lock, and some hold it for a whole
+// test, so waiting for it can use up a 5-second budget (#355).
+#[cfg(test)]
+const LOOKUP_BUDGET: Duration = Duration::from_secs(60);
+
 fn read_history(
     root: &Path,
     sources: &[(PathBuf, String)],
     window: u32,
 ) -> Result<Evidence, &'static str> {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + LOOKUP_BUDGET;
     let run = |args: &[&str]| git(root, args, deadline);
     let unavailable = "no Git working tree with a readable HEAD";
     let (found, info) = run(&[
@@ -553,7 +561,11 @@ mod tests {
 
         config["historyRanking"]["commitWindow"] = json!(1);
         let tied = assess(&config);
-        assert_eq!(tied["historyRanking"]["commitsExamined"], 1);
+        assert_eq!(
+            tied["historyRanking"]["commitsExamined"], 1,
+            "{}",
+            tied["historyRanking"]
+        );
         for (actual, expected) in tied["sources"]
             .as_array()
             .unwrap()
