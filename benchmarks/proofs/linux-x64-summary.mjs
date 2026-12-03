@@ -150,10 +150,21 @@ runSummary({
     failures: [
       [({evidence}) => { delete evidence.preflight.environment.glibc; }, /repeat pack reproducibility proof failed/],
       [({evidence}) => { delete evidence.packed.binaryBytes; }, /package binary metadata missing/],
-      [({evidence}) => { evidence.standalone = null; }, /standalone result missing/],
       [({evidence}) => { evidence.standalone.checks['archive-list'].status = 1; }, /standalone archive-list check failed/],
+      [({evidence}) => { evidence.debian = null; }, /Debian 11 result missing/],
+      [({evidence}) => { evidence.debian.architecture = 'arm64'; }, /Debian proof architecture mismatch/],
+      [({evidence}) => { evidence.debian.glibc = '2.36'; }, /Debian proof did not run with glibc 2\.31/],
+      [({evidence}) => { evidence.debian.rustAvailable = true; }, /Debian proof exposed a Rust toolchain/],
+      [({evidence}) => { evidence.debian.network = 'host'; }, /Debian proof network isolation missing/],
+      [({evidence}) => { evidence.debian.kernel = '6.7.0-test'; }, /below Linux 6\.8/],
+      [({evidence}) => { evidence.debian.kernel = '6.9.0-test'; }, /Debian proof kernel differs from native preflight/],
+      [({evidence}) => { evidence.debian.checks['installed-standalone'].status = 1; }, /Debian installed-standalone check failed/],
       [({evidence}) => { evidence.debian.cliChecks = {}; }, /Debian npm proof did not retain 85 CLI scenarios/],
-      [({evidence}) => { evidence.debian.kernel = '6.7.0-test'; }, /below Linux 6.8/],
+      [({evidence}) => { evidence.debian.parallelChecks = {}; }, /Debian npm proof did not retain 11 parallel controls/],
+      [({evidence}) => { evidence.debian.standaloneCliScenarios = 82; }, /Debian standalone proof did not retain 85 CLI scenarios/],
+      [({evidence}) => { evidence.debian.standaloneParallelChecks = {}; }, /Debian standalone proof did not retain 11 parallel controls/],
+      [({evidence}) => { evidence.debian.tarballSha256 = 'd'.repeat(64); }, /Debian npm archive hash differs from retained archive/],
+      [({evidence}) => { evidence.debian.standaloneArchiveSha256 = 'd'.repeat(64); }, /Debian standalone archive hash differs from retained archive/],
     ],
     also: ({debian}) => {
       assert.equal(cliScenarios(debian.cliChecks), 85);

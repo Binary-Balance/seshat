@@ -84,6 +84,10 @@ runSummary({
     evidence: ({build}) => ({build}),
     failures: [
       [({evidence}) => { evidence.build = null; }, /BUILD\.json missing/],
+      [({evidence}) => { evidence.build = {...evidence.build, binarySha256: null}; }, /BUILD\.json binary hash missing/],
+      [({evidence}) => { evidence.build = {...evidence.build, binarySha256: 'd'.repeat(64)}; }, /BUILD\.json binary hash differs from package metadata/],
+      [({evidence}) => { evidence.build = {...evidence.build, target: 'aarch64-unknown-linux-gnu'}; }, /BUILD\.json target is not macOS/],
+      [scenario => { scenario.artifactDirectory = '/missing-archives'; }, /artifact missing: BUILD\.json/],
       [scenario => { scenario.artifactDirectory = '/missing-archives'; }, /artifact missing: lifecycle\.log/],
       [({evidence}) => { evidence.standalone.build.target = 'aarch64-unknown-linux-gnu'; }, /standalone build target is not macOS/],
     ],
