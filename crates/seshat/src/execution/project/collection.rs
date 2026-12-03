@@ -702,7 +702,6 @@ fn runner_option_args(args: &[String]) -> &[String] {
     args.split(|arg| arg == "--").next().unwrap_or(args)
 }
 
-#[cfg(unix)]
 fn wait_for_browser_processes(evidence: &Path, receipt: &Path) -> Result<usize, String> {
     let path = receipt.with_file_name(format!(
         "{}.browser-processes",
@@ -1240,7 +1239,6 @@ impl CapturedProject {
         };
         let mut job = job::run(&mut command, timeout)?;
         let mut result = json!({});
-        #[cfg(unix)]
         match wait_for_browser_processes(evidence, &receipt) {
             Ok(count) if count > 0 => result["detachedProcesses"] = json!(count),
             Err(error) => {
