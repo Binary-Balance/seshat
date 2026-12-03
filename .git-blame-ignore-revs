@@ -1,0 +1,5 @@
+# Bulk formatting commits for git blame to skip. GitHub reads this file;
+# locally, run: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format JavaScript with Prettier (#330)
+f1e1eef717b2a1852b03b5600f7f252a636f6bf4

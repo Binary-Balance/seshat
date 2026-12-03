@@ -229,6 +229,12 @@ JavaScript:
 node tools/lint/node_modules/prettier/bin/prettier.cjs --write "**/*.{mjs,cjs,js}"
 ```
 
+To make `git blame` skip bulk formatting commits, run once:
+
+```sh
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 See the [architecture](docs/architecture.md), the
 [build and regression guide](benchmarks/proofs/README.md) and the
 [packaging guide](packaging/README.md). The
