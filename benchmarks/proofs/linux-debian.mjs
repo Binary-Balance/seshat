@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {cliScenarioCount, parallelControlCount} from './release-consumer-summary.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 assert.equal(process.platform,'linux'); assert.equal(process.arch,'x64');
@@ -85,11 +86,11 @@ const cliOutput=run('installed-cli',process.execPath,['/seshat/benchmarks/proofs
   {...process.env,SESHAT_CLI_BINARY:installedBinary});
 const cliPath=cliOutput.match(/Results: (.+)/)[1];
 const cliChecks=read(cliPath);
-assert.equal(Object.keys(cliChecks).length,85);
+assert.equal(Object.keys(cliChecks).length,${cliScenarioCount});
 const parallel=run('installed-parallel',process.execPath,['/seshat/benchmarks/proofs/parallel.mjs'],
   {...process.env,SESHAT_PARALLEL_CLI:'1',SESHAT_CLI_BINARY:installedBinary});
 const parallelPath=parallel.match(/Parallel evidence: (.+)/)[1];
-assert.equal(Object.keys(read(parallelPath)).length,11);
+assert.equal(Object.keys(read(parallelPath)).length,${parallelControlCount});
 const standaloneOutput=run('installed-standalone',process.execPath,
   ['/seshat/benchmarks/proofs/standalone.mjs','/opt/standalone.tar.gz','/seshat/crates/seshat/target/release/seshat-proofs'],
   {...process.env,SESHAT_STANDALONE_SHA256:'${standaloneSha256}',SESHAT_BINARY_SHA256:install.build.binarySha256},900000);
@@ -97,8 +98,8 @@ const standalonePath=standaloneOutput.match(/Results: (.+)/)[1];
 const standalone=read(standalonePath);
 assert.equal(standalone.archiveSha256,'${standaloneSha256}');
 assert.equal(standalone.build.binarySha256,install.build.binarySha256);
-assert.equal(standalone.cliScenarios,85);
-assert.equal(Object.keys(standalone.parallelChecks).length,11);
+assert.equal(standalone.cliScenarios,${cliScenarioCount});
+assert.equal(Object.keys(standalone.parallelChecks).length,${parallelControlCount});
 const result={os,kernel,kernelFloor:'6.8',architecture:process.arch,glibc:'2.31',node:process.version,npm,
   typescript:read('/seshat/benchmarks/node_modules/typescript/package.json').version,
   runner:'node:test '+process.version,
@@ -125,6 +126,9 @@ run('debian-consumer','bwrap',['--unshare-all','--uid','0','--gid','0','--die-wi
   '--ro-bind',join(repo,'benchmarks/node_modules'),'/seshat/benchmarks/node_modules',
   // The optional-family proof builds a launcher fixture from these source inputs.
   '--ro-bind',join(repo,'packaging/metadata.mjs'),'/seshat/packaging/metadata.mjs',
+  // Installed proofs share target facts and npm resolution with packaging.
+  '--ro-bind',join(repo,'packaging/targets.mjs'),'/seshat/packaging/targets.mjs',
+  '--ro-bind',join(repo,'packaging/npm.mjs'),'/seshat/packaging/npm.mjs',
   '--ro-bind',join(repo,'crates/seshat/Cargo.toml'),'/seshat/crates/seshat/Cargo.toml',
   '--ro-bind',join(repo,'packages/seshat/bin/seshat.mjs'),'/seshat/packages/seshat/bin/seshat.mjs',
   '--ro-bind',examples,'/seshat/examples',

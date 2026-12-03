@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {packNpm} from './npm.mjs';
 import {muslNotices, muslRuntimeInputs, portableMuslLinkMap, staticMuslElf} from './musl.mjs';
 import {packageVersion, windowsSdkInfo} from './metadata.mjs';
+import {nativeTarget} from './targets.mjs';
 import {createPackWork, finishPack, ownedPackWork} from './repeat-pack-evidence.mjs';
 import {assertArchiveNotice, loadRuntimeNoticeAssets, renderRuntimeNotice, validateRustToolchain} from './runtime-notice-check.mjs';
 
@@ -21,10 +22,11 @@ const nativeMusl = process.argv.length === 3 && process.argv[2] === '--native-mu
 const nativeArm64 = process.argv.length === 3 && process.argv[2] === '--native-arm64';
 const nativeMacos = process.argv.length === 3 && process.argv[2] === '--native-macos';
 const nativeWindows = process.argv.length === 3 && process.argv[2] === '--native-windows';
-assert.ok(nativeMusl || nativeArm64 || nativeMacos || nativeWindows || process.argv.length === 3,
+// The fifth mode takes no flag: it links linux-x64 against pinned Debian 11 glibc packages.
+const debianX64 = !nativeMusl && !nativeArm64 && !nativeMacos && !nativeWindows;
+assert.ok(process.argv.length === 3,
   'usage: node packaging/pack.mjs <Debian archive directory> | --native-musl | --native-arm64 | --native-macos | --native-windows');
-assert.ok(nativeMusl || nativeArm64 || nativeMacos || nativeWindows || !process.argv[2].startsWith('-'),
-  `unknown pack mode: ${process.argv[2]}`);
+assert.ok(!debianX64 || !process.argv[2].startsWith('-'), `unknown pack mode: ${process.argv[2]}`);
 if (nativeMusl) {
   assert.equal(process.platform, 'linux', 'native musl mode requires Linux');
   assert.ok(['x64', 'arm64'].includes(process.arch), 'native musl mode requires x64 or ARM64');
@@ -64,17 +66,17 @@ if (nativeMusl) {
   assert.equal(process.platform, 'linux', 'the Debian archive mode requires Linux');
   assert.equal(process.arch, 'x64', 'the Debian archive mode is x64 only');
 }
-if (!nativeMusl && !nativeMacos && !nativeWindows) assert.ok(process.report.getReport().header.glibcVersionRuntime, 'glibc is required');
-const archives = nativeMusl || nativeArm64 || nativeMacos || nativeWindows ? null : resolve(process.argv[2]);
+const archives = debianX64 ? resolve(process.argv[2]) : null;
 const targetConfig = nativeMusl
-  ? {key:'linux-' + process.arch + '-musl', packageName:'@binary-balance/seshat-linux-' + process.arch + '-musl', target:(process.arch === 'arm64' ? 'aarch64' : 'x86_64') + '-unknown-linux-musl', cpu:process.arch, os:'linux', elfMachine:process.arch === 'arm64' ? 183 : 62}
+  ? nativeTarget(`linux-${process.arch}-musl`)
   : nativeArm64
-  ? {key:'linux-arm64', packageName:'@binary-balance/seshat-linux-arm64', target:'aarch64-unknown-linux-gnu', cpu:'arm64', os:'linux', elfMachine:183, glibcCeiling:'2.35'}
+  ? {...nativeTarget('linux-arm64'), glibcCeiling:'2.35'}
   : nativeMacos
-    ? {key:`darwin-${process.arch}`, packageName:`@binary-balance/seshat-darwin-${process.arch}`, target:process.arch === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin', cpu:process.arch, os:'darwin', machoArch:process.arch === 'arm64' ? 'arm64' : 'x86_64', minimumMacos:'15.0'}
+    ? {...nativeTarget(`darwin-${process.arch}`), machoArch:process.arch === 'arm64' ? 'arm64' : 'x86_64', minimumMacos:'15.0'}
     : nativeWindows
-      ? {key:'win32-x64', packageName:'@binary-balance/seshat-win32-x64', target:'x86_64-pc-windows-msvc', cpu:'x64', os:'win32', peMachine:0x8664, binaryName:'seshat.exe'}
-      : {key:'linux-x64', packageName:'@binary-balance/seshat-linux-x64', target:'x86_64-unknown-linux-gnu', cpu:'x64', os:'linux', elfMachine:62, glibcCeiling:'2.31'};
+      ? {...nativeTarget('win32-x64'), peMachine:0x8664}
+      : {...nativeTarget('linux-x64'), glibcCeiling:'2.31'};
+if (targetConfig.libc === 'glibc') assert.ok(process.report.getReport().header.glibcVersionRuntime, 'glibc is required');
 mkdirSync(join(repo,'work'),{recursive:true});
 const ownership = process.env.SESHAT_PACK_OWNERSHIP
   ? JSON.parse(process.env.SESHAT_PACK_OWNERSHIP) : createPackWork(join(repo, 'work'));
@@ -85,7 +87,7 @@ if (process.env.SESHAT_PACK_RESULT) {
 console.error(`Pack work: ${work}`);
 const target = join(work,'target');
 // Keep Cargo build scheduling serial; the repeat proof still checks actual bytes.
-const env = {...process.env, CARGO_BUILD_JOBS:'1', CARGO_TARGET_DIR:target, ...(nativeMacos ? {MACOSX_DEPLOYMENT_TARGET:'15.0'} : {})};
+const env = {...process.env, CARGO_BUILD_JOBS:'1', CARGO_TARGET_DIR:target, ...(nativeMacos ? {MACOSX_DEPLOYMENT_TARGET:targetConfig.minimumMacos} : {})};
 // Keep linker metadata out of release bytes; cc needs the linker flag forwarded.
 const buildIdRustflags = ['-C','link-arg=-Wl,--build-id=none'];
 // Caller flags must not override the release target's deliberate settings.
@@ -161,12 +163,12 @@ function peInfo(bytes) {
   return {machine, magic, imports:[...new Set(imports)].sort()};
 }
 const sourceCommit = () => run('git', ['rev-parse', 'HEAD']).trim();
-const glibcPackages = nativeMusl || nativeArm64 || nativeMacos || nativeWindows ? [] : [
+const glibcPackages = debianX64 ? [
   {file:'libc6.deb', sha256:'05f7264da867b37f4c5ce49266b558ea1e81e05a9464f623152fca70f3550282'},
   {file:'libc6-dev.deb', sha256:'e7f7b45d9c5cfcf37609f0b6efd3c645272c812144703af89dfd32218fcb0fd3'},
   {file:'libgcc-s1.deb', sha256:'e478f2709d8474165bb664de42e16950c391f30eaa55bc9b3573281d83a29daf'},
-];
-if (!nativeMusl && !nativeArm64 && !nativeMacos && !nativeWindows) {
+] : [];
+if (debianX64) {
   const sysroot = join(work,'sysroot'); mkdirSync(sysroot);
   for (const pkg of glibcPackages) {
     const path = resolve(archives,pkg.file);
@@ -184,11 +186,11 @@ if (!nativeMusl && !nativeArm64 && !nativeMacos && !nativeWindows) {
     '-C',`link-arg=-B${sysroot}/usr/lib/x86_64-linux-gnu/`,
     '-C',`link-arg=-L${sysroot}/lib/x86_64-linux-gnu`,
     ...buildIdRustflags].join('\x1f');
-} else if (nativeArm64 || nativeMusl) {
+} else if (targetConfig.os === 'linux') {
   env.CARGO_ENCODED_RUSTFLAGS = buildIdRustflags.join('\x1f');
 }
 // The explicit target keeps older-library flags away from host build scripts.
-const triple = targetConfig.target;
+const triple = targetConfig.triple;
 const cargoBuildArgs = ['build','--release','--locked','--offline','--target',triple,'--manifest-path',cargoManifest,'--bins'];
 if (nativeWindows) cargoBuildArgs.splice(1, 0, '--config',
   'target.x86_64-pc-windows-msvc.rustflags=["-C","target-feature=+crt-static","-C","link-arg=/Brepro"]');
@@ -201,7 +203,7 @@ if (nativeMusl) {
 }
 const metadata = JSON.parse(run('cargo',['metadata','--locked','--offline','--format-version','1','--manifest-path',cargoManifest]));
 assert.equal(metadata.packages.find(p => p.id === metadata.resolve.root).version, version);
-const binary = join(target,triple,`release/${nativeWindows ? targetConfig.binaryName : 'seshat'}`);
+const binary = join(target,triple,`release/${targetConfig.executable}`);
 assert.equal(run(binary, ['--version']).trim(), `seshat ${version}`);
 const bytes = readFileSync(binary);
 if (nativeMacos) {
@@ -256,7 +258,7 @@ if (dependencies.some(({name}) => name === 'memchr')) {
   assert.match(noticeString, /\nUNLICENSE\n/, 'expected UNLICENSE in dependency notices');
 }
 const pe = nativeWindows ? peInfo(bytes) : null;
-const versions = nativeMacos || nativeWindows ? '' : run('readelf',['-W','--version-info',binary]);
+const versions = targetConfig.os === 'linux' ? run('readelf',['-W','--version-info',binary]) : '';
 const dynamic = nativeMacos ? run('otool',['-L',binary]) : nativeWindows ? null : run('readelf',['-W','-d',binary]);
 const nativeLibraries = nativeWindows
   ? pe.imports
@@ -288,7 +290,7 @@ const build = {
   schemaVersion:1,
   package:targetConfig.packageName,
   packageVersion:version,
-  target:targetConfig.target,
+  target:targetConfig.triple,
   ...(nativeArm64 ? {cpu:targetConfig.cpu, glibcCeiling:targetConfig.glibcCeiling} : {}),
   ...(nativeMacos ? {cpu:targetConfig.cpu, minimumMacos:targetConfig.minimumMacos, deploymentTarget:env.MACOSX_DEPLOYMENT_TARGET,
     sdk:run('xcrun',['--sdk','macosx','--show-sdk-version']).trim(), clang:run('clang',['--version']).split('\n',1)[0]} : {}),
@@ -327,7 +329,7 @@ const build = {
   dependencies:dependencies.map(({name,version,license}) => ({name,version,license})),
   glibcPackages,
 };
-if (!nativeMusl && !nativeMacos && !nativeWindows) {
+if (targetConfig.libc === 'glibc') {
   assert.ok(build.glibcSymbols.length,'expected versioned glibc requirements');
   for (const version of build.glibcSymbols) {
     const [major,minor] = version.slice(6).split('.').map(Number);
@@ -337,7 +339,7 @@ if (!nativeMusl && !nativeMacos && !nativeWindows) {
 }
 const stage = join(work,'package');
 mkdirSync(join(stage,'bin'),{recursive:true});
-const packagedBinary = `bin/${nativeWindows ? targetConfig.binaryName : 'seshat'}`;
+const packagedBinary = `bin/${targetConfig.executable}`;
 copyFileSync(binary,join(stage,packagedBinary));
 if (!nativeWindows) chmodSync(join(stage,packagedBinary),0o755);
 const packageManifest = {
@@ -348,7 +350,7 @@ const packageManifest = {
   repository:{type:'git',url:'git+https://github.com/Binary-Balance/seshat.git'},
   engines:{node:'>=24.20.0 <25'},
   os:[targetConfig.os], cpu:[targetConfig.cpu],
-  ...(targetConfig.os === 'linux' ? {libc:[nativeMusl ? 'musl' : 'glibc']} : {}),
+  ...(targetConfig.libc ? {libc:[targetConfig.libc]} : {}),
   files:[packagedBinary,'BUILD.json','LICENSE','README.md','THIRD_PARTY_NOTICES.txt'],
 };
 writeFileSync(join(stage,'package.json'),JSON.stringify(packageManifest,null,2)+'\n');
@@ -361,9 +363,9 @@ assert.deepEqual(packed.files.map(f => f.path).sort(), ['BUILD.json','LICENSE','
 const tarball = join(work,packed.filename);
 assertArchiveNotice(tarball, noticeText);
 const tarballSha256 = sha256(readFileSync(tarball));
-const result = {packageName:targetConfig.packageName, version, target:targetConfig.target,
+const result = {packageName:targetConfig.packageName, version, target:targetConfig.triple,
   tarball, tarballSha256, proofBinary:join(target,triple,`release/seshat-proofs${nativeWindows ? '.exe' : ''}`),
-  ...(nativeWindows ? {consoleHelper:join(target,triple,'release/windows-console-helper.exe'), binaryName:targetConfig.binaryName} : {}),
+  ...(nativeWindows ? {consoleHelper:join(target,triple,'release/windows-console-helper.exe'), binaryName:targetConfig.executable} : {}),
   binary:build.binarySha256, binaryBytes:bytes.length, binaryPath:binary, packageStage:stage,
   packedBytes:packed.size, unpackedBytes:packed.unpackedSize, integrity:packed.integrity, files:packed.files,
   notice:{sha256:sha256(noticeText), bytes:noticeText.length},

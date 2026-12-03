@@ -62,7 +62,7 @@ export function packNpm(stage, destination, executable = null) {
   return result;
 }
 
-function windowsNpmCli() {
+export function windowsNpmCli() {
   for (const candidate of [process.env.npm_execpath,
     join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')]) {
     if (!candidate || basename(candidate) !== 'npm-cli.js') continue;
@@ -77,6 +77,11 @@ function windowsNpmCli() {
   throw new Error('npm CLI not found: use Node with bundled npm or npm_execpath pointing to npm/bin/npm-cli.js');
 }
 
+// npm.cmd can only start through a shell, which splits paths containing spaces (#78).
+export function npmCommand() {
+  return process.platform === 'win32' ? [process.execPath, windowsNpmCli()] : ['npm'];
+}
+
 export function runNpm(args, work) {
   // A private prefix also prevents npm from reading a parent project's .npmrc.
   const directory = mkdtempSync(join(work, 'npm-'));
@@ -85,9 +90,9 @@ export function runNpm(args, work) {
   writeFileSync(userConfig, '');
   writeFileSync(globalConfig, '');
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^npm_config_/i.test(name)));
-  const windows = process.platform === 'win32';
-  return execFileSync(windows ? process.execPath : 'npm', [
-    ...(windows ? [windowsNpmCli()] : []), ...args,
+  const [npm, ...npmArgs] = npmCommand();
+  return execFileSync(npm, [
+    ...npmArgs, ...args,
     '--prefix', directory, '--cache', join(directory, 'cache'),
     '--userconfig', userConfig, '--globalconfig', globalConfig,
     '--registry', 'https://registry.npmjs.org', '--offline', '--ignore-scripts',

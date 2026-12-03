@@ -6,7 +6,9 @@ import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {constants} from 'node:os';
 import {alive} from './liveness.mjs';
-import {entryPackages} from './release-targets.mjs';
+import {entryPackages, hostTarget} from './release-targets.mjs';
+import {nativeTargets} from '../../packaging/targets.mjs';
+import {windowsNpmCli} from '../../packaging/npm.mjs';
 import {
   existsSync,
   copyFileSync,
@@ -91,19 +93,7 @@ if (process.env.SESHAT_NATIVE_TARBALL_SHA256) {
   assert.equal(sha256(nativeArchiveBytes), process.env.SESHAT_NATIVE_TARBALL_SHA256);
 }
 
-const hostLibc = process.platform === 'linux'
-  ? process.report.getReport().header.glibcVersionRuntime ? 'glibc'
-    : process.report.getReport().sharedObjects.some(path => /\/ld-musl-[^/]+\.so\.1$/.test(path)) ? 'musl' : null
-  : null;
-if (process.platform === 'linux') assert.ok(hostLibc, 'proof host libc must be known');
-const targetForHost = hostLibc === 'musl' ? '@binary-balance/seshat-linux-' + process.arch + '-musl' : {
-  'linux-x64': '@binary-balance/seshat-linux-x64',
-  'linux-arm64': '@binary-balance/seshat-linux-arm64',
-  'darwin-x64': '@binary-balance/seshat-darwin-x64',
-  'darwin-arm64': '@binary-balance/seshat-darwin-arm64',
-  'win32-x64': '@binary-balance/seshat-win32-x64',
-}[`${process.platform}-${process.arch}`];
-assert.ok(targetForHost, `unsupported proof host: ${process.platform}/${process.arch}`);
+const targetForHost = hostTarget().packageName;
 assert.equal(nativeArchiveManifest.name, targetForHost);
 const nativePackageNames = Object.keys(entryArchiveManifest.optionalDependencies);
 const unavailableNames = nativePackageNames.filter(name => name !== targetForHost);
@@ -115,17 +105,16 @@ const packageArchives = new Map([
 const packageManifests = new Map(packageArchives);
 for (const name of nativePackageNames) {
   if (packageManifests.has(name)) continue;
-  const linux = name.includes('-linux-');
-  const arm64 = name.includes('-arm64');
+  const target = nativeTargets.find(value => value.packageName === name);
   packageManifests.set(name, {
     manifest: {
       name,
       version,
       license: 'MIT',
       engines: entryArchiveManifest.engines,
-      os: [name.includes('-darwin-') ? 'darwin' : name.includes('-win32-') ? 'win32' : 'linux'],
-      cpu: [arm64 ? 'arm64' : 'x64'],
-      ...(linux ? {libc: [name.endsWith('-musl') ? 'musl' : 'glibc']} : {}),
+      os: [target.os],
+      cpu: [target.cpu],
+      ...(target.libc ? {libc: [target.libc]} : {}),
     },
     bytes: null,
   });
@@ -189,9 +178,7 @@ const work = mkdtempSync(join(repo, 'work/assurance-proofs/npm-package-'));
 const tools = join(work, 'tools');
 mkdirSync(tools);
 const npm = process.platform === 'win32'
-  ? (process.env.npm_execpath && !/\.(?:cmd|bat)$/i.test(process.env.npm_execpath)
-    ? process.env.npm_execpath
-    : join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'))
+  ? windowsNpmCli()
   : process.env.PATH.split(delimiter).map(path => join(path, 'npm')).find(existsSync);
 assert.ok(npm && existsSync(npm), `npm CLI must be installed: ${npm ?? 'unknown'}`);
 const npmCli = realpathSync(npm);

@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto';
 import {mkdirSync, mkdtempSync, readFileSync, realpathSync, statSync, symlinkSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {cliScenarioCount, parallelControlCount} from './release-consumer-summary.mjs';
+import {hostTarget} from './release-targets.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 assert.ok(process.argv.length === 3 || process.argv.length === 4,
@@ -46,20 +48,10 @@ assert.ok(statSync(installed).mode & 0o111);
 assert.ok(process.platform === 'linux' || process.platform === 'darwin');
 assert.equal(manifest.os?.[0], process.platform);
 assert.deepEqual(manifest.cpu, [process.arch]);
-const hostLibc = process.platform === 'linux'
-  ? process.report.getReport().header.glibcVersionRuntime ? 'glibc'
-    : process.report.getReport().sharedObjects.some(path => /\/ld-musl-[^/]+\.so\.1$/.test(path)) ? 'musl' : null
-  : null;
-if (process.platform === 'linux') {
-  assert.ok(hostLibc, 'proof host libc must be known');
-  assert.deepEqual(manifest.libc, [hostLibc]);
-}
-else assert.equal(manifest.libc, undefined);
+const host = hostTarget();
+assert.deepEqual(manifest.libc, host.libc ? [host.libc] : undefined);
 if (process.arch === 'arm64') assert.equal(build.cpu, process.arch);
-const expectedTarget = process.platform === 'darwin'
-  ? `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-apple-darwin`
-  : `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-unknown-linux-${hostLibc === 'musl' ? 'musl' : 'gnu'}`;
-assert.equal(build.target, expectedTarget);
+assert.equal(build.target, host.triple);
 if (process.platform === 'darwin') {
   assert.equal(build.minimumMacos, '15.0');
   assert.equal(build.deploymentTarget, '15.0');
@@ -83,7 +75,7 @@ for (const command of ['cargo', 'rustc']) assert.equal(spawnSync(command, ['--ve
 
 const cli = run('installed-cli', process.execPath, [join(repo, 'benchmarks/proofs/cli.mjs')], env, 0);
 const cliSummary = cli.stdout.match(/CLI passed: (\d+) scenarios plus legacy parity/);
-assert.ok(cliSummary && Number(cliSummary[1]) === 85, cli.stdout);
+assert.ok(cliSummary && Number(cliSummary[1]) === cliScenarioCount, cli.stdout);
 const operatorsPath = join(work, 'operators.json');
 run('installed-operators', process.execPath, [join(repo, 'benchmarks/proofs/operators.mjs')],
   {...env, SESHAT_PROOF_OUTPUT: operatorsPath});
@@ -93,7 +85,7 @@ const parallel = run('installed-parallel', process.execPath, [join(repo, 'benchm
 const parallelPath = parallel.stdout.match(/Parallel evidence: (.+)/)?.[1];
 assert.ok(parallelPath);
 const parallelChecks = JSON.parse(readFileSync(parallelPath, 'utf8'));
-assert.equal(Object.keys(parallelChecks).length, 11);
+assert.equal(Object.keys(parallelChecks).length, parallelControlCount);
 
 const result = {
   archive,
@@ -109,4 +101,4 @@ const result = {
 const resultPath = process.env.SESHAT_PROOF_OUTPUT ?? join(work, 'result.json');
 writeFileSync(join(work, 'result.json'), JSON.stringify(result, null, 2) + '\n');
 if (process.env.SESHAT_PROOF_OUTPUT) writeFileSync(resultPath, JSON.stringify(result, null, 2) + '\n');
-console.log(`Standalone installed proof passed: ${result.cliScenarios} CLI scenarios and 11 parallel controls. Results: ${resultPath}`);
+console.log(`Standalone installed proof passed: ${result.cliScenarios} CLI scenarios and ${parallelControlCount} parallel controls. Results: ${resultPath}`);

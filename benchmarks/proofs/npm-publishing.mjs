@@ -19,6 +19,7 @@ const SCOPE_REGISTRY = `--@binary-balance:registry=${REGISTRY}`;
 
 export {PACKAGE_ORDER} from './release-targets.mjs';
 import {releasePackages, releaseVersion as assertVersion} from './release-targets.mjs';
+import {npmCommand} from '../../packaging/npm.mjs';
 
 function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
@@ -291,22 +292,12 @@ async function waitForNativeAvailability(plan, inspect, timeoutMs, intervalMs) {
   }
 }
 
-function npmCommand() {
-  if (process.platform !== 'win32') return {command: 'npm', prefix: [], shell: false};
-  return {
-    command: process.execPath,
-    prefix: [process.env.npm_execpath || join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')],
-    shell: false,
-  };
-}
-
 function publishWithNpm(archive, plan) {
-  const npm = npmCommand();
+  const [npm, ...npmArgs] = npmCommand();
   try {
-    execFileSync(npm.command, [...npm.prefix, 'publish', ...publishArgs(archive, {tag: plan.tag})], {
+    execFileSync(npm, [...npmArgs, 'publish', ...publishArgs(archive, {tag: plan.tag})], {
       cwd: process.cwd(),
       env: {...process.env},
-      shell: npm.shell,
       stdio: 'inherit',
     });
   } catch (error) {

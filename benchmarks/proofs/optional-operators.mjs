@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import ts from '../node_modules/typescript/lib/typescript.js';
 import {packageVersion} from '../../packaging/metadata.mjs';
+import {hostTarget} from './release-targets.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../..');
@@ -191,10 +192,7 @@ const config = {source:{include:['*.ts']},capture:Object.keys(originals),setups:
 // Exercise the npm launcher against the same binary in an installed package layout.
 // No pack/install step or registry download is needed for this fixed fixture.
 const launcherRoot = join(work,'installed/node_modules/@binary-balance/seshat');
-const hostReport = process.platform === 'linux' ? process.report.getReport() : null;
-const isMusl = hostReport && !hostReport.header.glibcVersionRuntime &&
-  hostReport.sharedObjects.some(path => /\/ld-musl-[^/]+\.so\.1$/.test(path));
-const targetKey = process.platform + '-' + process.arch + (isMusl ? '-musl' : '');
+const targetKey = hostTarget().key;
 const payloadRoot = join(work,'installed/node_modules/@binary-balance/seshat-' + targetKey);
 mkdirSync(join(launcherRoot,'bin'),{recursive:true});
 mkdirSync(join(payloadRoot,'bin'),{recursive:true});

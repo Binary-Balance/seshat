@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {packNpm} from './npm.mjs';
 import {muslNotices, validateMuslBuild} from './musl.mjs';
 import {packageVersion} from './metadata.mjs';
+import {nativeTarget, nativeTargets as targets} from './targets.mjs';
 import {loadRuntimeNoticeAssets, renderRuntimeNotice} from './runtime-notice-check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -15,16 +16,6 @@ const repo = resolve(here, '..');
 const cargoManifest = join(repo, 'crates/seshat/Cargo.toml');
 const version = packageVersion(readFileSync(cargoManifest, 'utf8'));
 
-const targets = [
-  {key:'linux-x64-musl', triple:'x86_64-unknown-linux-musl', name:'@binary-balance/seshat-linux-x64-musl', os:['linux'], cpu:['x64'], libc:['musl'], executable:'seshat', elfMachine:62},
-  {key:'linux-arm64-musl', triple:'aarch64-unknown-linux-musl', name:'@binary-balance/seshat-linux-arm64-musl', os:['linux'], cpu:['arm64'], libc:['musl'], executable:'seshat', elfMachine:183},
-  {key: 'linux-x64', triple: 'x86_64-unknown-linux-gnu', name: '@binary-balance/seshat-linux-x64', os: ['linux'], cpu: ['x64'], libc: ['glibc'], executable: 'seshat'},
-  {key: 'linux-arm64', triple: 'aarch64-unknown-linux-gnu', name: '@binary-balance/seshat-linux-arm64', os: ['linux'], cpu: ['arm64'], libc: ['glibc'], executable: 'seshat'},
-  {key: 'darwin-x64', triple: 'x86_64-apple-darwin', name: '@binary-balance/seshat-darwin-x64', os: ['darwin'], cpu: ['x64'], executable: 'seshat'},
-  {key: 'darwin-arm64', triple: 'aarch64-apple-darwin', name: '@binary-balance/seshat-darwin-arm64', os: ['darwin'], cpu: ['arm64'], executable: 'seshat'},
-  {key: 'win32-x64', triple: 'x86_64-pc-windows-msvc', name: '@binary-balance/seshat-win32-x64', os: ['win32'], cpu: ['x64'], executable: 'seshat.exe'},
-];
-const targetByKey = new Map(targets.map(target => [target.key, target]));
 const args = process.argv.slice(2);
 let output = join(repo, 'work', `release-${version}`);
 let manifestOutput;
@@ -46,7 +37,7 @@ for (let index = 0; index < args.length; index += 1) {
     const separator = value.indexOf('=');
     const key = value.slice(0, separator);
     const path = value.slice(separator + 1);
-    assert.ok(targetByKey.has(key), `unknown native target ${key}`);
+    nativeTarget(key);
     assert.ok(path, `${arg} requires a path for ${key}`);
     (arg === '--binary' ? binaries : arg === '--build-info' ? buildInfos : noticeFiles).set(key, resolve(path));
   } else if (arg === '--layout-only') {
@@ -58,7 +49,7 @@ for (let index = 0; index < args.length; index += 1) {
 
 // Windows chmod cannot establish Unix native executable modes for npm packing.
 if (pack && process.platform === 'win32') {
-  assert.ok([...binaries.keys()].every(key => targetByKey.get(key).os[0] === 'win32'),
+  assert.ok([...binaries.keys()].every(key => nativeTarget(key).os === 'win32'),
     'packing Unix native payloads on Windows is unsupported; stage them on Linux or macOS');
 }
 
@@ -132,7 +123,7 @@ for (const target of targets) {
   if (pack && binary) {
     const build = JSON.parse(payload.build);
     const expected = {
-      schemaVersion:1, package:target.name, packageVersion:version, target:target.triple,
+      schemaVersion:1, package:target.packageName, packageVersion:version, target:target.triple,
       sourceCommit:sourceRevision,
       rust:runtime.provenance.toolchain.rustcBuild,
       binarySha256:sha256(payload.binary), binaryBytes:payload.binary.length,
@@ -147,7 +138,7 @@ for (const target of targets) {
     assert.ok(Array.isArray(build.dependencies) && build.dependencies.length > 0 &&
       build.dependencies.every(row => row && ['name', 'version', 'license'].every(field => typeof row[field] === 'string' && row[field])),
     `${target.key}: dependency inventory is missing or invalid`);
-    assert.ok(Array.isArray(build.nativeLibraries) && (target.libc?.[0] === 'musl' ? build.nativeLibraries.length === 0 : build.nativeLibraries.length > 0) &&
+    assert.ok(Array.isArray(build.nativeLibraries) && (target.libc === 'musl' ? build.nativeLibraries.length === 0 : build.nativeLibraries.length > 0) &&
       build.nativeLibraries.every(name => typeof name === 'string' && name), `${target.key}: native libraries are missing`);
     const expectedNotices = {
       format:runtime.provenance.format, formatVersion:runtime.provenance.formatVersion,
@@ -160,7 +151,7 @@ for (const target of targets) {
     for (const [field, value] of Object.entries(expectedNotices)) {
       assert.deepEqual(build.runtimeNotices?.[field], value, `${target.key}: runtimeNotices ${field} mismatch`);
     }
-    if (target.libc?.[0] === 'musl') {
+    if (target.libc === 'musl') {
       const additional = muslNotices(join(here, 'runtime-notices'));
       validateMuslBuild(build, payload.binary, target.elfMachine, additional);
       assert.ok(payload.notices.includes(additional.text), target.key + ': additional musl notices are missing');
@@ -175,7 +166,7 @@ const rootStage = join(output, 'seshat');
 mkdirSync(output, {recursive: true});
 
 const optionalDependencies = Object.fromEntries(
-  targets.map(target => [target.name, version]),
+  targets.map(target => [target.packageName, version]),
 );
 writeJson(join(rootStage, 'package.json'), {
   name: '@binary-balance/seshat',
@@ -202,15 +193,15 @@ for (const target of targets) {
   const payload = payloads.get(target.key);
   const files = [`bin/${target.executable}`, 'README.md', 'LICENSE', 'BUILD.json', 'THIRD_PARTY_NOTICES.txt'];
   writeJson(join(stage, 'package.json'), {
-    name: target.name,
+    name: target.packageName,
     version,
     description: `Native Seshat payload for ${target.key}`,
     license: 'MIT',
     repository: {type: 'git', url: 'git+https://github.com/Binary-Balance/seshat.git'},
     engines: {node: '>=24.20.0 <25'},
-    os: target.os,
-    cpu: target.cpu,
-    ...(target.libc ? {libc: target.libc} : {}),
+    os: [target.os],
+    cpu: [target.cpu],
+    ...(target.libc ? {libc: [target.libc]} : {}),
     files,
   });
   mkdirSync(join(stage, 'bin'), {recursive: true});
@@ -220,16 +211,16 @@ for (const target of targets) {
   if (payload.build) writeFileSync(join(stage, 'BUILD.json'), payload.build);
   if (payload.binary) {
     writeFileSync(executablePath, payload.binary);
-    if (target.os[0] !== 'win32') chmodSync(executablePath, 0o755);
+    if (target.os !== 'win32') chmodSync(executablePath, 0o755);
   }
-  const archive = binary && pack ? npm(stage, output, files, target.os[0] === 'win32' ? null : `bin/${target.executable}`) : null;
+  const archive = binary && pack ? npm(stage, output, files, target.os === 'win32' ? null : `bin/${target.executable}`) : null;
   staged.push({
     key: target.key,
-    name: target.name,
+    name: target.packageName,
     version,
-    os: target.os,
-    cpu: target.cpu,
-    ...(target.libc ? {libc: target.libc} : {}),
+    os: [target.os],
+    cpu: [target.cpu],
+    ...(target.libc ? {libc: [target.libc]} : {}),
     stage: portable(stage),
     binary: binary ? portable(binary) : null,
     archive: archive ? {file: archive.filename, path: portable(join(output, archive.filename)), bytes: archive.size, integrity: archive.integrity} : null,

@@ -1,26 +1,25 @@
 import assert from 'node:assert/strict';
+import {nativeTarget, nativeTargets} from '../../packaging/targets.mjs';
 
 // Publication keeps the historical six-package releases distinct from musl experiments.
 export const PACKAGE_ORDER = Object.freeze([
-  {target: 'linux-x64', triple: 'x86_64-unknown-linux-gnu', artifact: 'linux-x64-package-proof', workflow: 'linux-x64-package.yml'},
-  {target: 'linux-arm64', triple: 'aarch64-unknown-linux-gnu', artifact: 'linux-arm64-package-proof', workflow: 'linux-arm64-package.yml'},
-  {target: 'darwin-x64', triple: 'x86_64-apple-darwin', artifact: 'macos-x64-package-proof', workflow: 'macos-package.yml'},
-  {target: 'darwin-arm64', triple: 'aarch64-apple-darwin', artifact: 'macos-arm64-package-proof', workflow: 'macos-package.yml'},
-  {target: 'win32-x64', triple: 'x86_64-pc-windows-msvc', artifact: 'windows-x64-package-proof', workflow: 'windows-package.yml'},
-  {target: 'linux-x64-musl', triple: 'x86_64-unknown-linux-musl', artifact: 'alpine-prerequisites-x64', workflow: 'alpine-prerequisites.yml'},
-  {target: 'linux-arm64-musl', triple: 'aarch64-unknown-linux-musl', artifact: 'alpine-prerequisites-arm64', workflow: 'alpine-prerequisites.yml'},
+  {target: 'linux-x64', artifact: 'linux-x64-package-proof', workflow: 'linux-x64-package.yml'},
+  {target: 'linux-arm64', artifact: 'linux-arm64-package-proof', workflow: 'linux-arm64-package.yml'},
+  {target: 'darwin-x64', artifact: 'macos-x64-package-proof', workflow: 'macos-package.yml'},
+  {target: 'darwin-arm64', artifact: 'macos-arm64-package-proof', workflow: 'macos-package.yml'},
+  {target: 'win32-x64', artifact: 'windows-x64-package-proof', workflow: 'windows-package.yml'},
+  {target: 'linux-x64-musl', artifact: 'alpine-prerequisites-x64', workflow: 'alpine-prerequisites.yml'},
+  {target: 'linux-arm64-musl', artifact: 'alpine-prerequisites-arm64', workflow: 'alpine-prerequisites.yml'},
   {target: 'universal'},
-].map(value => {
-  const entry = value.target === 'universal';
-  const [platform, arch] = value.target.split('-');
-  const executable = platform === 'win32' ? 'seshat.exe' : 'seshat';
-  return Object.freeze({...value,
-    file: entry ? 'entry.tgz' : `${value.target}.tgz`,
-    package: `@binary-balance/seshat${entry ? '' : `-${value.target}`}`,
-    role: entry ? 'entry' : 'native-release',
-    ...(entry ? {} : {platform, arch, executable, binary: `package/bin/${executable}`,
-      ...(platform === 'linux' ? {libc: value.target.endsWith('-musl') ? 'musl' : 'glibc'} : {})}),
-  });
+].map(({target, ...value}) => {
+  if (target === 'universal') {
+    return Object.freeze({target, file: 'entry.tgz', package: '@binary-balance/seshat', role: 'entry'});
+  }
+  const native = nativeTarget(target);
+  return Object.freeze({target, triple: native.triple, ...value,
+    file: `${target}.tgz`, package: native.packageName, role: 'native-release',
+    platform: native.os, arch: native.cpu, executable: native.executable, binary: `package/bin/${native.executable}`,
+    ...(native.libc ? {libc: native.libc} : {})});
 }));
 
 const semverPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -45,6 +44,12 @@ export function hostLibc(report = process.platform === 'linux' ? process.report.
   const musl = report.sharedObjects?.some(path => typeof path === 'string' && /\/ld-musl-[^/]+\.so\.1$/.test(path)) === true;
   assert.ok(glibc !== musl, 'host libc must identify exactly one of glibc or musl');
   return musl ? 'musl' : 'glibc';
+}
+
+export function hostTarget(libc = hostLibc()) {
+  const target = nativeTargets.find(value => value.os === process.platform && value.cpu === process.arch && value.libc === libc);
+  assert.ok(target, `unsupported host: ${process.platform}/${process.arch}`);
+  return target;
 }
 
 // Source proofs can still build experimental musl manifests at the old version.

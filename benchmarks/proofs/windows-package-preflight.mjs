@@ -4,6 +4,7 @@ import {existsSync, readdirSync, writeFileSync} from 'node:fs';
 import {arch, release, version as osVersion} from 'node:os';
 import {basename, join} from 'node:path';
 import {publicProbe} from './preflight-probes.mjs';
+import {npmCommand} from '../../packaging/npm.mjs';
 
 const expected = {
   node:'v24.20.0',
@@ -13,8 +14,8 @@ const expected = {
 };
 
 
-function probe(command, args = [], options = {}) {
-  const result = spawnSync(command, args, {encoding:'utf8', maxBuffer:256 * 1024, ...options});
+function probe(command, args = []) {
+  const result = spawnSync(command, args, {encoding:'utf8', maxBuffer:256 * 1024});
   const text = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
   return {
     available:!result.error && Boolean(text),
@@ -50,8 +51,13 @@ function rustInfo() {
 }
 
 function npmInfo() {
-  const command = process.env.SESHAT_NPM_CMD ?? 'npm.cmd';
-  return {command:basename(command), ...publicProbe(probe(command, ['--version'], {shell:true}))};
+  try {
+    const [npm, ...npmArgs] = npmCommand();
+    return {command:[npm, ...npmArgs].map(path => basename(path)).join(' '), ...publicProbe(probe(npm, [...npmArgs, '--version']))};
+  } catch {
+    // Without npm-cli.js there is nothing to probe; validation reports npm as unavailable.
+    return {command:null, available:false, version:null};
+  }
 }
 
 function sourceCommit() {
@@ -157,7 +163,7 @@ function validate(report) {
   if (environment.os?.kernelBuild !== expected.kernelBuild) failures.push(`kernel build: expected ${expected.kernelBuild}`);
   if (runner.label !== 'windows-2022' || runner.os !== 'Windows') failures.push('runner: expected Windows windows-2022');
   if (environment.node?.version !== expected.node) failures.push(`Node: expected ${expected.node}`);
-  if (!environment.npm?.available) failures.push('npm.cmd is unavailable');
+  if (!environment.npm?.available) failures.push('npm is unavailable');
   if (!rust.rustc?.available || !rust.rustc.version?.startsWith(`rustc ${expected.rust}`) ||
       !rust.cargo?.available || !rust.cargo.version?.startsWith(`cargo ${expected.rust}`)) {
     failures.push(`Rust: expected rustc/cargo ${expected.rust}`);

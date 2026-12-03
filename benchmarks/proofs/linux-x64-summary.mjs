@@ -3,6 +3,7 @@ import {
   checkNpm, checkPackageArchives, checkPreflight, checkRepeatPack, checkRunners, checkStandalone, lifecycleCleanup,
   runSummary,
 } from './unix-package-summary.mjs';
+import {cliScenarioCount, parallelControlCount} from './release-consumer-summary.mjs';
 
 // The Debian proof records its CLI scenarios as one entry each, with no `checks` wrapper.
 const cliScenarios = value => {
@@ -44,10 +45,14 @@ function checkDebian({preflight, debian, artifacts}, fail) {
   for (const name of ['installed-package', 'installed-parallel', 'installed-standalone']) {
     if (debian.checks?.[name]?.status !== 0) fail(`Debian ${name} check failed`);
   }
-  if (cliScenarios(debian.cliChecks) !== 85) fail('Debian npm proof did not retain 85 CLI scenarios');
-  if (Object.keys(debian.parallelChecks ?? {}).length !== 11) fail('Debian npm proof did not retain 11 parallel controls');
-  if (debian.standaloneCliScenarios !== 85) fail('Debian standalone proof did not retain 85 CLI scenarios');
-  if (Object.keys(debian.standaloneParallelChecks ?? {}).length !== 11) fail('Debian standalone proof did not retain 11 parallel controls');
+  if (cliScenarios(debian.cliChecks) !== cliScenarioCount) fail(`Debian npm proof did not retain ${cliScenarioCount} CLI scenarios`);
+  if (Object.keys(debian.parallelChecks ?? {}).length !== parallelControlCount) {
+    fail(`Debian npm proof did not retain ${parallelControlCount} parallel controls`);
+  }
+  if (debian.standaloneCliScenarios !== cliScenarioCount) fail(`Debian standalone proof did not retain ${cliScenarioCount} CLI scenarios`);
+  if (Object.keys(debian.standaloneParallelChecks ?? {}).length !== parallelControlCount) {
+    fail(`Debian standalone proof did not retain ${parallelControlCount} parallel controls`);
+  }
   if (artifacts.tarball?.sha256 && debian.tarballSha256 !== artifacts.tarball.sha256) fail('Debian npm archive hash differs from retained archive');
   if (artifacts.standalone?.sha256 && debian.standaloneArchiveSha256 !== artifacts.standalone.sha256) fail('Debian standalone archive hash differs from retained archive');
 }
@@ -141,9 +146,9 @@ runSummary({
     evidence: ({archiveHash, parallelChecks}) => ({debian: {
       architecture: 'x64', glibc: '2.31', rustAvailable: false, network: 'isolated namespace', kernel: '6.8.0-test',
       checks: {'installed-package': {status: 0}, 'installed-parallel': {status: 0}, 'installed-standalone': {status: 0}},
-      cliChecks: Object.fromEntries(Array.from({length: 85}, (_, index) => [`scenario-${index}`, {status: 0}])),
+      cliChecks: Object.fromEntries(Array.from({length: cliScenarioCount}, (_, index) => [`scenario-${index}`, {status: 0}])),
       parallelChecks,
-      standaloneCliScenarios: 85,
+      standaloneCliScenarios: cliScenarioCount,
       standaloneParallelChecks: parallelChecks,
       tarballSha256: archiveHash, standaloneArchiveSha256: archiveHash,
     }}),
@@ -159,16 +164,16 @@ runSummary({
       [({evidence}) => { evidence.debian.kernel = '6.7.0-test'; }, /below Linux 6\.8/],
       [({evidence}) => { evidence.debian.kernel = '6.9.0-test'; }, /Debian proof kernel differs from native preflight/],
       [({evidence}) => { evidence.debian.checks['installed-standalone'].status = 1; }, /Debian installed-standalone check failed/],
-      [({evidence}) => { evidence.debian.cliChecks = {}; }, /Debian npm proof did not retain 85 CLI scenarios/],
-      [({evidence}) => { evidence.debian.parallelChecks = {}; }, /Debian npm proof did not retain 11 parallel controls/],
-      [({evidence}) => { evidence.debian.standaloneCliScenarios = 82; }, /Debian standalone proof did not retain 85 CLI scenarios/],
-      [({evidence}) => { evidence.debian.standaloneParallelChecks = {}; }, /Debian standalone proof did not retain 11 parallel controls/],
+      [({evidence}) => { evidence.debian.cliChecks = {}; }, /Debian npm proof did not retain \d+ CLI scenarios/],
+      [({evidence}) => { evidence.debian.parallelChecks = {}; }, /Debian npm proof did not retain \d+ parallel controls/],
+      [({evidence}) => { evidence.debian.standaloneCliScenarios = cliScenarioCount - 1; }, /Debian standalone proof did not retain \d+ CLI scenarios/],
+      [({evidence}) => { evidence.debian.standaloneParallelChecks = {}; }, /Debian standalone proof did not retain \d+ parallel controls/],
       [({evidence}) => { evidence.debian.tarballSha256 = 'd'.repeat(64); }, /Debian npm archive hash differs from retained archive/],
       [({evidence}) => { evidence.debian.standaloneArchiveSha256 = 'd'.repeat(64); }, /Debian standalone archive hash differs from retained archive/],
     ],
     also: ({debian}) => {
-      assert.equal(cliScenarios(debian.cliChecks), 85);
-      assert.equal(Object.keys(statuses(debian.cliChecks)).length, 85);
+      assert.equal(cliScenarios(debian.cliChecks), cliScenarioCount);
+      assert.equal(Object.keys(statuses(debian.cliChecks)).length, cliScenarioCount);
     },
   },
 });

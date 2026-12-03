@@ -5,9 +5,11 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, w
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
-import {npmArgs, npmCommand, runProcess} from './process.mjs';
+import {npmCommand} from '../../packaging/npm.mjs';
+import {runProcess} from './process.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const [npm, ...npmArgs] = npmCommand();
 const {values} = parseArgs({options:{cli:{type:'string'}, deps:{type:'string'}}});
 const cli = resolve(values.cli ?? process.env.SESHAT_CLI_BINARY ?? 'crates/seshat/target/debug/seshat');
 const fixture = join(repo, 'examples/jest');
@@ -18,7 +20,7 @@ cpSync(fixture, project, {recursive:true, filter:path => !['node_modules','cover
 mkdirSync(scratch);
 if (values.deps) cpSync(join(resolve(values.deps), 'node_modules'), join(project, 'node_modules'), {recursive:true, verbatimSymlinks:true});
 else {
-  const install = await runProcess(npmCommand, [...npmArgs, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], project, {}, 180000);
+  const install = await runProcess(npm, [...npmArgs, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], project, {}, 180000);
   assert.equal(install.timedOut || install.overflow, false, 'dependency install exceeded its bounds');
   assert.equal(install.status, 0, install.stdout + install.stderr);
 }
@@ -111,7 +113,7 @@ config();
 const npmSetup = structuredClone(base);
 for (const command of [npmSetup.setups[0].test, npmSetup.setups[0].coverage.command]) {
   // The fixture's npm script already supplies --config jest.config.cjs.
-  command.splice(0, 4, npmCommand, ...npmArgs, 'test', '--');
+  command.splice(0, 4, npm, ...npmArgs, 'test', '--');
 }
 const wrapped = await run('npm-wrapper', {setup:npmSetup});
 assert.equal(wrapped.result.mutation.killed, 3);
