@@ -1,5 +1,5 @@
 use crate::{
-    analysis::{Analysis, supports_line_positions},
+    analysis::{Analysis, Scope, supports_line_positions},
     assessment,
 };
 use serde_json::{Value, json};
@@ -338,17 +338,317 @@ fn function_suppression_conflicts(
     Ok(conflicts)
 }
 
+fn decode_statements(
+    analysis: &Analysis,
+    path: &str,
+    source: &str,
+    supported_positions: bool,
+    file: &Value,
+) -> Result<BTreeMap<(u32, u32), bool>, String> {
+    // Shifted lines can land on valid statements and silently inflate coverage.
+    if !supported_positions {
+        return Err("unsupported source line separator: coverage requires LF or CRLF".into());
+    }
+    if file["path"].as_str() != Some(path) {
+        return Err("coverage path mismatch".into());
+    }
+    let locations = file["statementMap"]
+        .as_object()
+        .ok_or("missing statementMap")?;
+    let counters = file["s"].as_object().ok_or("missing statement counters")?;
+    if locations.len() != counters.len() {
+        return Err("statement/counter mismatch".into());
+    }
+    let mut map = BTreeMap::new();
+    let mut retained_statements = BTreeSet::new();
+    for (id, loc) in locations {
+        let start = byte_position(source, &loc["start"], false)?;
+        let mut end = byte_position(source, &loc["end"], true)?;
+        if let Some(i) = analysis.statement_owner(start) {
+            let scope_end = analysis.scopes[i].span.end;
+            // Vitest can map an arrow/field to an open line end, including
+            // a semicolon or trailing comments outside its AST range.
+            // Never shorten a range over another expression, function, or line.
+            if end > scope_end && same_line_trivia(&source[scope_end as usize..end as usize]) {
+                end = scope_end;
+            }
+        }
+        if start >= end {
+            return Err("empty or reversed statement span".into());
+        }
+        if analysis.coverage_statement_ignored(start) {
+            return Err(format!("coverage retains an ignored statement at {start}"));
+        }
+        if let Some(owner) = analysis.statement_owner(start)
+            && analysis.scopes[owner].coverage_partial_suppression
+            && !analysis.scopes[owner].coverage_suppressed
+            && !analysis.scopes[owner].implicit
+        {
+            let Some((index, _)) =
+                analysis
+                    .coverage_statements
+                    .iter()
+                    .enumerate()
+                    .find(|(_, statement)| {
+                        span_matches(analysis, source, (start, end), statement.span, None)
+                            || span_matches(
+                                analysis,
+                                source,
+                                (start, end),
+                                statement.unwrapped,
+                                None,
+                            )
+                    })
+            else {
+                return Err(format!("invalid retained statement span: {start}..{end}"));
+            };
+            // Source-map trivia adjustments do not create another counter target.
+            if !retained_statements.insert(index) {
+                return Err("duplicate retained statement mapping".into());
+            }
+        }
+        let hits = counters
+            .get(id)
+            .and_then(Value::as_u64)
+            .ok_or("invalid statement count")?;
+        if map.insert((start, end), hits > 0).is_some() {
+            return Err("duplicate statement span".into());
+        }
+    }
+    for statement in &analysis.coverage_statements {
+        if let Some(owner) = analysis.statement_owner(statement.span.start)
+            && analysis.scopes[owner].coverage_partial_suppression
+            && !analysis.scopes[owner].coverage_suppressed
+            && !analysis.coverage_statement_ignored(statement.span.start)
+            && !map.keys().any(|&(start, _)| {
+                start == statement.span.start || start == statement.unwrapped.start
+            })
+        {
+            return Err(format!(
+                "missing retained statement at {}",
+                statement.span.start
+            ));
+        }
+    }
+    Ok(map)
+}
+
+// Coverage merged across one source's reports, with the problems found so far
+// and the functions whose evidence they made unreliable.
+struct Attribution {
+    merged: Option<Coverage>,
+    problems: Vec<String>,
+    statements_reliable: bool,
+    unreliable_branches: BTreeSet<usize>,
+    unreliable_suppressions: BTreeSet<usize>,
+}
+
+impl Attribution {
+    fn check_suppressions(&mut self, analysis: &Analysis, source: &str, file: &Value) {
+        if !analysis.scopes.iter().any(|scope| {
+            (scope.coverage_suppressed || scope.coverage_partial_suppression) && !scope.implicit
+        }) {
+            return;
+        }
+        match function_suppression_conflicts(analysis, source, file) {
+            Ok(conflicts) => self.unreliable_suppressions.extend(conflicts),
+            Err(error) => {
+                self.problems.push(error);
+                self.unreliable_suppressions.extend(
+                    analysis
+                        .scopes
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, scope)| scope.coverage_suppressed)
+                        .map(|(i, _)| i),
+                );
+            }
+        }
+    }
+
+    fn merge(&mut self, analysis: &Analysis, map: Coverage) {
+        let Some(previous) = self.merged.as_mut() else {
+            self.merged = Some(map);
+            return;
+        };
+        if !previous.statements.keys().eq(map.statements.keys()) {
+            self.statements_reliable = false;
+            self.problems.push("incompatible statement mappings".into());
+        } else {
+            for (key, covered) in map.statements {
+                *previous.statements.get_mut(&key).unwrap() |= covered;
+            }
+        }
+        if !previous.branches.keys().eq(map.branches.keys()) {
+            self.problems.push("incompatible branch mappings".into());
+            // Missing sites affect only their source owner. Compatible
+            // functions and statement hits can still be combined.
+            for key in previous.branches.keys().chain(map.branches.keys()) {
+                if previous.branches.contains_key(key) != map.branches.contains_key(key) {
+                    if let Some(i) = analysis.owner(key.span.0) {
+                        self.unreliable_branches.insert(i);
+                    } else {
+                        self.unreliable_branches.extend(0..analysis.scopes.len());
+                    }
+                }
+            }
+        }
+        for (key, outcomes) in map.branches {
+            let prior = previous
+                .branches
+                .entry(key)
+                .or_insert(vec![false; outcomes.len()]);
+            for (previous, covered) in prior.iter_mut().zip(outcomes) {
+                *previous |= covered;
+            }
+        }
+    }
+
+    // Assigns merged counters to their functions, reporting counters that
+    // escape their function and suppressed functions that still have some.
+    fn by_function(&mut self, analysis: &Analysis) -> (Vec<Vec<bool>>, Vec<Vec<bool>>) {
+        let mut statements = vec![Vec::new(); analysis.scopes.len()];
+        let mut branches = vec![Vec::new(); analysis.scopes.len()];
+        if let Some(map) = self.merged.as_ref() {
+            for (&(start, end), &hit) in &map.statements {
+                if let Some(i) = analysis.statement_owner(start) {
+                    if end > analysis.scopes[i].span.end {
+                        self.statements_reliable = false;
+                        self.problems
+                            .push(format!("statement escapes owning scope: {start}..{end}"));
+                    } else if !analysis.scopes[i].implicit
+                        && !analysis.statement_starts.contains(&start)
+                    {
+                        self.statements_reliable = false;
+                        self.problems.push(format!(
+                            "coverage is not mapped to an executable statement start: {start}"
+                        ));
+                    } else {
+                        statements[i].push(hit);
+                    }
+                }
+            }
+            for (key, outcomes) in &map.branches {
+                if let Some(i) = analysis.owner(key.span.0) {
+                    if key.span.1 > analysis.scopes[i].span.end {
+                        self.unreliable_branches.insert(i);
+                        self.problems.push(format!(
+                            "branch escapes owning scope: {}..{}",
+                            key.span.0, key.span.1
+                        ));
+                    } else {
+                        branches[i].extend(outcomes);
+                    }
+                }
+            }
+        }
+        for (index, scope) in analysis.scopes.iter().enumerate() {
+            if scope.coverage_suppressed
+                && !scope.implicit
+                && (!statements[index].is_empty()
+                    || !branches[index].is_empty()
+                    || self.unreliable_suppressions.contains(&index))
+            {
+                self.problems.push(format!(
+                    "whole-function coverage suppression still has counters: {}",
+                    scope.name
+                ));
+            }
+        }
+        (statements, branches)
+    }
+
+    fn status(
+        &self,
+        index: usize,
+        scope: &Scope,
+        total: usize,
+        branch_total: usize,
+    ) -> &'static str {
+        if scope.implicit {
+            "complexity-only"
+        } else if scope.coverage_suppressed {
+            if self.statements_reliable
+                && total == 0
+                && branch_total == 0
+                && !self.unreliable_branches.contains(&index)
+                && !self.unreliable_suppressions.contains(&index)
+            {
+                "suppressed"
+            } else {
+                "unknown"
+            }
+        } else if scope.empty {
+            "not-applicable"
+        } else if !self.statements_reliable || self.unreliable_branches.contains(&index) {
+            "unknown"
+        } else if scope.coverage_partial_suppression {
+            "partially-suppressed"
+        } else if total == 0 {
+            "unknown"
+        } else {
+            "measured"
+        }
+    }
+}
+
+fn function_row(
+    scope: &Scope,
+    status: &str,
+    statements: &[bool],
+    branches: &[bool],
+    statements_reliable: bool,
+) -> Value {
+    let total = statements.len();
+    let covered = statements.iter().filter(|&&hit| hit).count();
+    let branch_total = branches.len();
+    let branch_covered = branches.iter().filter(|&&hit| hit).count();
+    let coverage = (statements_reliable
+        && !scope.coverage_suppressed
+        && !scope.implicit
+        && !scope.empty
+        && total > 0)
+        .then(|| covered as f64 / total as f64);
+    let branch_coverage = (matches!(status, "measured" | "partially-suppressed")
+        && branch_total > 0)
+        .then(|| branch_covered as f64 / branch_total as f64);
+    let measured = status == "measured";
+    let basis = measured.then_some(if branch_total > 0 {
+        "branch"
+    } else {
+        "statement"
+    });
+    let crap = if !measured {
+        None
+    } else if branch_total > 0 {
+        assessment::score(scope.complexity, branch_covered, branch_total)
+    } else {
+        assessment::score(scope.complexity, covered, total)
+    };
+    json!({"name":scope.name,"start":scope.span.start,"complexity":scope.complexity,
+        "cognitiveComplexity":scope.cognitive_complexity,"status":status,
+        "typeSafety":scope.type_safety,
+        "coverageSuppressions":scope.coverage_suppressions,
+        "covered":covered,"total":total,"coverage":coverage,
+        "branchCovered":branch_covered,"branchTotal":branch_total,
+        "branchCoverage":branch_coverage,
+        "coverageBasis":basis,
+        "crap":crap})
+}
+
 pub fn attribute<'a>(
     analysis: &Analysis,
     path: &str,
     source: &str,
     reports: impl IntoIterator<Item = &'a Value>,
 ) -> Value {
-    let mut merged: Option<Coverage> = None;
-    let mut problems = analysis.coverage_hint_errors.clone();
-    let mut statements_reliable = analysis.coverage_hint_errors.is_empty();
-    let mut unreliable_branches = BTreeSet::new();
-    let mut unreliable_suppressions = BTreeSet::new();
+    let mut attribution = Attribution {
+        merged: None,
+        problems: analysis.coverage_hint_errors.clone(),
+        statements_reliable: analysis.coverage_hint_errors.is_empty(),
+        unreliable_branches: BTreeSet::new(),
+        unreliable_suppressions: BTreeSet::new(),
+    };
     let mut report_count = 0;
     let supported_positions = supports_line_positions(source);
     for report in reports {
@@ -358,252 +658,67 @@ pub fn attribute<'a>(
             if analysis.coverage_ignored_file && supported_positions {
                 continue;
             }
-            problems.push(format!("missing source coverage: {path}"));
-            statements_reliable = false;
+            attribution
+                .problems
+                .push(format!("missing source coverage: {path}"));
+            attribution.statements_reliable = false;
             continue;
         };
-        let decode = || -> Result<BTreeMap<(u32, u32), bool>, String> {
-            // Shifted lines can land on valid statements and silently inflate coverage.
-            if !supported_positions {
-                return Err(
-                    "unsupported source line separator: coverage requires LF or CRLF".into(),
-                );
-            }
-            if file["path"].as_str() != Some(path) {
-                return Err("coverage path mismatch".into());
-            }
-            let locations = file["statementMap"]
-                .as_object()
-                .ok_or("missing statementMap")?;
-            let counters = file["s"].as_object().ok_or("missing statement counters")?;
-            if locations.len() != counters.len() {
-                return Err("statement/counter mismatch".into());
-            }
-            let mut map = BTreeMap::new();
-            let mut retained_statements = BTreeSet::new();
-            for (id, loc) in locations {
-                let start = byte_position(source, &loc["start"], false)?;
-                let mut end = byte_position(source, &loc["end"], true)?;
-                if let Some(i) = analysis.statement_owner(start) {
-                    let scope_end = analysis.scopes[i].span.end;
-                    // Vitest can map an arrow/field to an open line end, including
-                    // a semicolon or trailing comments outside its AST range.
-                    // Never shorten a range over another expression, function, or line.
-                    if end > scope_end
-                        && same_line_trivia(&source[scope_end as usize..end as usize])
-                    {
-                        end = scope_end;
-                    }
-                }
-                if start >= end {
-                    return Err("empty or reversed statement span".into());
-                }
-                if analysis.coverage_statement_ignored(start) {
-                    return Err(format!("coverage retains an ignored statement at {start}"));
-                }
-                if let Some(owner) = analysis.statement_owner(start)
-                    && analysis.scopes[owner].coverage_partial_suppression
-                    && !analysis.scopes[owner].coverage_suppressed
-                    && !analysis.scopes[owner].implicit
-                {
-                    let Some((index, _)) =
-                        analysis
-                            .coverage_statements
-                            .iter()
-                            .enumerate()
-                            .find(|(_, statement)| {
-                                span_matches(analysis, source, (start, end), statement.span, None)
-                                    || span_matches(
-                                        analysis,
-                                        source,
-                                        (start, end),
-                                        statement.unwrapped,
-                                        None,
-                                    )
-                            })
-                    else {
-                        return Err(format!("invalid retained statement span: {start}..{end}"));
-                    };
-                    // Source-map trivia adjustments do not create another counter target.
-                    if !retained_statements.insert(index) {
-                        return Err("duplicate retained statement mapping".into());
-                    }
-                }
-                let hits = counters
-                    .get(id)
-                    .and_then(Value::as_u64)
-                    .ok_or("invalid statement count")?;
-                if map.insert((start, end), hits > 0).is_some() {
-                    return Err("duplicate statement span".into());
-                }
-            }
-            for statement in &analysis.coverage_statements {
-                if let Some(owner) = analysis.statement_owner(statement.span.start)
-                    && analysis.scopes[owner].coverage_partial_suppression
-                    && !analysis.scopes[owner].coverage_suppressed
-                    && !analysis.coverage_statement_ignored(statement.span.start)
-                    && !map.keys().any(|&(start, _)| {
-                        start == statement.span.start || start == statement.unwrapped.start
-                    })
-                {
-                    return Err(format!(
-                        "missing retained statement at {}",
-                        statement.span.start
-                    ));
-                }
-            }
-            Ok(map)
-        };
-        match decode() {
+        let decoded = decode_statements(analysis, path, source, supported_positions, file);
+        let statements = match decoded {
+            Ok(statements) => statements,
             Err(e) => {
-                statements_reliable = false;
-                problems.push(e);
+                attribution.statements_reliable = false;
+                attribution.problems.push(e);
+                continue;
             }
-            Ok(statements) => {
-                if analysis.scopes.iter().any(|scope| {
-                    (scope.coverage_suppressed || scope.coverage_partial_suppression)
-                        && !scope.implicit
-                }) {
-                    match function_suppression_conflicts(analysis, source, file) {
-                        Ok(conflicts) => unreliable_suppressions.extend(conflicts),
-                        Err(error) => {
-                            problems.push(error);
-                            unreliable_suppressions.extend(
-                                analysis
-                                    .scopes
-                                    .iter()
-                                    .enumerate()
-                                    .filter(|(_, scope)| scope.coverage_suppressed)
-                                    .map(|(i, _)| i),
-                            );
-                        }
-                    }
-                }
-                let decoded = decode_branches(analysis, source, file);
-                unreliable_branches.extend(decoded.unreliable);
-                problems.extend(decoded.problems);
-                let map = Coverage {
-                    statements,
-                    branches: decoded.map,
-                };
-                if let Some(previous) = merged.as_mut() {
-                    if !previous.statements.keys().eq(map.statements.keys()) {
-                        statements_reliable = false;
-                        problems.push("incompatible statement mappings".into());
-                    } else {
-                        for (key, covered) in map.statements {
-                            *previous.statements.get_mut(&key).unwrap() |= covered;
-                        }
-                    }
-                    if !previous.branches.keys().eq(map.branches.keys()) {
-                        problems.push("incompatible branch mappings".into());
-                        // Missing sites affect only their source owner. Compatible
-                        // functions and statement hits can still be combined.
-                        for key in previous.branches.keys().chain(map.branches.keys()) {
-                            if previous.branches.contains_key(key) != map.branches.contains_key(key)
-                            {
-                                if let Some(i) = analysis.owner(key.span.0) {
-                                    unreliable_branches.insert(i);
-                                } else {
-                                    unreliable_branches.extend(0..analysis.scopes.len());
-                                }
-                            }
-                        }
-                    }
-                    for (key, outcomes) in map.branches {
-                        let prior = previous
-                            .branches
-                            .entry(key)
-                            .or_insert(vec![false; outcomes.len()]);
-                        for (previous, covered) in prior.iter_mut().zip(outcomes) {
-                            *previous |= covered;
-                        }
-                    }
-                } else {
-                    merged = Some(map);
-                }
-            }
-        }
+        };
+        attribution.check_suppressions(analysis, source, file);
+        let branches = decode_branches(analysis, source, file);
+        attribution.unreliable_branches.extend(branches.unreliable);
+        attribution.problems.extend(branches.problems);
+        let map = Coverage {
+            statements,
+            branches: branches.map,
+        };
+        attribution.merge(analysis, map);
     }
     if report_count == 0 {
-        problems.push("no coverage reports".into());
+        attribution.problems.push("no coverage reports".into());
     }
-    let mut statements = vec![Vec::new(); analysis.scopes.len()];
-    let mut branches = vec![Vec::new(); analysis.scopes.len()];
-    if let Some(map) = merged.as_ref() {
-        for (&(start, end), &hit) in &map.statements {
-            if let Some(i) = analysis.statement_owner(start) {
-                if end > analysis.scopes[i].span.end {
-                    statements_reliable = false;
-                    problems.push(format!("statement escapes owning scope: {start}..{end}"));
-                } else if !analysis.scopes[i].implicit
-                    && !analysis.statement_starts.contains(&start)
-                {
-                    statements_reliable = false;
-                    problems.push(format!(
-                        "coverage is not mapped to an executable statement start: {start}"
-                    ));
-                } else {
-                    statements[i].push(hit);
-                }
-            }
-        }
-        for (key, outcomes) in &map.branches {
-            if let Some(i) = analysis.owner(key.span.0) {
-                if key.span.1 > analysis.scopes[i].span.end {
-                    unreliable_branches.insert(i);
-                    problems.push(format!(
-                        "branch escapes owning scope: {}..{}",
-                        key.span.0, key.span.1
-                    ));
-                } else {
-                    branches[i].extend(outcomes);
-                }
-            }
-        }
-    }
+    let (statements, branches) = attribution.by_function(analysis);
+    let mut complete = attribution.problems.is_empty();
+    let mut rows = Vec::new();
     for (index, scope) in analysis.scopes.iter().enumerate() {
-        if scope.coverage_suppressed
-            && !scope.implicit
-            && (!statements[index].is_empty()
-                || !branches[index].is_empty()
-                || unreliable_suppressions.contains(&index))
-        {
-            problems.push(format!(
-                "whole-function coverage suppression still has counters: {}",
-                scope.name
-            ));
+        let (statements, branches) = (&statements[index], &branches[index]);
+        let status = attribution.status(index, scope, statements.len(), branches.len());
+        // A suppressed function is unknown only alongside a problem, which
+        // already leaves the result incomplete.
+        if status == "unknown" && !scope.coverage_suppressed {
+            complete = false;
+            // Unreliable evidence is already explained, and without any report,
+            // "no coverage reports" already explains every function.
+            if attribution.statements_reliable
+                && !attribution.unreliable_branches.contains(&index)
+                && report_count > 0
+            {
+                attribution.problems.push(format!(
+                    "no statement coverage for function {} at {}",
+                    scope.name, scope.span.start
+                ));
+            }
         }
+        rows.push(function_row(
+            scope,
+            status,
+            statements,
+            branches,
+            attribution.statements_reliable,
+        ));
     }
-    let mut complete = problems.is_empty();
-    let rows: Vec<_> = analysis.scopes.iter().enumerate().map(|(i,s)| {
-        let total = statements[i].len();
-        let covered = statements[i].iter().filter(|&&hit| hit).count();
-        let branch_total = branches[i].len();
-        let branch_covered = branches[i].iter().filter(|&&hit| hit).count();
-        let status = if s.implicit { "complexity-only" }
-            else if s.coverage_suppressed { if statements_reliable && total == 0 && branch_total == 0 && !unreliable_branches.contains(&i) && !unreliable_suppressions.contains(&i) { "suppressed" } else { "unknown" } }
-            else if s.empty { "not-applicable" }
-            else if !statements_reliable || unreliable_branches.contains(&i) { complete = false; "unknown" }
-            else if s.coverage_partial_suppression { "partially-suppressed" }
-            else if total == 0 {
-                complete = false;
-                // Without any report, "no coverage reports" already explains every function.
-                if report_count > 0 {
-                    problems.push(format!("no statement coverage for function {} at {}", s.name, s.span.start));
-                }
-                "unknown"
-            } else { "measured" };
-        json!({"name":s.name,"start":s.span.start,"complexity":s.complexity,"cognitiveComplexity":s.cognitive_complexity,"status":status,
-            "typeSafety":s.type_safety,
-            "coverageSuppressions":s.coverage_suppressions,
-            "covered":covered,"total":total,"coverage":if statements_reliable && !s.coverage_suppressed && !s.implicit && !s.empty && total > 0 {Some(covered as f64/total as f64)}else{None},
-            "branchCovered":branch_covered,"branchTotal":branch_total,
-            "branchCoverage":if matches!(status, "measured" | "partially-suppressed") && branch_total > 0 {Some(branch_covered as f64/branch_total as f64)}else{None},
-            "coverageBasis":if status=="measured" {Some(if branch_total > 0 {"branch"} else {"statement"})}else{None},
-            "crap":if status=="measured" {if branch_total > 0 {assessment::score(s.complexity,branch_covered,branch_total)} else {assessment::score(s.complexity,covered,total)}}else{None}})
-    }).collect();
-    json!({"complete":complete,"functions":rows,"problems":problems,"typeSafety":analysis.type_safety(),"coverageSuppressions":analysis.coverage_suppressions(),
+    json!({"complete":complete,"functions":rows,"problems":attribution.problems,
+        "typeSafety":analysis.type_safety(),
+        "coverageSuppressions":analysis.coverage_suppressions(),
         "equivalentDeclarations":analysis.equivalent_declarations_json()})
 }
 
