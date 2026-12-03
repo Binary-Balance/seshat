@@ -5,7 +5,7 @@ import {join, resolve} from 'node:path';
 import {readArchiveBuild, repeatPassed as sharedRepeatPassed, windowsPackageFiles as packageFiles} from './repeat-proof.mjs';
 import {
   brokenReleaseNpmCases, environmentNames, runnerCases, selfCheckPublicExamples,
-  selfCheckReleaseChecks, validatePublicExamples, validateReleaseNpm,
+  selfCheckReleaseChecks, unnamedReleaseNpmFailures, validatePublicExamples, validateReleaseNpm,
 } from './release-consumer-summary.mjs';
 
 const selfCheckMode = process.argv[2] === '--self-check';
@@ -287,6 +287,7 @@ function selfCheck() {
   for (const [broken, failure] of brokenReleaseNpmCases) {
     assert.match(validate({...base, releaseNpm: broken(releaseNpm)}).failures.join('\n'), failure);
   }
+  assert.match(unnamedReleaseNpmFailures(releaseNpm).join('\n'), /release npm BUILD package identity is invalid/);
   // A result of another kind skips the shared checks, so it must fail by itself.
   assert.match(validate({...base, releaseNpm: {...releaseNpm, kind: 'other'}}).failures.join('\n'),
     /release npm identity is incomplete/);

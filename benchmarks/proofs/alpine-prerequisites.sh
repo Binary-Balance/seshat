@@ -150,7 +150,7 @@ const archives = {entry:artifact('seshat-entry.tgz'), native:artifact('seshat-li
 const artifacts = {entry:archives.entry, releaseNative:archives.native};
 // These proofs run the built executable, so there is no installed tarball to bind them to.
 const runner = (label, name, cases) => failuresOf(fail =>
-  validateRunner(label, read(name), cases, packed, artifacts, fail, 'executable'));
+  validateRunner(label, read(name), {cases, packed, artifacts, source:'executable'}, fail));
 const checks = {
   installedNpm:failuresOf(fail => {
     if (!validateReleaseNpm(npm, {packed, artifacts, artifactDirectory:output, nativeName}, fail)) {

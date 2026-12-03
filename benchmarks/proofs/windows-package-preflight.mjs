@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, readdirSync, writeFileSync} from 'node:fs';
 import {arch, release, version as osVersion} from 'node:os';
 import {basename, join} from 'node:path';
+import {publicProbe} from './preflight-probes.mjs';
 
 const expected = {
   node:'v24.20.0',
@@ -22,10 +23,6 @@ function probe(command, args = [], options = {}) {
     status:result.status ?? null,
     error:result.error?.code ?? null,
   };
-}
-
-function publicProbe(result) {
-  return {available:result.available, version:result.version};
 }
 
 const msvcIdentity = /^Microsoft \(R\) C\/C\+\+ Optimizing Compiler Version .+ for x64\b/m;

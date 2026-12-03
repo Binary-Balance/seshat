@@ -1,18 +1,10 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
-import {packageFiles, readArchiveBuild, repeatArtifacts, repeatPassed} from './repeat-proof.mjs';
 import {
-  brokenReleaseNpmCases, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
-  selfCheckPublicExamples, selfCheckReleaseChecks, selfCheckRunner, validateLifecycle, validatePublicExamples,
-  validateReleaseNpm, validateRunner,
-} from './release-consumer-summary.mjs';
+  checkNpm, checkPackageArchives, checkPreflight, checkRepeatPack, checkRunners, checkStandalone, lifecycleCleanup,
+  runSummary,
+} from './unix-package-summary.mjs';
 
-const selfCheck = process.argv[2] === '--self-check';
-assert.ok(selfCheck || process.argv.length === 3,
-  'usage: node benchmarks/proofs/linux-x64-summary.mjs <artifact directory> | --self-check');
-
+// The Debian proof records its CLI scenarios as one entry each, with no `checks` wrapper.
 const cliScenarios = value => {
   const summary = value?.checks?.['installed-cli-regression']?.stdout?.match(/CLI passed: (\d+) scenarios/);
   if (summary) return Number(summary[1]);
@@ -24,227 +16,71 @@ const kernelAtLeast = value => {
   const match = String(value ?? '').match(/^(\d+)\.(\d+)/);
   return Boolean(match) && (Number(match[1]) > 6 || Number(match[1]) === 6 && Number(match[2]) >= 8);
 };
-const hash = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 
-function validate({preflight, packed, npm, standalone, debian, jestExpo, vitest, lifecycle, repeat, publicExamples}, parseErrors = {}, artifactDirectory = null, artifacts = {}) {
-  const failures = Object.entries(parseErrors).map(([name, message]) => `${name}: invalid JSON (${message})`);
-  const fail = message => failures.push(message);
-  const retainedPackageBuild = artifactDirectory && artifacts.tarball?.file
-    ? readArchiveBuild(join(artifactDirectory, artifacts.tarball.file)) : null;
-  if (!preflight) fail('preflight result missing');
-  else if (preflight.validation?.passed !== true) fail('preflight validation failed');
-
-  if (!packed) fail('package result missing');
-  else {
-    if (!packed.binary || !packed.binaryBytes) fail('package binary metadata missing');
-    if (!packed.tarballSha256 || !packed.standalone?.sha256) fail('package archive hashes missing');
-    if (packed.tarballSha256 !== packed.standalone?.sha256) fail('package npm and standalone hashes differ');
-    if (artifactDirectory) {
-      for (const name of ['seshat-linux-x64.tgz', 'seshat-linux-x64-standalone.tar.gz']) {
-        if (!existsSync(join(artifactDirectory, name))) fail(`artifact missing: ${name}`);
-      }
-      if (!artifacts.tarball?.sha256) fail('npm tarball hash missing');
-      if (packed.tarballSha256 && artifacts.tarball?.sha256 && artifacts.tarball.sha256 !== packed.tarballSha256) fail('npm tarball hash differs from package evidence');
-      if (!artifacts.standalone?.sha256) fail('standalone archive hash missing');
-      if (packed.standalone?.sha256 && artifacts.standalone?.sha256 && artifacts.standalone.sha256 !== packed.standalone.sha256) fail('standalone archive hash differs from package evidence');
-      if (artifacts.tarball?.sha256 !== artifacts.standalone?.sha256) fail('npm and standalone artifact hashes differ');
-    }
-  }
-
-  if (!repeat) fail('repeat pack result missing');
-  else if (!repeatPassed(repeat, {
-    sourceCommit: preflight?.provenance?.sourceCommit,
-    expectedTarget: 'x86_64-unknown-linux-gnu', expectedPlatform: preflight?.environment?.platform,
-    expectedArch: preflight?.environment?.architecture?.node, expectedMachine: preflight?.environment?.architecture?.unameMachine,
-    inputMode: 'debian-x64', hostGlibc: preflight?.environment?.glibc, expectedToolchain: {
-      node: preflight?.environment?.node?.version, npm: preflight?.environment?.npm?.version,
-      rustc: preflight?.environment?.toolchain?.rust?.rustc?.version,
-      cargo: preflight?.environment?.toolchain?.rust?.cargo?.version,
-    },
-    packed, npm, standalone, artifacts, requireArtifacts: Boolean(artifactDirectory), retainedBuild: retainedPackageBuild,
-  })) fail('repeat pack reproducibility proof failed');
-
-  if (!npm) fail('npm result missing');
-  else if (validateReleaseNpm(npm, {packed, artifacts, artifactDirectory, nativeName: '@binary-balance/seshat-linux-x64'}, fail)) {
-    validatePublicExamples(publicExamples, 'node-launcher', fail);
-  } else {
-    if (Object.keys(npm.checks ?? {}).length !== 16) fail('npm proof did not retain 16 checks');
-    if (npm.checks?.['installed-cli-regression']?.status !== 0) fail('npm installed CLI check failed');
-    if (cliScenarios(npm) !== 85) fail('npm proof did not retain 85 CLI scenarios');
-    if (packed && npm.build?.binarySha256 !== packed.binary) fail('npm binary hash differs from package metadata');
-  }
-
-  if (!standalone) fail('standalone result missing');
-  else {
-    for (const name of ['archive-list', 'extract', 'installed-cli', 'installed-parallel']) {
-      if (standalone.checks?.[name]?.status !== 0) fail(`standalone ${name} check failed`);
-    }
-    if (standalone.cliScenarios !== 85) fail('standalone proof did not retain 85 CLI scenarios');
-    if (Object.keys(standalone.parallelChecks ?? {}).length !== 11) fail('standalone proof did not retain 11 parallel controls');
-    if (artifacts.standalone?.sha256 !== standalone.archiveSha256) fail('standalone archive hash differs from proof evidence');
-    if (packed && standalone.build?.binarySha256 !== packed.binary) fail('standalone binary hash differs from package metadata');
-  }
-
-  if (!debian) fail('Debian 11 result missing');
-  else {
-    if (debian.architecture !== 'x64') fail('Debian proof architecture mismatch');
-    if (debian.glibc !== '2.31') fail('Debian proof did not run with glibc 2.31');
-    if (debian.rustAvailable !== false) fail('Debian proof exposed a Rust toolchain');
-    if (debian.network !== 'isolated namespace') fail('Debian proof network isolation missing');
-    if (!kernelAtLeast(debian.kernel)) fail(`Debian proof kernel is below Linux 6.8: ${debian.kernel ?? 'unknown'}`);
-    if (preflight?.environment?.kernel?.release && debian.kernel !== preflight.environment.kernel.release) {
-      fail('Debian proof kernel differs from native preflight');
-    }
-    for (const name of ['installed-package', 'installed-parallel', 'installed-standalone']) {
-      if (debian.checks?.[name]?.status !== 0) fail(`Debian ${name} check failed`);
-    }
-    if (cliScenarios(debian.cliChecks) !== 85) fail('Debian npm proof did not retain 85 CLI scenarios');
-    if (Object.keys(debian.parallelChecks ?? {}).length !== 11) fail('Debian npm proof did not retain 11 parallel controls');
-    if (debian.standaloneCliScenarios !== 85) fail('Debian standalone proof did not retain 85 CLI scenarios');
-    if (Object.keys(debian.standaloneParallelChecks ?? {}).length !== 11) fail('Debian standalone proof did not retain 11 parallel controls');
-    if (artifacts.tarball?.sha256 && debian.tarballSha256 !== artifacts.tarball.sha256) fail('Debian npm archive hash differs from retained archive');
-    if (artifacts.standalone?.sha256 && debian.standaloneArchiveSha256 !== artifacts.standalone.sha256) fail('Debian standalone archive hash differs from retained archive');
-  }
-  validateRunner('Jest/Expo', jestExpo, runnerCases.jestExpo, packed, artifacts, fail);
-  validateRunner('Vitest', vitest, runnerCases.vitest, packed, artifacts, fail);
-  validateLifecycle(lifecycle, fail);
-  return failures;
+// Reports nothing for a missing result: checkPackageArchives, which follows it, does.
+function checkPackageMetadata({packed}, fail) {
+  if (!packed) return;
+  if (!packed.binary || !packed.binaryBytes) fail('package binary metadata missing');
+  if (!packed.tarballSha256 || !packed.standalone?.sha256) fail('package archive hashes missing');
 }
 
-function selfCheckSummary() {
-  const binaryHash = 'b'.repeat(64);
-  const archiveHash = 'c'.repeat(64);
-  const checks = selfCheckReleaseChecks();
-  const base = {
-    preflight: {validation: {passed: true}, provenance: {sourceCommit: 'a'.repeat(40)}, environment: {
-      platform: 'linux', architecture: {node: 'x64', unameMachine: 'x86_64'},
-      kernel: {release: '6.8.0-test'}, glibc: '2.35', node: {version: 'v24.20.0'}, npm: {version: '11.0.0'},
-      toolchain: {rust: {rustc: {version: 'rustc 1.98.1'}, cargo: {version: 'cargo 1.98.1'}}},
-    }},
-    packed: {version: '0.2.0', binary: binaryHash, binaryBytes: 1, tarballSha256: archiveHash, standalone: {sha256: archiveHash, bytes: 2}},
-    npm: {kind: 'seshat-release-npm-install', schemaVersion: 1, version: '0.2.0', build: {target: 'x86_64-unknown-linux-gnu', rust: 'rustc 1.98.1', binarySha256: binaryHash, binaryBytes: 1, package: '@binary-balance/seshat-linux-x64', packageVersion: '0.2.0'}, checks,
-      entryArchive: {name: '@binary-balance/seshat', version: '0.2.0'},
-      nativeArchive: {name: '@binary-balance/seshat-linux-x64', version: '0.2.0'},
-      nativeNotices: {hasCopyright: true, hasUnlicense: true}},
-    standalone: {
-      archiveSha256: archiveHash, archiveBytes: 2, cliScenarios: 85,
-      build: {target: 'x86_64-unknown-linux-gnu', rust: 'rustc 1.98.1', binarySha256: binaryHash, binaryBytes: 1},
-      checks: Object.fromEntries(['archive-list', 'extract', 'installed-cli', 'installed-parallel'].map(name => [name, {status: 0}])),
-      parallelChecks: Object.fromEntries(Array.from({length: 11}, (_, index) => [`case-${index}`, {}])),
-    },
-    debian: {
-      architecture: 'x64', glibc: '2.31', rustAvailable: false, network: 'isolated namespace', kernel: '6.8.0-test',
-      checks: { 'installed-package': {status: 0}, 'installed-parallel': {status: 0}, 'installed-standalone': {status: 0} },
-      cliChecks: Object.fromEntries(Array.from({length: 85}, (_, index) => [`scenario-${index}`, {status: 0}])),
-      parallelChecks: Object.fromEntries(Array.from({length: 11}, (_, index) => [`case-${index}`, {}])),
-      standaloneCliScenarios: 85,
-      standaloneParallelChecks: Object.fromEntries(Array.from({length: 11}, (_, index) => [`case-${index}`, {}])),
-      tarballSha256: archiveHash, standaloneArchiveSha256: archiveHash,
-    },
-    jestExpo: selfCheckRunner(runnerCases.jestExpo, binaryHash, archiveHash),
-    vitest: selfCheckRunner(runnerCases.vitest, binaryHash, archiveHash),
-    lifecycle: selfCheckLifecycle,
-    publicExamples: selfCheckPublicExamples('node-launcher'),
-  };
-  const repeat = {
-    schemaVersion: 1, sourceCommit: 'a'.repeat(40),
-    host: {platform: 'linux', arch: 'x64', uname: {system: 'Linux', release: '6.8.0-test', machine: 'x86_64'}, glibc: '2.35'},
-    toolchain: {node: 'v24.20.0', npm: '11.0.0', rustc: 'rustc 1.98.1', cargo: 'cargo 1.98.1'},
-    input: {mode: 'debian-x64', archives: [{file: 'libc6.deb', sha256: 'd'.repeat(64)}, {file: 'libc6-dev.deb', sha256: 'e'.repeat(64)}, {file: 'libgcc-s1.deb', sha256: 'f'.repeat(64)}]},
-    runs: Array.from({length: 2}, () => ({
-      binary: {sha256: binaryHash, bytes: 1}, build: {sha256: '1'.repeat(64), bytes: 3},
-      npmArchive: {sha256: archiveHash, bytes: 2}, standaloneArchive: {sha256: archiveHash, bytes: 2}, files: packageFiles,
-    })),
-    comparisons: Object.fromEntries(repeatArtifacts.map(name => [name, {hash: true, bytes: true, passed: true}])),
-    validation: {passed: true, reason: 'two clean packer invocations produced identical native binary and archive bytes'},
-  };
-  assert.deepEqual(validate({...base, repeat}, {}, null, {tarball: {sha256: archiveHash, bytes: 2}, standalone: {sha256: archiveHash, bytes: 2}}), []);
-  assert.equal(cliScenarios(base.debian.cliChecks), 85);
-  assert.equal(Object.keys(statuses(base.debian.cliChecks)).length, 85);
-  assert.match(validate({...base, standalone: {...base.standalone, cliScenarios: 82}}).join('\n'), /standalone proof did not retain 85 CLI scenarios/);
-  assert.match(validate({...base, debian: {...base.debian, cliChecks: {}}}).join('\n'), /Debian npm proof did not retain 85 CLI scenarios/);
-  assert.match(validate({...base, standalone: null}).join('\n'), /standalone result missing/);
-  assert.match(validate({...base, debian: {...base.debian, kernel: '6.7.0-test'}}).join('\n'), /below Linux 6.8/);
-  assert.match(validate(base, {}, '/missing-linux-x64-archives', {tarball: {sha256: 'tarball'}}).join('\n'), /standalone archive hash missing/);
-  assert.match(validate({...base, repeat: null}).join('\n'), /repeat pack result missing/);
-  assert.match(validate({...base, repeat: {...repeat, runs: [repeat.runs[0]]}}).join('\n'), /repeat pack reproducibility proof failed/);
-  assert.match(validate({...base, repeat: {...repeat, runs: undefined}}).join('\n'), /repeat pack reproducibility proof failed/);
-  assert.match(validate({...base, repeat: {...repeat, sourceCommit: '0'.repeat(40)}}).join('\n'), /repeat pack reproducibility proof failed/);
-  const missingProvenance = structuredClone(base);
-  delete missingProvenance.preflight.provenance;
-  assert.match(validate({...missingProvenance, repeat: {...repeat, sourceCommit: '0'.repeat(40)}}).join('\n'), /repeat pack reproducibility proof failed/);
-  const missingEnvironment = structuredClone(base);
-  delete missingEnvironment.preflight.environment.glibc;
-  assert.match(validate({...missingEnvironment, repeat}).join('\n'), /repeat pack reproducibility proof failed/);
-  const contradictoryCompiler = {...base, repeat: {...repeat, toolchain: {...repeat.toolchain, rustc: 'rustc 0.0.0'}}};
-  assert.match(validate(contradictoryCompiler).join('\n'), /repeat pack reproducibility proof failed/);
-  const contradictoryBuild = {...base, repeat, npm: {...base.npm, build: {...base.npm.build, rust: 'rustc 0.0.0'}}};
-  assert.match(validate(contradictoryBuild).join('\n'), /repeat pack reproducibility proof failed/);
-  assert.match(validate({...base, repeat, packed: {...base.packed, binary: '0'.repeat(64)}}).join('\n'), /repeat pack reproducibility proof failed/);
-  assert.match(validate({...base, repeat}, {}, null, {tarball: {sha256: '0'.repeat(64), bytes: 2}, standalone: {sha256: archiveHash, bytes: 2}}).join('\n'), /repeat pack reproducibility proof failed/);
-  assert.match(validate({...base, vitest: null}).join('\n'), /Vitest result missing/);
-  const partial = structuredClone(base);
-  delete partial.jestExpo.runs['before-all'];
-  assert.match(validate(partial).join('\n'), /Jest\/Expo result is partial/);
-  for (const [breakLifecycle, expected] of selfCheckLifecycleFailures) {
-    const broken = structuredClone(base);
-    breakLifecycle(broken.lifecycle);
-    assert.match(validate(broken).join('\n'), expected);
-  }
-  for (const [broken, failure] of brokenReleaseNpmCases) {
-    assert.match(validate({...base, npm: broken(base.npm)}).join('\n'), failure);
-  }
-  console.log('Linux x64 summary self-check passed');
+function checkStandaloneMatchesArtifact({standalone, artifacts}, fail) {
+  if (artifacts.standalone?.sha256 !== standalone.archiveSha256) fail('standalone archive hash differs from proof evidence');
 }
 
-if (selfCheck) {
-  selfCheckSummary();
-} else {
-  const directory = resolve(process.argv[2]);
-  const parseErrors = {};
-  const read = name => {
-    const path = join(directory, name);
-    if (!existsSync(path)) return null;
-    try {
-      return JSON.parse(readFileSync(path, 'utf8'));
-    } catch (error) {
-      parseErrors[name] = error.message;
-      return null;
-    }
-  };
-  const preflight = read('preflight.json');
-  const packed = read('package-result.json');
-  const npm = read('npm-package.json');
-  const publicExamples = read('public-consumer-examples.json');
-  const standalone = read('standalone.json');
-  const debian = read('debian11.json');
-  const jestExpo = read('jest-expo-check.json');
-  const vitest = read('vitest-check.json');
-  const lifecycle = read('lifecycle.json');
-  const repeat = read('repeat-pack.json');
-  const artifacts = {};
-  for (const [key, name] of [['tarball', 'seshat-linux-x64.tgz'], ['standalone', 'seshat-linux-x64-standalone.tar.gz']]) {
-    const path = join(directory, name);
-    if (existsSync(path) && statSync(path).isFile()) artifacts[key] = {file: name, sha256: hash(path), bytes: statSync(path).size};
+function checkDebian({preflight, debian, artifacts}, fail) {
+  if (!debian) {
+    fail('Debian 11 result missing');
+    return;
   }
-  const retainedBuild = artifacts.tarball?.file
-    ? readArchiveBuild(join(directory, artifacts.tarball.file)) : null;
-  for (const [key, name] of [['entry', 'seshat-entry.tgz'], ['releaseNative', 'seshat-linux-x64-release.tgz']]) {
-    const path = join(directory, name);
-    if (existsSync(path) && statSync(path).isFile()) artifacts[key] = {file: name, sha256: hash(path), bytes: statSync(path).size};
+  if (debian.architecture !== 'x64') fail('Debian proof architecture mismatch');
+  if (debian.glibc !== '2.31') fail('Debian proof did not run with glibc 2.31');
+  if (debian.rustAvailable !== false) fail('Debian proof exposed a Rust toolchain');
+  if (debian.network !== 'isolated namespace') fail('Debian proof network isolation missing');
+  if (!kernelAtLeast(debian.kernel)) fail(`Debian proof kernel is below Linux 6.8: ${debian.kernel ?? 'unknown'}`);
+  if (preflight?.environment?.kernel?.release && debian.kernel !== preflight.environment.kernel.release) {
+    fail('Debian proof kernel differs from native preflight');
   }
-  const failures = validate({preflight, packed, npm, standalone, debian, jestExpo, vitest, lifecycle, repeat, publicExamples}, parseErrors, directory, artifacts);
-  const portablePackage = packed && artifacts.tarball && artifacts.standalone ? {
-    ...packed,
-    tarball: artifacts.tarball.file,
-    proofBinary: null,
-    tarballSha256: artifacts.tarball.sha256,
-    standalone: {path: artifacts.standalone.file, sha256: artifacts.standalone.sha256, bytes: artifacts.standalone.bytes},
-  } : null;
-  const summary = {
+  for (const name of ['installed-package', 'installed-parallel', 'installed-standalone']) {
+    if (debian.checks?.[name]?.status !== 0) fail(`Debian ${name} check failed`);
+  }
+  if (cliScenarios(debian.cliChecks) !== 85) fail('Debian npm proof did not retain 85 CLI scenarios');
+  if (Object.keys(debian.parallelChecks ?? {}).length !== 11) fail('Debian npm proof did not retain 11 parallel controls');
+  if (debian.standaloneCliScenarios !== 85) fail('Debian standalone proof did not retain 85 CLI scenarios');
+  if (Object.keys(debian.standaloneParallelChecks ?? {}).length !== 11) fail('Debian standalone proof did not retain 11 parallel controls');
+  if (artifacts.tarball?.sha256 && debian.tarballSha256 !== artifacts.tarball.sha256) fail('Debian npm archive hash differs from retained archive');
+  if (artifacts.standalone?.sha256 && debian.standaloneArchiveSha256 !== artifacts.standalone.sha256) fail('Debian standalone archive hash differs from retained archive');
+}
+
+runSummary({
+  script: 'linux-x64-summary.mjs',
+  label: 'Linux x64 summary',
+  inputs: {
+    preflight: 'preflight.json', packed: 'package-result.json', npm: 'npm-package.json',
+    publicExamples: 'public-consumer-examples.json', standalone: 'standalone.json', debian: 'debian11.json',
+    jestExpo: 'jest-expo-check.json', vitest: 'vitest-check.json', lifecycle: 'lifecycle.json', repeat: 'repeat-pack.json',
+  },
+  nativeName: () => '@binary-balance/seshat-linux-x64',
+  archives: () => ({
+    tarball: 'seshat-linux-x64.tgz', standalone: 'seshat-linux-x64-standalone.tar.gz',
+    releaseNative: 'seshat-linux-x64-release.tgz',
+  }),
+  repeatPack: preflight => ({
+    expectedTarget: 'x86_64-unknown-linux-gnu', inputMode: 'debian-x64', hostGlibc: preflight?.environment?.glibc,
+  }),
+  checks: [
+    checkPreflight, checkPackageMetadata, checkPackageArchives, checkRepeatPack, checkNpm, checkStandalone, checkDebian,
+    checkRunners,
+  ],
+  legacyNpmChecks: 16,
+  standaloneChecks: ['archive-list', 'extract', 'installed-cli', 'installed-parallel'],
+  checkStandaloneArchive: checkStandaloneMatchesArtifact,
+  cliScenarios,
+  statuses,
+  summary: ({preflight, packed, debian, lifecycle}, parts) => ({
     schemaVersion: 1,
     kind: 'seshat-linux-x64-package-proof',
-    sourceCommit: process.env.GITHUB_SHA ?? preflight?.provenance?.sourceCommit ?? null,
+    sourceCommit: parts.sourceCommit,
     runner: 'ubuntu-22.04',
     userspace: 'Native Ubuntu 22.04 / glibc 2.35 host; pinned Debian 11 / glibc 2.31 installed proof',
     kernel: {
@@ -257,17 +93,11 @@ if (selfCheck) {
     architecture: 'x86_64',
     elfMachine: 62,
     glibcFloor: '2.31',
-    preflight: preflight ? {environment: preflight.environment, validation: preflight.validation, provenance: preflight.provenance} : null,
-    artifacts: packed ? {
-      npmTarball: artifacts.tarball ?? null,
-      entryArchive: artifacts.entry ?? null,
-      releaseNativeArchive: artifacts.releaseNative ?? null,
-      standalone: artifacts.standalone ?? null,
-      binary: {sha256: packed.binary ?? null, bytes: packed.binaryBytes ?? null},
-    } : null,
-    npm: npm ? {build: npm.build, tarballSha256: artifacts.tarball?.sha256 ?? null, cliScenarios: cliScenarios(npm), checks: statuses(npm), entryArchive: npm.entryArchive, nativeArchive: npm.nativeArchive} : null,
-    publicExamples: publicExamples ? {cli: publicExamples.cli, examples: publicExamples.examples, thresholds: publicExamples.thresholds, validation: publicExamples.validation} : null,
-    standalone: standalone ? {build: standalone.build, archiveSha256: standalone.archiveSha256, archiveBytes: standalone.archiveBytes, cliScenarios: standalone.cliScenarios, checks: statuses(standalone)} : null,
+    preflight: parts.preflight,
+    artifacts: parts.artifacts && {...parts.artifacts, binary: {sha256: packed.binary ?? null, bytes: packed.binaryBytes ?? null}},
+    npm: parts.npm,
+    publicExamples: parts.publicExamples,
+    standalone: parts.standalone,
     debian11: debian ? {
       kernel: debian.kernel,
       glibc: debian.glibc,
@@ -283,51 +113,62 @@ if (selfCheck) {
       npmChecks: statuses(debian.cliChecks),
       standaloneChecks: statuses({checks: debian.standaloneChecks}),
     } : null,
-    repeatPack: repeat ? {
-      sourceCommit: repeat.sourceCommit,
-      host: repeat.host,
-      toolchain: repeat.toolchain,
-      input: repeat.input,
-      runs: repeat.runs,
-      comparisons: repeat.comparisons,
-      validation: repeat.validation,
-    } : null,
-    runners: {
-      jestExpo: jestExpo ? {environment: jestExpo.environment, cli: jestExpo.cli, dependencies: jestExpo.dependencies, noConsumingRust: jestExpo.noConsumingRust, checks: jestExpo.checks, originalsPreserved: jestExpo.originalsPreserved} : null,
-      vitest: vitest ? {environment: vitest.environment, cli: vitest.cli, dependencies: vitest.dependencies, noConsumingRust: vitest.noConsumingRust, checks: vitest.checks, originalsPreserved: vitest.originalsPreserved} : null,
-      lifecycle: lifecycle ? {completed: lifecycle.completed === true, cases: Object.keys(lifecycle).filter(name => name !== 'completed'), cleanup: Object.fromEntries(Object.entries(lifecycle).filter(([name]) => name !== 'completed').map(([name, row]) => [name, {exit: row.exit, leaderAlive: row.leaderAlive, descendantAlive: row.descendantAlive, remainingScratch: row.remainingScratch}]))} : null,
-    },
+    repeatPack: parts.repeatPack,
+    runners: {...parts.runners, lifecycle: lifecycleCleanup(lifecycle)},
     validation: {
-      package: Boolean(packed && portablePackage),
-      npm: Boolean(npm),
-      publicExamples: Boolean(publicExamples),
-      standalone: Boolean(standalone),
+      package: parts.validation.package,
+      npm: parts.validation.npm,
+      publicExamples: parts.validation.publicExamples,
+      standalone: parts.validation.standalone,
       debian11: Boolean(debian),
-      repeatPack: Boolean(repeat && repeatPassed(repeat, {
-        sourceCommit: preflight?.provenance?.sourceCommit,
-        expectedTarget: 'x86_64-unknown-linux-gnu', expectedPlatform: preflight?.environment?.platform,
-        expectedArch: preflight?.environment?.architecture?.node, expectedMachine: preflight?.environment?.architecture?.unameMachine,
-        inputMode: 'debian-x64', hostGlibc: preflight?.environment?.glibc, expectedToolchain: {
-          node: preflight?.environment?.node?.version, npm: preflight?.environment?.npm?.version,
-          rustc: preflight?.environment?.toolchain?.rust?.rustc?.version,
-          cargo: preflight?.environment?.toolchain?.rust?.cargo?.version,
-        },
-        packed, npm, standalone, artifacts, requireArtifacts: true, retainedBuild,
-      })),
-      jestExpo: Boolean(jestExpo),
-      vitest: Boolean(vitest),
-      lifecycle: Boolean(lifecycle),
-      passed: failures.length === 0,
-      failures,
+      repeatPack: parts.validation.repeatPack,
+      jestExpo: parts.validation.jestExpo,
+      vitest: parts.validation.vitest,
+      lifecycle: parts.validation.lifecycle,
+      passed: parts.validation.passed,
+      failures: parts.validation.failures,
     },
     limits: 'The Linux 6.8 family is a fail-closed candidate runner floor, verified on the recorded host kernel rather than by booting an older kernel. Debian 11 LTS ended 2026-08-31; its pinned userspace is retained as a compatibility snapshot. This proof does not establish support for glibc below 2.31, other Linux userspaces, macOS or Windows.',
-  };
-  writeFileSync(join(directory, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
-  if (portablePackage) writeFileSync(join(directory, 'package-result.json'), JSON.stringify(portablePackage, null, 2) + '\n');
-  if (failures.length) {
-    console.error(failures.join('\n'));
-    process.exitCode = 1;
-  } else {
-    console.log(`Wrote ${join(directory, 'summary.json')}`);
-  }
-}
+  }),
+  selfCheck: {
+    preflight: {environment: {
+      platform: 'linux', architecture: {node: 'x64', unameMachine: 'x86_64'}, kernel: {release: '6.8.0-test'}, glibc: '2.35',
+    }},
+    repeatArchives: [
+      {file: 'libc6.deb', sha256: 'd'.repeat(64)}, {file: 'libc6-dev.deb', sha256: 'e'.repeat(64)},
+      {file: 'libgcc-s1.deb', sha256: 'f'.repeat(64)},
+    ],
+    evidence: ({archiveHash, parallelChecks}) => ({debian: {
+      architecture: 'x64', glibc: '2.31', rustAvailable: false, network: 'isolated namespace', kernel: '6.8.0-test',
+      checks: {'installed-package': {status: 0}, 'installed-parallel': {status: 0}, 'installed-standalone': {status: 0}},
+      cliChecks: Object.fromEntries(Array.from({length: 85}, (_, index) => [`scenario-${index}`, {status: 0}])),
+      parallelChecks,
+      standaloneCliScenarios: 85,
+      standaloneParallelChecks: parallelChecks,
+      tarballSha256: archiveHash, standaloneArchiveSha256: archiveHash,
+    }}),
+    failures: [
+      [({evidence}) => { delete evidence.preflight.environment.glibc; }, /repeat pack reproducibility proof failed/],
+      [({evidence}) => { delete evidence.packed.binaryBytes; }, /package binary metadata missing/],
+      [({evidence}) => { evidence.standalone.checks['archive-list'].status = 1; }, /standalone archive-list check failed/],
+      [({evidence}) => { evidence.debian = null; }, /Debian 11 result missing/],
+      [({evidence}) => { evidence.debian.architecture = 'arm64'; }, /Debian proof architecture mismatch/],
+      [({evidence}) => { evidence.debian.glibc = '2.36'; }, /Debian proof did not run with glibc 2\.31/],
+      [({evidence}) => { evidence.debian.rustAvailable = true; }, /Debian proof exposed a Rust toolchain/],
+      [({evidence}) => { evidence.debian.network = 'host'; }, /Debian proof network isolation missing/],
+      [({evidence}) => { evidence.debian.kernel = '6.7.0-test'; }, /below Linux 6\.8/],
+      [({evidence}) => { evidence.debian.kernel = '6.9.0-test'; }, /Debian proof kernel differs from native preflight/],
+      [({evidence}) => { evidence.debian.checks['installed-standalone'].status = 1; }, /Debian installed-standalone check failed/],
+      [({evidence}) => { evidence.debian.cliChecks = {}; }, /Debian npm proof did not retain 85 CLI scenarios/],
+      [({evidence}) => { evidence.debian.parallelChecks = {}; }, /Debian npm proof did not retain 11 parallel controls/],
+      [({evidence}) => { evidence.debian.standaloneCliScenarios = 82; }, /Debian standalone proof did not retain 85 CLI scenarios/],
+      [({evidence}) => { evidence.debian.standaloneParallelChecks = {}; }, /Debian standalone proof did not retain 11 parallel controls/],
+      [({evidence}) => { evidence.debian.tarballSha256 = 'd'.repeat(64); }, /Debian npm archive hash differs from retained archive/],
+      [({evidence}) => { evidence.debian.standaloneArchiveSha256 = 'd'.repeat(64); }, /Debian standalone archive hash differs from retained archive/],
+    ],
+    also: ({debian}) => {
+      assert.equal(cliScenarios(debian.cliChecks), 85);
+      assert.equal(Object.keys(statuses(debian.cliChecks)).length, 85);
+    },
+  },
+});

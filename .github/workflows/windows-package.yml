@@ -42,6 +42,7 @@ on:
       - benchmarks/proofs/package.json
       - benchmarks/proofs/package-lock.json
       - benchmarks/proofs/windows-package-*.mjs
+      - benchmarks/proofs/preflight-probes.mjs
       - benchmarks/proofs/windows-runtime-cli.mjs
       - packaging/**
       - docs/windows-package.md
@@ -87,6 +88,7 @@ on:
       - benchmarks/proofs/package.json
       - benchmarks/proofs/package-lock.json
       - benchmarks/proofs/windows-package-*.mjs
+      - benchmarks/proofs/preflight-probes.mjs
       - benchmarks/proofs/windows-runtime-cli.mjs
       - packaging/**
       - docs/windows-package.md

@@ -59,6 +59,7 @@ jobs:
           node benchmarks/proofs/linux-arm64-preflight.mjs --output work/arm64/preflight.json
       - name: Check proof failure reporting
         run: |
+          node benchmarks/proofs/linux-arm64-preflight.mjs --self-check
           node benchmarks/proofs/linux-arm64-summary.mjs --self-check
           node packaging/repeat-pack-failure-check.mjs
           node benchmarks/proofs/npm-package-readiness-check.mjs
