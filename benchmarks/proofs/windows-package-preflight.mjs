@@ -5,10 +5,11 @@ import {arch, release, version as osVersion} from 'node:os';
 import {basename, join} from 'node:path';
 import {publicProbe} from './preflight-probes.mjs';
 import {npmCommand} from '../../packaging/npm.mjs';
+import {nodeVersion, rustVersion} from '../../packaging/toolchain.mjs';
 
 const expected = {
-  node:'v24.20.0',
-  rust:'1.98.1',
+  node:`v${nodeVersion}`,
+  rust:rustVersion,
   rustHost:'x86_64-pc-windows-msvc',
   kernelBuild:20348,
 };
@@ -129,7 +130,7 @@ function collect() {
     kind:'seshat-windows-package-preflight',
     capturedAt:new Date().toISOString(),
     candidate:{runner:'windows-2022', os:'Windows Server 2022', kernelBuild:expected.kernelBuild,
-      node:'24.20.0', rust:'1.98.1', target:'x86_64-pc-windows-msvc', cpu:'x64', crtStatic:true},
+      node:nodeVersion, rust:rustVersion, target:'x86_64-pc-windows-msvc', cpu:'x64', crtStatic:true},
     environment:{
       platform:process.platform,
       os:{release:release(), version:osVersion(), kernelBuild:kernelBuild(release())},

@@ -6,6 +6,7 @@ import {mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync} from 'nod
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {cliScenarioCount, parallelControlCount} from './release-consumer-summary.mjs';
+import {nodeVersion} from '../../packaging/toolchain.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 assert.equal(process.platform,'linux'); assert.equal(process.arch,'x64');
@@ -24,7 +25,7 @@ const inputs = [
   {file:'rootfs.tar.gz',sha256:'94b0efe6d4f788b1b894c04a6c6885d53a41bcd0b85757fffacd2bc4de142847',
     url:'https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/bae6d64d90b4068b09ff9d8b564c2773ef5d8d83/bullseye/oci/blobs/rootfs.tar.gz'},
   {file:'node.tar.xz',sha256:'2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2',
-    url:'https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz'},
+    url:`https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-linux-x64.tar.xz`},
 ];
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 for (const input of inputs) assert.equal(hash(readFileSync(join(archives,input.file))),input.sha256,input.file);
@@ -69,7 +70,7 @@ function run(name,command,args,env=process.env,timeout=300000) {
 }
 const os=readFileSync('/etc/os-release','utf8');
 assert.match(os,/^VERSION_ID="11"$/m);
-assert.equal(process.version,'v24.20.0'); assert.equal(process.arch,'x64');
+assert.equal(process.version,'v${nodeVersion}'); assert.equal(process.arch,'x64');
 assert.equal(process.report.getReport().header.glibcVersionRuntime,'2.31');
 for(const command of ['cargo','rustc']) assert.equal(spawnSync(command,['--version']).error?.code,'ENOENT');
 const npm=run('npm-version','npm',['--version']).trim();

@@ -1,0 +1,6 @@
+# The project's Rust toolchain; workflows install it with `rustup toolchain install`.
+# Jobs add the components and cross targets they need: rustup downloads anything
+# listed here into every checkout that runs cargo.
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"

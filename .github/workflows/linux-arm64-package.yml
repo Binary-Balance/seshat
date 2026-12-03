@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/linux-arm64-package.yml
+      - .node-version
+      - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**
       - packages/**
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/linux-arm64-package.yml
+      - .node-version
+      - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**
       - packages/**
@@ -46,11 +50,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Set up Rust
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --no-self-update
-          rustup default 1.98.1
+          rustup toolchain install --no-self-update
           rustc -vV
           test "$(rustc -vV | sed -n 's/^host: //p')" = aarch64-unknown-linux-gnu
       - name: Capture native preflight
@@ -250,11 +253,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Set up Rust
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --no-self-update
-          rustup default 1.98.1
+          rustup toolchain install --no-self-update
       - name: Fetch locked dependencies
         run: |
           npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund

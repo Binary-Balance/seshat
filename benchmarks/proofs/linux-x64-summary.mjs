@@ -4,6 +4,7 @@ import {
   runSummary,
 } from './unix-package-summary.mjs';
 import {cliScenarioCount, parallelControlCount} from './release-consumer-summary.mjs';
+import {nodeVersion, rustVersion} from '../../packaging/toolchain.mjs';
 
 // The Debian proof records its CLI scenarios as one entry each, with no `checks` wrapper.
 const cliScenarios = value => {
@@ -93,8 +94,8 @@ runSummary({
       native: preflight?.environment?.kernel?.release ?? null,
       debian: debian?.kernel ?? null,
     },
-    node: '24.20.0',
-    rust: '1.98.1',
+    node: nodeVersion,
+    rust: rustVersion,
     architecture: 'x86_64',
     elfMachine: 62,
     glibcFloor: '2.31',

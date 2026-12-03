@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs';
 import {release} from 'node:os';
 import {firstLine, probe, publicProbe} from './preflight-probes.mjs';
 import {option, provenance, runPreflight, runnerImage, rustInfo} from './unix-preflight.mjs';
+import {nodeVersion, rustVersion as expectedRust} from '../../packaging/toolchain.mjs';
 
-const expectedNode = 'v24.20.0';
-const expectedRust = '1.98.1';
+const expectedNode = `v${nodeVersion}`;
 const expectedDeploymentTarget = '15.0';
 
 function translatedProbe() {
@@ -47,7 +47,7 @@ function collect({cpu, target, runner}) {
     schemaVersion: 1,
     kind: `seshat-macos-${cpu}-preflight`,
     capturedAt: new Date().toISOString(),
-    candidate: {runner, os: 'macOS 15', cpu, target, node: '24.20.0', deploymentTarget},
+    candidate: {runner, os: 'macOS 15', cpu, target, node: nodeVersion, deploymentTarget},
     environment: {
       platform: process.platform,
       os: {productVersion},

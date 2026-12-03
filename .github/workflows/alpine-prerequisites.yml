@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/alpine-prerequisites.yml
+      - .node-version
+      - rust-toolchain.toml
       - benchmarks/proofs/alpine-prerequisites.sh
       - docs/alpine-prerequisites.md
       - packaging/**
@@ -61,14 +63,15 @@ jobs:
               apk add --no-cache bash binutils build-base curl git procps python3 xz
               # The mounted checkout belongs to the host runner, not container root.
               git config --global --add safe.directory /workspace
+              node_version=$(cat .node-version)
               curl --fail --location --max-time 120 --retry 3 \
-                "https://unofficial-builds.nodejs.org/download/release/v24.20.0/node-v24.20.0-linux-$1-musl.tar.xz" \
+                "https://unofficial-builds.nodejs.org/download/release/v$node_version/node-v$node_version-linux-$1-musl.tar.xz" \
                 -o /tmp/node.tar.xz
               echo "$2  /tmp/node.tar.xz" | sha256sum -c -
               mkdir /opt/node
               tar -xJf /tmp/node.tar.xz --strip-components=1 -C /opt/node
               export PATH="/opt/node/bin:$PATH"
-              test "$(node --version)" = v24.20.0
+              test "$(node --version)" = "v$node_version"
               bash benchmarks/proofs/alpine-prerequisites.sh "$1"
             ' sh "$PROOF_ARCH" "$NODE_SHA256"
       - name: Return generated files to the runner

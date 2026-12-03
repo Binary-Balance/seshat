@@ -24,7 +24,8 @@ Consumers need no Rust toolchain. The user-facing entry package owns the npm
 `.bin\seshat.cmd` launcher and selects this payload.
 
 Build and verify from a clean Windows Server 2022 runner after installing the
-locked proof dependencies and Rust 1.98.1:
+locked proof dependencies and the Rust toolchain from
+[`rust-toolchain.toml`](../rust-toolchain.toml):
 
 ```powershell
 node packaging/pack.mjs --native-windows

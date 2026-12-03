@@ -55,8 +55,9 @@ It writes a portable JSON report and uploads it even when validation fails.
 The script fails explicitly for a non-Linux host, a non-ARM64 process or
 `uname`, a non-Ubuntu 22.04 userspace, glibc other than 2.35, Node other than
 24.20.0, unavailable `kill`, or a Rust host other than
-`aarch64-unknown-linux-gnu`. Missing Rust is recorded as unavailable and is not
-installed by this check.
+`aarch64-unknown-linux-gnu`. Rust is recorded as unavailable when the image
+lacks the toolchain that [`rust-toolchain.toml`](../rust-toolchain.toml) names;
+this check does not install it.
 
 Run the validation branches locally without a framework or dependency install:
 

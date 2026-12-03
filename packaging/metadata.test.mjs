@@ -11,6 +11,7 @@ import {muslNotices, staticMuslElf} from './musl.mjs';
 import {packageVersion, windowsSdkInfo} from './metadata.mjs';
 import {assertArchiveExecutable} from './npm.mjs';
 import {nativeTargets} from './targets.mjs';
+import {nodeVersion, rustVersion} from './toolchain.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repository = {type: 'git', url: 'git+https://github.com/Binary-Balance/seshat.git'};
@@ -29,6 +30,11 @@ test('package version belongs to [package], regardless of dependency ordering', 
     '[package]\nversion.workspace = true\n' + dependency]) {
     assert.throws(() => packageVersion(manifest), /missing \[package\]|declare a literal version/);
   }
+});
+
+test('the toolchain files pin exact Node and Rust versions', () => {
+  assert.match(nodeVersion, /^\d+\.\d+\.\d+$/);
+  assert.match(rustVersion, /^\d+\.\d+\.\d+$/);
 });
 
 test('the standalone launcher selects the same native packages as packaging', () => {

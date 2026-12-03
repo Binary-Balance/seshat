@@ -30,7 +30,8 @@ full command would pass. It must not trigger a full-command retry. With
 deadline counts and the run completes. Linux x64 and Windows runtime CI also
 run this control.
 
-Requirements: Linux x64 or Windows x64, Node 24, npm and Rust 1.98.1. Linux
+Requirements: Linux x64 or Windows x64, Node 24, npm and the Rust toolchain
+named in [`rust-toolchain.toml`](../../rust-toolchain.toml). Linux
 requires a `kill` executable that supports process-group IDs; Windows runtime
 proofs require the checked native symlink and junction capabilities on the
 Windows Server 2022 runner. The recorded run used Node 24.20.0. Dependencies
@@ -620,7 +621,8 @@ archives once; the proof verifies their pinned SHA-256 hashes before extraction:
 
 ```sh
 curl --max-time 120 -fSL https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/bae6d64d90b4068b09ff9d8b564c2773ef5d8d83/bullseye/oci/blobs/rootfs.tar.gz -o work/debian11-inputs/rootfs.tar.gz
-curl --max-time 120 -fSL https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz -o work/debian11-inputs/node.tar.xz
+node_version="$(cat .node-version)"
+curl --max-time 120 -fSL "https://nodejs.org/dist/v$node_version/node-v$node_version-linux-x64.tar.xz" -o work/debian11-inputs/node.tar.xz
 SESHAT_PACK_RESULT=work/debian11-inputs/package-result.json node packaging/pack.mjs work/debian11-inputs
 cp "$(node --input-type=module -e 'import {readFileSync} from "node:fs"; console.log(JSON.parse(readFileSync("work/debian11-inputs/package-result.json")).standalone.path);')" \
   work/debian11-standalone.tar.gz

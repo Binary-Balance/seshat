@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/linux-arm64-preflight.yml
+      - .node-version
+      - rust-toolchain.toml
+      - packaging/toolchain.mjs
       - benchmarks/proofs/linux-arm64-preflight.mjs
       - benchmarks/proofs/unix-preflight.mjs
       - benchmarks/proofs/preflight-probes.mjs
@@ -12,6 +15,9 @@ on:
     branches: [main]
     paths:
       - .github/workflows/linux-arm64-preflight.yml
+      - .node-version
+      - rust-toolchain.toml
+      - packaging/toolchain.mjs
       - benchmarks/proofs/linux-arm64-preflight.mjs
       - benchmarks/proofs/unix-preflight.mjs
       - benchmarks/proofs/preflight-probes.mjs
@@ -38,8 +44,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Run environment preflight
+        env:
+          # Without this, the rustc probe would install the toolchain rust-toolchain.toml names.
+          RUSTUP_AUTO_INSTALL: '0'
         run: node benchmarks/proofs/linux-arm64-preflight.mjs --output linux-arm64-preflight.json
       - name: Upload preflight report
         if: always()

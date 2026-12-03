@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/windows-runtime.yml
+      - .node-version
+      - rust-toolchain.toml
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - crates/seshat/src/**
@@ -27,10 +29,13 @@ on:
       - benchmarks/proofs/liveness.mjs
       - benchmarks/proofs/collect-node.mjs
       - packaging/npm.mjs
+      - packaging/toolchain.mjs
   push:
     branches: [main]
     paths:
       - .github/workflows/windows-runtime.yml
+      - .node-version
+      - rust-toolchain.toml
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - crates/seshat/src/**
@@ -54,6 +59,7 @@ on:
       - benchmarks/proofs/liveness.mjs
       - benchmarks/proofs/collect-node.mjs
       - packaging/npm.mjs
+      - packaging/toolchain.mjs
   workflow_dispatch:
 
 # Supersede older PR checks; keep each push and manual evidence run.
@@ -78,13 +84,11 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
-      - name: Set up Rust 1.98.1
+          node-version-file: .node-version
+      - name: Set up Rust
         shell: pwsh
         run: |
-          rustup toolchain install 1.98.1-x86_64-pc-windows-msvc --profile minimal --no-self-update
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          rustup default 1.98.1-x86_64-pc-windows-msvc
+          rustup toolchain install --no-self-update
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustc -vV
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

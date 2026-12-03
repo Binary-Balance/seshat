@@ -7,6 +7,7 @@ import {
   brokenReleaseNpmCases, cliScenarioCount, environmentNames, parallelControlCount, runnerCases, selfCheckPublicExamples,
   selfCheckReleaseChecks, unnamedReleaseNpmFailures, validatePublicExamples, validateReleaseNpm,
 } from './release-consumer-summary.mjs';
+import {nodeVersion, rustVersion} from '../../packaging/toolchain.mjs';
 
 const selfCheckMode = process.argv[2] === '--self-check';
 assert.ok(selfCheckMode || process.argv.length === 3,
@@ -27,18 +28,18 @@ function validatePreflight(value, fail, artifactDirectory = null) {
   const sdk = environment?.toolchain?.sdk;
   if (!isCommit(value?.provenance?.sourceCommit)) fail('preflight source commit is missing');
   if (!candidate || candidate.runner !== 'windows-2022' || candidate.os !== 'Windows Server 2022' ||
-      candidate.kernelBuild !== 20348 || candidate.node !== '24.20.0' || candidate.rust !== '1.98.1' ||
+      candidate.kernelBuild !== 20348 || candidate.node !== nodeVersion || candidate.rust !== rustVersion ||
       candidate.target !== 'x86_64-pc-windows-msvc' || candidate.cpu !== 'x64' || candidate.crtStatic !== true) {
     fail('preflight candidate does not describe the Windows Server 2022 x64 target');
   }
   if (!environment || environment.platform !== 'win32' || environment.architecture?.node !== 'x64' ||
       environment.architecture?.os !== 'x64' || environment.os?.kernelBuild !== 20348 ||
-      !environment.os?.release || !environment.os?.version || environment.node?.version !== 'v24.20.0' ||
+      !environment.os?.release || !environment.os?.version || environment.node?.version !== `v${nodeVersion}` ||
       !environment.npm?.available || !environment.npm.version || runner?.label !== 'windows-2022' || runner?.os !== 'Windows') {
     fail('preflight environment does not describe the Windows Server 2022 x64 runner');
   }
-  if (!rust?.rustc?.available || !rust.rustc.version?.startsWith('rustc 1.98.1') ||
-      !rust.cargo?.available || !rust.cargo.version?.startsWith('cargo 1.98.1') || rust.host !== 'x86_64-pc-windows-msvc') {
+  if (!rust?.rustc?.available || !rust.rustc.version?.startsWith(`rustc ${rustVersion}`) ||
+      !rust.cargo?.available || !rust.cargo.version?.startsWith(`cargo ${rustVersion}`) || rust.host !== 'x86_64-pc-windows-msvc') {
     fail('preflight Rust/Cargo provenance is incomplete');
   }
   if (!environment.toolchain?.msvc?.available || !environment.toolchain.msvc.version ||
@@ -227,13 +228,13 @@ function selfCheck() {
   const archiveHash = 'd'.repeat(64);
   const packed = {version:'0.2.0', binary:binaryHash, binaryBytes:1, binaryName:'seshat.exe', tarballSha256:archiveHash, standalone:{sha256:archiveHash, bytes:1}};
   const repeat = {schemaVersion:1, sourceCommit, host:{platform:'win32', arch:'x64', windows:{platform:'win32', architecture:'x64', release:'10.0.20348', version:'Windows Server 2022 Datacenter', runner:'Windows'}, glibc:null},
-    toolchain:{node:'v24.20.0', npm:'11.0.0', rustc:'rustc 1.98.1', cargo:'cargo 1.98.1', msvc:{version:'cl'}, linker:{version:'link'}, sdk:{version:'sdk'}}, input:{mode:'--native-windows', archives:[]}, validation:{passed:true, reason:'self-check'}, runs:[
+    toolchain:{node:`v${nodeVersion}`, npm:'11.0.0', rustc:`rustc ${rustVersion}`, cargo:`cargo ${rustVersion}`, msvc:{version:'cl'}, linker:{version:'link'}, sdk:{version:'sdk'}}, input:{mode:'--native-windows', archives:[]}, validation:{passed:true, reason:'self-check'}, runs:[
     {binary:{sha256:binaryHash, bytes:1}, build:{sha256:buildHash, bytes:1}, npmArchive:{sha256:archiveHash, bytes:1}, standaloneArchive:{sha256:archiveHash, bytes:1}, files:packageFiles},
     {binary:{sha256:binaryHash, bytes:1}, build:{sha256:buildHash, bytes:1}, npmArchive:{sha256:archiveHash, bytes:1}, standaloneArchive:{sha256:archiveHash, bytes:1}, files:packageFiles},
   ], comparisons:Object.fromEntries(['binary', 'build', 'npmArchive', 'standaloneArchive'].map(name => [name, {hash:true, bytes:true, passed:true}]))};
   const install = {sourceCommit, nativeBinOmitted:true, buildSha256:buildHash, tarball:{sha256:archiveHash, bytes:1}, standaloneArchive:{sha256:archiveHash, bytes:1}, binary:{sha256:binaryHash, bytes:1},
     build:{binarySha256:binaryHash, binaryBytes:1, target:'x86_64-pc-windows-msvc', peMachine:'0x8664', peFormat:'PE32+', crtStatic:true,
-      sourceCommit, rust:'rustc 1.98.1', cargo:'cargo 1.98.1', msvc:{available:true, version:'cl'}, linker:{available:true, version:'link'}, sdk:{version:'sdk'},
+      sourceCommit, rust:`rustc ${rustVersion}`, cargo:`cargo ${rustVersion}`, msvc:{available:true, version:'cl'}, linker:{available:true, version:'link'}, sdk:{version:'sdk'},
       os:{platform:'win32', architecture:'x64', release:'10.0.20348', version:'Windows Server 2022 Datacenter', runner:'Windows'},
       rustflags:['-C target-feature=+crt-static'], imports:['KERNEL32.dll']},
     noConsumingRust:{environmentUnset:['CARGO_HOME', 'RUSTUP_HOME', 'CARGO_TARGET_DIR', 'RUSTC_WRAPPER', 'CARGO_BUILD_RUSTC', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTUP_TOOLCHAIN'],
@@ -251,9 +252,9 @@ function selfCheck() {
     nativeNotices:{hasCopyright:true, hasUnlicense:true}, checks:releaseChecks,
   };
   const publicExamples = selfCheckPublicExamples('windows-npm-shim');
-  const base = {preflight:{validation:{passed:true}, provenance:{sourceCommit}, candidate:{runner:'windows-2022', os:'Windows Server 2022', kernelBuild:20348, node:'24.20.0', rust:'1.98.1', target:'x86_64-pc-windows-msvc', cpu:'x64', crtStatic:true}, environment:{
-      platform:'win32', architecture:{node:'x64', os:'x64'}, os:{kernelBuild:20348, release:'10.0.20348', version:'Windows Server 2022 Datacenter'}, node:{version:'v24.20.0'}, npm:{available:true, version:'11.0.0'},
-      runnerImage:{label:'windows-2022', os:'Windows'}, toolchain:{rust:{rustc:{available:true, version:'rustc 1.98.1'}, cargo:{available:true, version:'cargo 1.98.1'}, host:'x86_64-pc-windows-msvc'}, msvc:{available:true, version:'cl'}, linker:{available:true, version:'link'}, sdk:{version:'sdk'}, visualStudio:{available:true, edition:'Enterprise', productVersion:'17.14.20', toolset:'14.44.35207'}}, shell:{systemRoot:'C:', comspec:'C:'}},
+  const base = {preflight:{validation:{passed:true}, provenance:{sourceCommit}, candidate:{runner:'windows-2022', os:'Windows Server 2022', kernelBuild:20348, node:nodeVersion, rust:rustVersion, target:'x86_64-pc-windows-msvc', cpu:'x64', crtStatic:true}, environment:{
+      platform:'win32', architecture:{node:'x64', os:'x64'}, os:{kernelBuild:20348, release:'10.0.20348', version:'Windows Server 2022 Datacenter'}, node:{version:`v${nodeVersion}`}, npm:{available:true, version:'11.0.0'},
+      runnerImage:{label:'windows-2022', os:'Windows'}, toolchain:{rust:{rustc:{available:true, version:`rustc ${rustVersion}`}, cargo:{available:true, version:`cargo ${rustVersion}`}, host:'x86_64-pc-windows-msvc'}, msvc:{available:true, version:'cl'}, linker:{available:true, version:'link'}, sdk:{version:'sdk'}, visualStudio:{available:true, edition:'Enterprise', productVersion:'17.14.20', toolset:'14.44.35207'}}, shell:{systemRoot:'C:', comspec:'C:'}},
     }, packed:{...packed, files:packageFiles.map(path => ({path}))}, repeat, install, runtime, releaseNpm, publicExamples};
   assert.deepEqual(validate(base).failures, []);
   const sharedCli = Object.fromEntries(Array.from({length: cliScenarioCount}, (_, index) => [`scenario-${index}`, {}]));
@@ -340,8 +341,8 @@ if (selfCheckMode) {
     runner:'windows-2022',
     os:'Windows Server 2022',
     kernelBuild:preflight?.environment?.os?.kernelBuild ?? null,
-    node:'24.20.0',
-    rust:'1.98.1',
+    node:nodeVersion,
+    rust:rustVersion,
     architecture:'x64',
     target:'x86_64-pc-windows-msvc',
     peMachine:'0x8664',

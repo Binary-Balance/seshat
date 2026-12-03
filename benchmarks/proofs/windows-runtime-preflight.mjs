@@ -12,13 +12,14 @@ import {
 import {basename, dirname, join} from 'node:path';
 import {arch, release, tmpdir, version} from 'node:os';
 import {probe, publicProbe} from './preflight-probes.mjs';
+import {nodeVersion, rustVersion} from '../../packaging/toolchain.mjs';
 
 const expected = {
-  node: 'v24.20.0',
+  node: `v${nodeVersion}`,
   architecture: 'x64',
   runnerOs: 'Windows',
   kernelBuild: 20348,
-  rustVersion: '1.98.1',
+  rustVersion,
   rustHost: 'x86_64-pc-windows-msvc',
 };
 
@@ -114,8 +115,8 @@ function collect() {
     candidate: {
       runner: 'windows-2022',
       userspace: 'Windows Server 2022 / kernel build 20348',
-      node: '24.20.0',
-      rust: '1.98.1 / x86_64-pc-windows-msvc',
+      node: nodeVersion,
+      rust: `${rustVersion} / ${expected.rustHost}`,
     },
     environment: {
       platform: process.platform,
@@ -186,9 +187,9 @@ function selfCheck() {
       platform: 'win32',
       os: {kernelBuild: 20348},
       architecture: {node: 'x64', os: 'x64'},
-      node: {version: 'v24.20.0'},
+      node: {version: expected.node},
       toolchain: {
-        rust: {rustc: {available: true}, cargo: {available: true}, version: '1.98.1', host: 'x86_64-pc-windows-msvc'},
+        rust: {rustc: {available: true}, cargo: {available: true}, version: rustVersion, host: expected.rustHost},
         commands: {
           commandShell: {available: true}, node: {available: true}, npm: {available: true},
           rustc: {available: true}, cargo: {available: true},

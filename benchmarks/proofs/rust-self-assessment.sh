@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 assessment_run=$(realpath -m "${1:-work/rust-self-assessment-$(date -u +%Y%m%dT%H%M%SZ)}")
-test "$(rustc --version | cut -d ' ' -f 2)" = 1.98.1
+test "$(rustc --version | cut -d ' ' -f 2)" = "$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)"
 test "$(cargo llvm-cov --version)" = 'cargo-llvm-cov 0.9.1'
 test "$(cargo crap --version)" = 'cargo-crap 0.9.0'
 test "$(cargo mutants --version)" = 'cargo-mutants 27.1.0'

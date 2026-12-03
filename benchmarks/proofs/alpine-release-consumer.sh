@@ -11,8 +11,9 @@ if command -v rustc || command -v cargo; then
   exit 2
 fi
 git config --global --add safe.directory /workspace
+node_version=$(cat .node-version)
 curl --fail --location --max-time 120 --retry 3 \
-  "https://unofficial-builds.nodejs.org/download/release/v24.20.0/node-v24.20.0-linux-${arch}-musl.tar.xz" \
+  "https://unofficial-builds.nodejs.org/download/release/v${node_version}/node-v${node_version}-linux-${arch}-musl.tar.xz" \
   -o /tmp/node.tar.xz
 echo "$node_sha256  /tmp/node.tar.xz" | sha256sum -c -
 mkdir /opt/node
@@ -23,7 +24,8 @@ node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {validateHost} from './benchmarks/proofs/registry-install.mjs';
-assert.equal(process.version, 'v24.20.0');
+import {nodeVersion} from './packaging/toolchain.mjs';
+assert.equal(process.version, `v${nodeVersion}`);
 assert.equal(execFileSync('npm', ['--version'], {encoding:'utf8'}).trim(), '11.19.0');
 validateHost(process.env.SESHAT_TARGET);
 NODE
