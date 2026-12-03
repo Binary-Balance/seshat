@@ -14,7 +14,7 @@ const checks = {
     ['cargo', 'test', '--locked', ...manifest],
   ],
   // Patterns pick up new test files; each file runs in its own process.
-  js: [[process.execPath, '--test', 'benchmarks/proofs/*.test.{mjs,cjs}', 'packaging/*.test.mjs']],
+  js: [[process.execPath, '--test', 'benchmarks/proofs/*.test.{mjs,cjs}', 'packaging/*.test.{mjs,cjs}']],
 };
 
 const selected = process.argv.slice(2);
