@@ -5,6 +5,7 @@ import {dirname, join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {runInNewContext} from 'node:vm';
 import {createHash} from 'node:crypto';
 import {loadRuntimeNoticeAssets, renderRuntimeNotice} from './runtime-notice-check.mjs';
 import {muslNotices, staticMuslElf} from './musl.mjs';
@@ -39,8 +40,10 @@ test('the toolchain files pin exact Node and Rust versions', () => {
 
 test('the standalone launcher selects the same native packages as packaging', () => {
   const launcher = readFileSync(join(repo, 'packages/seshat/bin/seshat.mjs'), 'utf8');
-  const rows = [...launcher.matchAll(/^  '([^']+)': \{name: '([^']+)', executable: '([^']+)'\},$/gm)]
-    .map(([, key, packageName, executable]) => ({key, packageName, executable}));
+  // Evaluate the targets literal rather than match its layout, which Prettier owns.
+  const literal = launcher.match(/^const targets = (\{.*?^\});$/ms)[1];
+  const rows = Object.entries(runInNewContext(`(${literal})`))
+    .map(([key, {name: packageName, executable}]) => ({key, packageName, executable}));
   assert.deepEqual(rows, nativeTargets.map(({key, packageName, executable}) => ({key, packageName, executable})));
 });
 
