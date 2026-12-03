@@ -6,7 +6,8 @@ parser, and a native Rust/Oxc implementation.
 
 ## Reproduce
 
-Requirements: Linux, Node 24, npm, and Rust 1.98.1 or a compatible newer toolchain.
+Requirements: Linux, Node 24, npm, and the Rust toolchain named in
+[`rust-toolchain.toml`](../rust-toolchain.toml).
 The Rust memory probe uses `/proc/self/status`.
 
 From the repository root:

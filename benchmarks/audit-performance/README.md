@@ -7,7 +7,8 @@ and thin LTO, and runs the existing implementation through those probes. The
 extra modules compile only in the test executable. No private API is made public.
 
 Install the dependencies described in [the proof instructions](../proofs/README.md),
-then run from the repository root with Rust 1.98.1 and Node 24 on `PATH`:
+then run from the repository root with the Rust toolchain from
+[`rust-toolchain.toml`](../../rust-toolchain.toml) and Node 24 on `PATH`:
 
 ```sh
 python3 benchmarks/audit-performance/run.py \

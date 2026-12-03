@@ -3,6 +3,7 @@ import {
   checkNpm, checkPackageArchives, checkPackageHashes, checkPreflight, checkRepeatPack, checkRunners, checkStandalone,
   checkStandaloneMatchesPackage, lifecycleCleanup, runSummary,
 } from './unix-package-summary.mjs';
+import {nodeVersion, rustVersion} from '../../packaging/toolchain.mjs';
 
 runSummary({
   script: 'linux-arm64-summary.mjs',
@@ -30,8 +31,8 @@ runSummary({
     sourceCommit: parts.sourceCommit,
     runner: 'ubuntu-22.04-arm',
     userspace: 'Ubuntu 22.04 / glibc 2.35',
-    node: '24.20.0',
-    rust: '1.98.1',
+    node: nodeVersion,
+    rust: rustVersion,
     architecture: 'aarch64',
     preflight: parts.preflight,
     artifacts: parts.artifacts,

@@ -5,13 +5,14 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
+import {rustVersion} from '../../packaging/toolchain.mjs';
 
 test('collector preserves old evidence and stops on a failed baseline', {skip: process.platform !== 'linux'}, () => {
   const root = mkdtempSync(join(tmpdir(), 'seshat-self-assessment-'));
   try {
     const bin = join(root, 'bin');
     mkdirSync(bin);
-    writeFileSync(join(bin, 'rustc'), '#!/bin/sh\necho "rustc 1.98.1 (fixture)"\n', {mode: 0o755});
+    writeFileSync(join(bin, 'rustc'), `#!/bin/sh\necho "rustc ${rustVersion} (fixture)"\n`, {mode: 0o755});
     writeFileSync(join(bin, 'cargo'), `#!/bin/sh
 case "$1 $2" in
   'llvm-cov --version') echo 'cargo-llvm-cov 0.9.1';;

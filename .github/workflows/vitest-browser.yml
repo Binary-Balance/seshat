@@ -8,6 +8,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/vitest-browser.yml
+      - .node-version
+      - rust-toolchain.toml
       - benchmarks/proofs/vitest-browser-*.mjs
       - benchmarks/proofs/vitest-reporter.mjs
       - benchmarks/proofs/process.mjs
@@ -17,6 +19,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/vitest-browser.yml
+      - .node-version
+      - rust-toolchain.toml
       - benchmarks/proofs/vitest-browser-*.mjs
       - benchmarks/proofs/vitest-reporter.mjs
       - benchmarks/proofs/process.mjs
@@ -66,11 +70,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Set up Rust
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --no-self-update
-          rustup default 1.98.1
+          rustup toolchain install --no-self-update
       - name: Build CLI
         run: |
           cargo build --release --locked --manifest-path crates/seshat/Cargo.toml \
@@ -130,11 +133,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Set up Rust
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --no-self-update
-          rustup default 1.98.1
+          rustup toolchain install --no-self-update
       - name: Build CLI
         run: cargo build --release --locked --manifest-path crates/seshat/Cargo.toml --bin seshat
       - name: Install fixture with the latest Vitest 5 and both browsers

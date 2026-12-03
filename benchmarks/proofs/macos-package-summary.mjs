@@ -1,6 +1,7 @@
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {failuresOf, validateLifecycle} from './release-consumer-summary.mjs';
+import {nodeVersion, rustVersion} from '../../packaging/toolchain.mjs';
 import {
   checkNpm, checkPackageArchives, checkPackageHashes, checkPreflight, checkRepeatPack, checkRunners, checkStandalone,
   checkStandaloneMatchesPackage, runSummary,
@@ -60,8 +61,8 @@ runSummary({
     os: preflight?.candidate?.os ?? 'macOS 15',
     osVersion: preflight?.environment?.os?.productVersion ?? null,
     architecture: cpuOf(preflight),
-    node: '24.20.0',
-    rust: '1.98.1',
+    node: nodeVersion,
+    rust: rustVersion,
     deploymentTarget: preflight?.environment?.deploymentTarget ?? null,
     sdk: preflight?.environment?.toolchain?.sdk?.version ?? null,
     clang: preflight?.environment?.toolchain?.clang?.version ?? null,

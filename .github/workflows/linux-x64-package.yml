@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/linux-x64-package.yml
+      - .node-version
+      - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**
       - packages/**
@@ -14,6 +16,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/linux-x64-package.yml
+      - .node-version
+      - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**
       - packages/**
@@ -46,12 +50,12 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Set up Rust
         run: |
           set -euo pipefail
-          rustup toolchain install 1.98.1 --profile minimal --component rustfmt --component clippy --no-self-update
-          rustup default 1.98.1
+          rustup toolchain install --no-self-update
+          rustup component add rustfmt clippy
           rustc -vV
           test "$(rustc -vV | sed -n 's/^host: //p')" = x86_64-unknown-linux-gnu
       - name: Capture native preflight
@@ -105,7 +109,8 @@ jobs:
           mkdir -p work/x64/debian11-inputs
           curl --max-time 120 -fSL https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/bae6d64d90b4068b09ff9d8b564c2773ef5d8d83/bullseye/oci/blobs/rootfs.tar.gz \
             -o work/x64/debian11-inputs/rootfs.tar.gz
-          curl --max-time 120 -fSL https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz \
+          node_version=$(cat .node-version)
+          curl --max-time 120 -fSL "https://nodejs.org/dist/v${node_version}/node-v${node_version}-linux-x64.tar.xz" \
             -o work/x64/debian11-inputs/node.tar.xz
           curl --max-time 60 -fSL https://deb.debian.org/debian/pool/main/g/glibc/libc6_2.31-13+deb11u11_amd64.deb \
             -o work/x64/debian11-inputs/libc6.deb
@@ -357,11 +362,10 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Set up Rust
         run: |
-          rustup toolchain install 1.98.1 --profile minimal --no-self-update
-          rustup default 1.98.1
+          rustup toolchain install --no-self-update
       - name: Fetch locked dependencies
         run: |
           npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund

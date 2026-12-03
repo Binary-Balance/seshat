@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/npm-publish.yml
+      - .node-version
       - .github/workflows/release-local-install.yml
       - .github/workflows/release-registry-install.yml
       - benchmarks/proofs/release-archive.mjs
@@ -20,6 +21,7 @@ on:
       - benchmarks/proofs/release-local-archive-stager.test.mjs
       - packaging/npm.mjs
       - packaging/targets.mjs
+      - packaging/toolchain.mjs
       - docs/npm-publishing.md
       - docs/research/release-notice-audit.json
   workflow_dispatch:
@@ -79,7 +81,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
 
       - name: Check focused publication controls
         run: |
@@ -159,7 +161,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
 
       - name: Download validated publication inputs
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4

@@ -18,6 +18,7 @@ import {tmpdir} from 'node:os';
 import {expectedTag, inspectRegistry, validateManifest} from './npm-publishing.mjs';
 import {PACKAGE_ORDER, releasePackages, releaseVersion, hostLibc} from './release-targets.mjs';
 import {npmCommand} from '../../packaging/npm.mjs';
+import {nodeVersion} from '../../packaging/toolchain.mjs';
 
 export const REGISTRY = 'https://registry.npmjs.org/';
 export const ENTRY_PACKAGE = '@binary-balance/seshat';
@@ -285,7 +286,7 @@ if (invoked) {
     assert.ok(coordinate, `audit coordinate is missing: ${targetName}`);
     assert.equal(coordinate.package, target.package);
     assert.equal(coordinate.version, version);
-    assert.equal(process.version, 'v24.20.0');
+    assert.equal(process.version, `v${nodeVersion}`);
     report.host.npm = spawnSync(npm, [...npmArgs, '--version'], {encoding: 'utf8', env}).stdout.trim();
     assert.equal(report.host.npm, '11.19.0');
 

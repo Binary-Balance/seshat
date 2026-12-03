@@ -25,7 +25,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Select the audited target set
         id: targets
         run: |
@@ -74,7 +74,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Check host runtime
         env:
           SESHAT_PLATFORM: ${{ matrix.platform }}
@@ -84,8 +84,9 @@ jobs:
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
           import {execFileSync} from 'node:child_process';
+          import {nodeVersion} from './packaging/toolchain.mjs';
 
-          assert.equal(process.version, 'v24.20.0');
+          assert.equal(process.version, `v${nodeVersion}`);
           const npm = process.platform === 'win32' ? ['npm.cmd', {shell: true}] : ['npm', {}];
           assert.equal(execFileSync(npm[0], ['--version'], {encoding: 'utf8', ...npm[1]}).trim(), '11.19.0');
           assert.equal(process.platform, process.env.SESHAT_PLATFORM);
@@ -175,7 +176,7 @@ jobs:
       - name: Set up host Node.js for read-only staging
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.20.0
+          node-version-file: .node-version
       - name: Download and stage candidate archives
         env:
           GH_TOKEN: ${{ github.token }}

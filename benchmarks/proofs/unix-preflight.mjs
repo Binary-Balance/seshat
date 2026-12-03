@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {release} from 'node:os';
+import {nodeVersion} from '../../packaging/toolchain.mjs';
 import {probe, publicProbe} from './preflight-probes.mjs';
 
 export function option(name) {
@@ -74,7 +75,7 @@ export function runPreflight({label, defaultOutput, collect, validate, selfCheck
   }
 }
 
-const linux = {node: 'v24.20.0', os: {id: 'ubuntu', version: '22.04', codename: 'jammy'}, glibc: '2.35'};
+const linux = {node: `v${nodeVersion}`, os: {id: 'ubuntu', version: '22.04', codename: 'jammy'}, glibc: '2.35'};
 
 function readRelease() {
   try {
@@ -118,7 +119,7 @@ export function linuxPreflight({name, label, runner, architecture, unameMachine,
       schemaVersion: 1,
       kind: `seshat-${name}-preflight`,
       capturedAt: new Date().toISOString(),
-      candidate: {runner, userspace: 'Ubuntu 22.04 / glibc 2.35', ...floorCandidate, node: '24.20.0'},
+      candidate: {runner, userspace: 'Ubuntu 22.04 / glibc 2.35', ...floorCandidate, node: nodeVersion},
       environment: {
         platform: process.platform,
         os: {release: osRelease},
@@ -183,7 +184,7 @@ export function linuxPreflight({name, label, runner, architecture, unameMachine,
       os: {release: {ID: 'ubuntu', VERSION_ID: '22.04', VERSION_CODENAME: 'jammy'}},
       architecture: {node: architecture, unameMachine},
       glibc: '2.35',
-      node: {version: 'v24.20.0'},
+      node: {version: linux.node},
       kill: {available: true},
       toolchain: {rust: {rustc: {available: false}, host: null}},
       ...selfCheck.environment,

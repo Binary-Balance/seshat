@@ -20,9 +20,12 @@ does not establish compiler support. Cargo's
 explains the support declaration and compiler diagnostics.
 
 Use the [build and regression guide](../benchmarks/proofs/README.md) for local
-commands. Existing native package workflows build and test with Rust 1.98.1 on
-the five supported targets. A Windows cross-target compiler check on Linux
-does not replace the native Windows tests.
+commands. [`rust-toolchain.toml`](../rust-toolchain.toml) pins this toolchain,
+so rustup selects it for any Cargo command run in the checkout. The native
+package workflows install it and the Node version in
+[`.node-version`](../.node-version), then build and test on the five supported
+targets. A Windows cross-target compiler check on Linux does not replace the
+native Windows tests.
 
 ## Locked dependencies and updates
 
@@ -112,8 +115,10 @@ bans are not enabled.
 The Linux x64 package workflow installs rustfmt and Clippy for the pinned
 toolchain, then checks formatting and denies default Clippy warnings before
 running the Rust tests. The Windows x64 package workflow runs the same Clippy
-check, because the Linux run never sees code behind `cfg(windows)`. Run the
-same gates locally from the repository root:
+check, because the Linux run never sees code behind `cfg(windows)`. The pinned
+toolchain uses rustup's minimal profile, so add the two tools first with
+`rustup component add rustfmt clippy`. Run the same gates locally from the
+repository root:
 
 ```sh
 cargo fmt --all --manifest-path crates/seshat/Cargo.toml -- --check

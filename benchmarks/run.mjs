@@ -7,6 +7,7 @@ import { performance } from 'node:perf_hooks';
 import os from 'node:os';
 import { createHash } from 'node:crypto';
 import ts from 'typescript';
+import { rustVersion } from '../packaging/toolchain.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '..');
@@ -77,7 +78,7 @@ const counts = projectGolden.reduce((sum, r) => ({functions:sum.functions+r.func
 console.log('Parity passed:',corpus.length,'files',counts);
 if (process.argv.includes('--check')) process.exit(0);
 
-const results = {date:new Date().toISOString(), environment:{node:process.version,typescript:ts.version,oxc:'0.148.0',nodeEntry:'precompiled JavaScript',rust:'1.98.1 release thin-LTO',platform:process.platform,arch:process.arch,cpu:os.cpus()[0].model,cpuCount:os.availableParallelism()},
+const results = {date:new Date().toISOString(), environment:{node:process.version,typescript:ts.version,oxc:'0.148.0',nodeEntry:'precompiled JavaScript',rust:`${rustVersion} release thin-LTO`,platform:process.platform,arch:process.arch,cpu:os.cpus()[0].model,cpuCount:os.availableParallelism()},
   corpus:{files:corpus.length,bytes:corpus.reduce((s,p)=>s+statSync(p).size,0),...counts,sha256:createHash('sha256').update(corpus.map(p=>readFileSync(p)).join('\n')).digest('hex')},
   parity:{fixture:true,corpus:true}, samples:[], mutation:[]};
 const names = Object.keys(engines);
