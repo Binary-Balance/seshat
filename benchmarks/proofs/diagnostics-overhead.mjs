@@ -29,8 +29,10 @@ import {
   writeNodeWorkspace,
 } from './node-workspace-fixture.mjs';
 
+// An import parses as a self-check, which prepares no inputs, work directory or
+// output, so tests can use the helpers without starting a benchmark.
 const cli = parseArgs({
-  args: process.argv.slice(2),
+  args: import.meta.main ? process.argv.slice(2) : ['--self-check'],
   allowPositionals: false,
   options: {
     baseline: {type: 'string'},
@@ -265,8 +267,7 @@ function packageVersion(root, name) {
   return JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')).version;
 }
 
-function installTarball(label, tarball) {
-  const root = join(work, 'install', label);
+export function installTarball(label, tarball, root = join(work, 'install', label)) {
   const consumer = join(root, 'consumer');
   mkdirSync(consumer, {recursive: true});
   const npmEnv = makeNpmEnv(root);
@@ -1733,13 +1734,15 @@ function main() {
   console.log(`Diagnostics overhead evidence: ${output}`);
 }
 
-try {
-  if (selfCheck) {
-    runReleaseSelfCheck();
-    if (switchingMode) runSwitchingSelfCheck();
+if (import.meta.main) {
+  try {
+    if (selfCheck) {
+      runReleaseSelfCheck();
+      if (switchingMode) runSwitchingSelfCheck();
+    }
+    else main();
+  } catch (error) {
+    if (work) console.error(`Diagnostics overhead work retained at ${work}`);
+    throw error;
   }
-  else main();
-} catch (error) {
-  if (work) console.error(`Diagnostics overhead work retained at ${work}`);
-  throw error;
 }

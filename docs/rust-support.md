@@ -113,15 +113,13 @@ explicit in the code. Clippy pedantic/restriction groups and blanket `unwrap`
 bans are not enabled.
 
 The Linux x64 package workflow installs rustfmt and Clippy for the pinned
-toolchain, then checks formatting and denies default Clippy warnings before
-running the Rust tests. The Windows x64 package workflow runs the same Clippy
-check, because the Linux run never sees code behind `cfg(windows)`. The pinned
-toolchain uses rustup's minimal profile, so add the two tools first with
-`rustup component add rustfmt clippy`. Run the same gates locally from the
-repository root:
+toolchain, then runs `node check.mjs`, which checks formatting and denies
+default Clippy warnings before running the Rust tests. The Windows x64 package
+workflow runs the same Clippy check, because the Linux run never sees code
+behind `cfg(windows)`. The pinned toolchain uses rustup's minimal profile, so
+add the two tools first with `rustup component add rustfmt clippy`. Run the
+same Rust gates locally from the repository root:
 
 ```sh
-cargo fmt --all --manifest-path crates/seshat/Cargo.toml -- --check
-cargo clippy --locked --offline --all-targets \
-  --manifest-path crates/seshat/Cargo.toml -- -D warnings
+node check.mjs rust
 ```

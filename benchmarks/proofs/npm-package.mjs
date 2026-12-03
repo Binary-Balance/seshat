@@ -6,6 +6,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {constants} from 'node:os';
 import {alive} from './liveness.mjs';
+import {writeHangingTest} from './hanging-test.mjs';
 import {entryPackages, hostTarget} from './release-targets.mjs';
 import {nativeTargets} from '../../packaging/targets.mjs';
 import {windowsNpmCli} from '../../packaging/npm.mjs';
@@ -567,22 +568,7 @@ mkdirSync(signalProject);
 mkdirSync(signalScratch);
 writeFileSync(join(signalProject, 'package.json'), '{"type":"module"}\n');
 writeFileSync(join(signalProject, 'subject.ts'), 'export const value = (input: number) => input >= 0;\n');
-// Failure cleanup is independent of native supervision and never signals saved PIDs.
-const fixtureCleanup = `setInterval(() => { if (existsSync(${JSON.stringify(signalStop)})) process.exit(0); }, 20); setTimeout(() => process.exit(0), 120_000);`;
-writeFileSync(join(signalProject, 'hang.mjs'), [
-  "import {test} from 'node:test';",
-  "import {spawn} from 'node:child_process';",
-  "import {existsSync, renameSync, writeFileSync} from 'node:fs';",
-  fixtureCleanup,
-  `const descendant = spawn(process.execPath, ['-e', ${JSON.stringify("const {existsSync} = require('node:fs');" + fixtureCleanup)}], {stdio: 'ignore'});`,
-  // The reader polls for existence, so publish only the complete JSON receipt.
-  "test('launcher cancellation', async () => {",
-  `  writeFileSync(${JSON.stringify(signalReady + '.tmp')}, JSON.stringify({cwd: process.cwd(), pid: process.pid, descendant: descendant.pid}));`,
-  `  renameSync(${JSON.stringify(signalReady + '.tmp')}, ${JSON.stringify(signalReady)});`,
-  "  if (process.env.SESHAT_CONSOLE_READY) writeFileSync(process.env.SESHAT_CONSOLE_READY, 'ready\\n');",
-  "  await new Promise(() => {});",
-  "});",
-].join('\n'));
+writeHangingTest(signalProject, signalReady, signalStop);
 const signalConfig = {
   source: {include: ['subject.ts']},
   capture: ['package.json', 'subject.ts', 'hang.mjs'],

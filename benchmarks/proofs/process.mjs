@@ -1,22 +1,24 @@
 // Shared supervision for trusted local proof commands, not a sandbox.
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
-import {delimiter, join} from 'node:path';
+import {delimiter, posix, win32} from 'node:path';
 import {performance} from 'node:perf_hooks';
 
 export const nodeCommand = process.execPath;
 
-export function rustFreeEnvironment() {
-  const env = {...process.env};
+export function rustFreeEnvironment(environment = process.env, platform = process.platform, exists = existsSync) {
+  const platformPath = platform === 'win32' ? win32 : posix;
+  const env = {...environment};
   const rustExecutables = ['cargo', 'cargo.exe', 'cargo.cmd', 'rustc', 'rustc.exe', 'rustc.cmd'];
-  const hasRust = path => rustExecutables.some(name => existsSync(join(path, name)));
+  const hasRust = path => rustExecutables.some(name => exists(platformPath.join(path, name)));
   // process.env ignores Windows key case; its plain-object copy does not.
-  if (process.platform === 'win32') {
+  if (platform === 'win32') {
     for (const key of Object.keys(env)) {
       if (key !== 'PATH' && key.toUpperCase() === 'PATH') delete env[key];
     }
   }
-  env.PATH = (process.env.PATH ?? '').split(delimiter).filter(path => path && !hasRust(path)).join(delimiter);
+  env.PATH = (environment.PATH ?? '').split(platformPath.delimiter)
+    .filter(path => path && !hasRust(path)).join(platformPath.delimiter);
   // Keep removals explicit: runProcess merges this full env over its parent copy.
   for (const name of ['CARGO_HOME', 'RUSTUP_HOME', 'CARGO_TARGET_DIR', 'NODE_OPTIONS', 'SESHAT_MUTANT_ID']) {
     env[name] = undefined;
