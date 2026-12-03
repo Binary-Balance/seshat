@@ -12,7 +12,7 @@ const require = createRequire(import.meta.url);
 const compiler = process.argv[2] || require.resolve('typescript/bin/tsc');
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../..');
-const helper = join(repo, 'crates/seshat/src/execution/project/compiler-strictness.cjs');
+const helper = join(repo, 'crates/seshat/adapters/compiler-strictness.cjs');
 const work = mkdtempSync(join(tmpdir(), 'seshat-inferred-any-cost-'));
 const samples = [];
 try {

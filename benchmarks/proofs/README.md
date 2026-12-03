@@ -1,7 +1,8 @@
 # Bounded Rust architecture proofs
 
 These experiments test coverage attribution and mutation execution. They include
-a release CLI, not a production executor.
+a release CLI, not a production executor. The runner adapters the binary embeds
+live in [`crates/seshat/adapters/`](../../crates/seshat/adapters/).
 The earlier benchmark under `benchmarks/rust/` is unchanged.
 
 ## Run
@@ -1754,8 +1755,8 @@ performance benchmarks.
 adapter being built in #293; browser mode is not yet supported. It runs `check`
 on the self-contained [`fixtures/vitest-browser`](fixtures/vitest-browser)
 project in headless Chromium or Firefox. The project's config loads the embedded
-[`vitest-browser-plugin.mjs`](vitest-browser-plugin.mjs), which adds
-[`vitest-browser-setup.mjs`](vitest-browser-setup.mjs) to the page. The
+[`vitest-browser-plugin.mjs`](../../crates/seshat/adapters/vitest-browser-plugin.mjs), which adds
+[`vitest-browser-setup.mjs`](../../crates/seshat/adapters/vitest-browser-setup.mjs) to the page. The
 [browser proof workflow](../../.github/workflows/vitest-browser.yml) runs it on
 each supported host.
 

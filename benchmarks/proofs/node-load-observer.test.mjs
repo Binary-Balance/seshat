@@ -4,7 +4,7 @@ import test from 'node:test';
 import {pathToFileURL} from 'node:url';
 import {runInNewContext} from 'node:vm';
 
-const source = readFileSync(new URL('./node-load-observer.mjs', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../../crates/seshat/adapters/node-load-observer.mjs', import.meta.url), 'utf8')
   .replace(/^import .*;\r?$/gm, '');
 
 for (const [active, versions] of [

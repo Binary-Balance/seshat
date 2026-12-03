@@ -6,9 +6,10 @@ import {linkSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, w
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import reporter from './node-reporter.mjs';
+import reporter from '../../crates/seshat/adapters/node-reporter.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const adapters = join(here, '../../crates/seshat/adapters');
 const work = mkdtempSync(join(tmpdir(), 'seshat-node-file-coverage-'));
 after(() => rmSync(work, {recursive:true, force:true}));
 const write = (name, contents) => writeFileSync(join(work, name), contents);
@@ -39,8 +40,8 @@ function run(code, {other, options = [], helper = true, selection = '1', istanbu
     SESHAT_TEST_SELECTION:selection, SESHAT_SOURCES:join(work, 'sources.json'),
     SESHAT_COVERAGE_REPORT:join(work, 'coverage.json'),
     SESHAT_NODE_ISTANBUL:istanbul ? '1' : '0',
-    NODE_OPTIONS:[`--import=${pathToFileURL(join(here, 'node-load-observer.mjs')).href}`,
-      ...(helper ? [`--import=${pathToFileURL(join(here, 'node-file-coverage.mjs')).href}`] : [])].join(' ')};
+    NODE_OPTIONS:[`--import=${pathToFileURL(join(adapters, 'node-load-observer.mjs')).href}`,
+      ...(helper ? [`--import=${pathToFileURL(join(adapters, 'node-file-coverage.mjs')).href}`] : [])].join(' ')};
   delete env.SESHAT_NODE_TEST_PARENT;
   delete env.NODE_TEST_CONTEXT;
   delete env.SESHAT_LOAD_CONTEXT;
@@ -50,7 +51,7 @@ function run(code, {other, options = [], helper = true, selection = '1', istanbu
       sources:[{source:loadSource, sites:[[1, 0, 1, 200]]}]}));
   }
   const child = spawnSync(process.execPath, ['--import', pathToFileURL(join(work, 'instrument.mjs')).href,
-    '--test', ...options, `--test-reporter=${pathToFileURL(join(here, 'node-reporter.mjs')).href}`, ...files],
+    '--test', ...options, `--test-reporter=${pathToFileURL(join(adapters, 'node-reporter.mjs')).href}`, ...files],
     {cwd:work, env, encoding:'utf8', timeout:12000, maxBuffer:1024 * 1024});
   assert.ifError(child.error);
   assert.ok(child.status === 0 || child.status === 1, child.stdout + child.stderr);
@@ -181,7 +182,7 @@ test('ordinary programs and test descendants do not start an extra harness', () 
     env:{...process.env, NODE_TEST_CONTEXT:'child-v8', SESHAT_EXECUTION_ID:'plain', SESHAT_RECEIPT:receipt,
       SESHAT_SOURCES:join(work, 'sources.json'), SESHAT_COVERAGE_REPORT:join(work, 'coverage.json'),
       SESHAT_TEST_SELECTION:'1', SESHAT_NODE_TEST_PARENT:JSON.stringify({pid:1, executionId:'plain'}),
-      NODE_OPTIONS:`--import=${pathToFileURL(join(here, 'node-file-coverage.mjs')).href}`}});
+      NODE_OPTIONS:`--import=${pathToFileURL(join(adapters, 'node-file-coverage.mjs')).href}`}});
   assert.ifError(child.error);
   assert.equal(child.status, 0, child.stderr);
   assert.equal(child.stdout, 'plain only\n');

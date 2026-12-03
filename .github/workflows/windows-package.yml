@@ -9,12 +9,11 @@ on:
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - crates/seshat/src/**
+      - crates/seshat/adapters/**
       - crates/seshat/tests/**
       - benchmarks/proofs/runner-compatibility.mjs
-      - benchmarks/proofs/node-load-observer.mjs
       - benchmarks/proofs/execute-cancellation.mjs
       - benchmarks/proofs/node-load-failure.mjs
-      - benchmarks/proofs/node-reporter.mjs
       - packages/**
       - examples/**
       - benchmarks/proofs/npm-package.mjs
@@ -33,7 +32,6 @@ on:
       - benchmarks/proofs/jest-expo-check.mjs
       - benchmarks/proofs/jest-check.mjs
       - benchmarks/proofs/jest-hook-errors.mjs
-      - benchmarks/proofs/jest-*.cjs
       - benchmarks/proofs/jest-node-selection.mjs
       - benchmarks/proofs/jest-file-coverage.test.mjs
       - benchmarks/proofs/node-file-coverage*.mjs
@@ -58,12 +56,11 @@ on:
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - crates/seshat/src/**
+      - crates/seshat/adapters/**
       - crates/seshat/tests/**
       - benchmarks/proofs/runner-compatibility.mjs
-      - benchmarks/proofs/node-load-observer.mjs
       - benchmarks/proofs/execute-cancellation.mjs
       - benchmarks/proofs/node-load-failure.mjs
-      - benchmarks/proofs/node-reporter.mjs
       - packages/**
       - examples/**
       - benchmarks/proofs/npm-package.mjs
@@ -82,7 +79,6 @@ on:
       - benchmarks/proofs/jest-expo-check.mjs
       - benchmarks/proofs/jest-check.mjs
       - benchmarks/proofs/jest-hook-errors.mjs
-      - benchmarks/proofs/jest-*.cjs
       - benchmarks/proofs/jest-node-selection.mjs
       - benchmarks/proofs/jest-file-coverage.test.mjs
       - benchmarks/proofs/node-file-coverage*.mjs

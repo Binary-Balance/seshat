@@ -941,47 +941,47 @@ impl CapturedProject {
         for (name, content) in [
             (
                 "node-reporter.mjs",
-                include_str!("../../../../../benchmarks/proofs/node-reporter.mjs"),
+                include_str!("../../../adapters/node-reporter.mjs"),
             ),
             (
                 "node-file-coverage.mjs",
-                include_str!("../../../../../benchmarks/proofs/node-file-coverage.mjs"),
+                include_str!("../../../adapters/node-file-coverage.mjs"),
             ),
             (
                 "coverage-observer.cjs",
-                include_str!("../../../../../benchmarks/proofs/coverage-observer.cjs"),
+                include_str!("../../../adapters/coverage-observer.cjs"),
             ),
             (
                 "vitest-reporter.mjs",
-                include_str!("../../../../../benchmarks/proofs/vitest-reporter.mjs"),
+                include_str!("../../../adapters/vitest-reporter.mjs"),
             ),
             (
                 "vitest-runner.mjs",
-                include_str!("../../../../../benchmarks/proofs/vitest-runner.mjs"),
+                include_str!("../../../adapters/vitest-runner.mjs"),
             ),
             (
                 "vitest-browser-plugin.mjs",
-                include_str!("../../../../../benchmarks/proofs/vitest-browser-plugin.mjs"),
+                include_str!("../../../adapters/vitest-browser-plugin.mjs"),
             ),
             (
                 "vitest-browser-setup.mjs",
-                include_str!("../../../../../benchmarks/proofs/vitest-browser-setup.mjs"),
+                include_str!("../../../adapters/vitest-browser-setup.mjs"),
             ),
             (
                 "jest-reporter.cjs",
-                include_str!("../../../../../benchmarks/proofs/jest-reporter.cjs"),
+                include_str!("../../../adapters/jest-reporter.cjs"),
             ),
             (
                 "jest-config.cjs",
-                include_str!("../../../../../benchmarks/proofs/jest-config.cjs"),
+                include_str!("../../../adapters/jest-config.cjs"),
             ),
             (
                 "jest-expo-environment.cjs",
-                include_str!("../../../../../benchmarks/proofs/jest-expo-environment.cjs"),
+                include_str!("../../../adapters/jest-expo-environment.cjs"),
             ),
             (
                 "compiler-strictness.cjs",
-                include_str!("compiler-strictness.cjs"),
+                include_str!("../../../adapters/compiler-strictness.cjs"),
             ),
         ] {
             fs::write(evidence.0.join(name), content).map_err(|e| e.to_string())?;

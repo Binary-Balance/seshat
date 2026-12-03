@@ -1,7 +1,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {resolve} = require('node:path');
-const {observeCoverage} = require('./coverage-observer.cjs');
+const {observeCoverage} = require('../../crates/seshat/adapters/coverage-observer.cjs');
 const source = resolve('src/calc.ts');
 const entry = () => ({path:source, hash:'hash', statementMap:{0:{start:{line:1,column:0},end:{line:1,column:1}}},
   fnMap:{0:{name:'calc'}}, s:{0:0}, f:{0:0}});

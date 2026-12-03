@@ -1,7 +1,7 @@
 # Audit performance measurements
 
 This Linux driver investigates issue #76 without changing the release source or
-its Cargo profile. It copies the crate and embedded runner helpers into a new
+its Cargo profile. It copies the crate, with its runner adapters, into a new
 work directory, appends ignored test modules from `probes.rs`, builds with LTO off
 and thin LTO, and runs the existing implementation through those probes. The
 extra modules compile only in the test executable. No private API is made public.

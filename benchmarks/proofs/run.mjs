@@ -18,7 +18,7 @@ const jest = join(modules, 'jest/bin/jest.js');
 const vitest = join(modules, 'vitest/vitest.mjs');
 const c8 = join(modules, 'c8/bin/c8.js');
 const compiler = join(here, 'compile.mjs');
-const nodeReporter = join(here, 'node-reporter.mjs');
+const nodeReporter = join(repo, 'crates/seshat/adapters/node-reporter.mjs');
 const samples = Number(process.env.SESHAT_PROOF_SAMPLES ?? 3);
 assert.ok(Number.isInteger(samples) && samples >= 1 && samples <= 7);
 const json = (p, value) => writeFileSync(p, JSON.stringify(value, null, 2) + '\n');

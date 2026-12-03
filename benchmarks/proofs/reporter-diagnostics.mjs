@@ -26,7 +26,7 @@ const wrapper = join(work, 'wrapper.mjs');
 writeFileSync(wrapper, '');
 
 const requireFromHere = createRequire(import.meta.url);
-const Reporter = requireFromHere('./jest-reporter.cjs');
+const Reporter = requireFromHere('../../crates/seshat/adapters/jest-reporter.cjs');
 const previousCwd = process.cwd();
 process.chdir(join(work, 'cwd'));
 try {

@@ -35,7 +35,7 @@ for (const runner of ['node','jest','vitest']) {
   let test;
   if (runner === 'node') {
     writeFileSync(join(project, 'checks.node.mjs'), `import {test} from 'node:test';\nimport * as subject from './subject.ts';\nimport checks from './checks.cjs';\n${failSetup}test('mutation', () => checks.mutation(subject));\n`);
-    test = [process.execPath, '--test', `--test-reporter=${join(here,'node-reporter.mjs')}`, '@ROOT@/checks.node.mjs'];
+    test = [process.execPath, '--test', `--test-reporter=${join(repo,'crates/seshat/adapters/node-reporter.mjs')}`, '@ROOT@/checks.node.mjs'];
   } else if (runner === 'vitest') {
     writeFileSync(join(project, 'checks.vitest.mjs'), `import {test} from ${JSON.stringify(join(modules,'vitest/dist/index.js'))};\nimport * as subject from './subject.tsx';\nimport checks from './checks.cjs';\n${failSetup}test('mutation', () => checks.mutation(subject));\n`);
     writeFileSync(join(project, 'vitest.config.mjs'), `export default {test:{include:['checks.vitest.mjs']}};\n`);
