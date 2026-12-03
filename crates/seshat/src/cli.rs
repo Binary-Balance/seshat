@@ -42,7 +42,6 @@ Threshold failures exit 1; incomplete runs exit 2; cancellation uses the host's 
 ";
 
 struct Options {
-    command: String,
     mode: AssessmentMode,
     config: PathBuf,
     scratch: PathBuf,
@@ -78,7 +77,6 @@ fn parse(args: &[String]) -> Result<Action, String> {
         return Ok(Action::Help);
     }
     let mut options = Options {
-        command: first.clone(),
         mode,
         config: "seshat.json".into(),
         scratch: env::temp_dir(),
@@ -120,6 +118,14 @@ fn parse(args: &[String]) -> Result<Action, String> {
     Ok(Action::Run(options))
 }
 
+fn command_name(mode: AssessmentMode) -> &'static str {
+    match mode {
+        AssessmentMode::Check => "check",
+        AssessmentMode::Crap => "crap",
+        AssessmentMode::Mutate => "mutate",
+    }
+}
+
 fn progress(enabled: bool, message: &str) {
     if enabled {
         let _ = writeln!(io::stderr().lock(), "seshat: {message}");
@@ -127,41 +133,25 @@ fn progress(enabled: bool, message: &str) {
 }
 
 fn report(
-    command: Option<&str>,
+    mode: Option<AssessmentMode>,
     scope: Value,
     mut result: Value,
     wall_ms: f64,
     capture_ms: Option<f64>,
     thresholds: Option<Thresholds>,
 ) -> (Value, u8) {
-    // A partial maximum must never hide a malformed measured row.
-    if matches!(command, Some("check" | "crap"))
-        && thresholds.is_some_and(|limits| limits.max_crap.is_some())
-        && result["complete"] == true
-        && array(&result["sources"])
-            .iter()
-            .flat_map(|source| array(&source["result"]["functions"]))
-            .any(|function| function["status"] == "measured" && function["crap"].as_f64().is_none())
-    {
+    let maxima = match thresholds {
+        Some(limits) if result["complete"] == true => threshold_maxima(mode, &result, limits),
+        _ => Ok((None, None)),
+    };
+    if let Err(error) = maxima {
         result["complete"] = json!(false);
-        result["error"] = json!("measured function has a missing or invalid CRAP value");
-    }
-    if command.is_some()
-        && thresholds.is_some_and(|limits| limits.max_cognitive_complexity.is_some())
-        && result["complete"] == true
-        && array(&result["sources"])
-            .iter()
-            .flat_map(|source| array(&source["result"]["functions"]))
-            .any(|function| {
-                function["status"] != "complexity-only"
-                    && function["cognitiveComplexity"].as_u64().is_none()
-            })
-    {
-        result["complete"] = json!(false);
-        result["error"] = json!("function has a missing or invalid cognitive complexity value");
+        result["error"] = json!(error);
     }
     let (mut result, mut status) = crate::finish(result);
-    let quality = thresholds.map(|limits| quality(command, &result, limits));
+    let (crap_maximum, cognitive_maximum) = maxima.unwrap_or_default();
+    let quality =
+        thresholds.map(|limits| quality(mode, &result, limits, crap_maximum, cognitive_maximum));
     if result["complete"] == true
         && let Some(quality) = &quality
         && quality["state"] == "incomplete"
@@ -180,54 +170,80 @@ fn report(
         status = 1;
     }
     let value = json!({"schemaVersion":1,"toolVersion":env!("CARGO_PKG_VERSION"),
-        "command":command,"complete":result["complete"]==true,
+        "command":mode.map(command_name),"complete":result["complete"]==true,
         "cancelled":result["cancelled"]==true,"signal":result.get("signal"),
-        "scope":scope,"timings":{"wallMs":wall_ms,"captureMs":capture_ms,"executionMs":result.get("executionMs")},
+        "scope":scope,
+        "timings":{"wallMs":wall_ms,"captureMs":capture_ms,"executionMs":result.get("executionMs")},
         "quality":quality,"result":result});
     (value, status)
 }
 
-fn quality(command: Option<&str>, result: &Value, limits: Thresholds) -> Value {
-    let maximum = if limits.max_crap.is_some() && result["complete"] == true {
-        array(&result["sources"])
-            .iter()
-            .flat_map(|source| array(&source["result"]["functions"]))
-            .filter(|function| function["status"] == "measured")
-            .filter_map(|function| function["crap"].as_f64())
-            .reduce(f64::max)
-    } else {
-        None
-    };
-    let cognitive_maximum =
-        if limits.max_cognitive_complexity.is_some() && result["complete"] == true {
-            array(&result["sources"])
-                .iter()
-                .flat_map(|source| array(&source["result"]["functions"]))
-                .filter(|function| function["status"] != "complexity-only")
-                .filter_map(|function| function["cognitiveComplexity"].as_u64())
-                .max()
-                .map(|maximum| maximum as f64)
-        } else {
-            None
-        };
+fn function_rows(result: &Value) -> impl Iterator<Item = &Value> {
+    array(&result["sources"])
+        .iter()
+        .flat_map(|source| array(&source["result"]["functions"]))
+}
+
+// Each maximum is validated as it is computed, because a partial maximum must
+// never hide a malformed measured row. CRAP is checked first, so its error wins.
+fn threshold_maxima(
+    mode: Option<AssessmentMode>,
+    result: &Value,
+    limits: Thresholds,
+) -> Result<(Option<f64>, Option<f64>), &'static str> {
+    let mut crap_maximum = None;
+    if limits.max_crap.is_some()
+        && matches!(mode, Some(AssessmentMode::Check | AssessmentMode::Crap))
+    {
+        for function in function_rows(result).filter(|function| function["status"] == "measured") {
+            let crap = function["crap"]
+                .as_f64()
+                .ok_or("measured function has a missing or invalid CRAP value")?;
+            crap_maximum = Some(crap_maximum.map_or(crap, |maximum: f64| maximum.max(crap)));
+        }
+    }
+    let mut cognitive_maximum = None;
+    if limits.max_cognitive_complexity.is_some() && mode.is_some() {
+        for function in
+            function_rows(result).filter(|function| function["status"] != "complexity-only")
+        {
+            let complexity = function["cognitiveComplexity"]
+                .as_u64()
+                .ok_or("function has a missing or invalid cognitive complexity value")?;
+            cognitive_maximum = cognitive_maximum.max(Some(complexity));
+        }
+    }
+    Ok((
+        crap_maximum,
+        cognitive_maximum.map(|maximum| maximum as f64),
+    ))
+}
+
+fn quality(
+    mode: Option<AssessmentMode>,
+    result: &Value,
+    limits: Thresholds,
+    crap_maximum: Option<f64>,
+    cognitive_maximum: Option<f64>,
+) -> Value {
     let mut checks = Vec::new();
     for (metric, limit, requested, actual) in [
         (
             "maxCrap",
             limits.max_crap,
-            matches!(command, Some("check" | "crap")),
-            maximum,
+            matches!(mode, Some(AssessmentMode::Check | AssessmentMode::Crap)),
+            crap_maximum,
         ),
         (
             "maxCognitiveComplexity",
             limits.max_cognitive_complexity,
-            matches!(command, Some("check" | "crap" | "mutate")),
+            mode.is_some(),
             cognitive_maximum,
         ),
         (
             "minMutationScore",
             limits.min_mutation_score,
-            matches!(command, Some("check" | "mutate")),
+            matches!(mode, Some(AssessmentMode::Check | AssessmentMode::Mutate)),
             result["mutation"]["score"].as_f64(),
         ),
     ] {
@@ -255,7 +271,7 @@ fn quality(command: Option<&str>, result: &Value, limits: Thresholds) -> Value {
         };
         checks.push(json!({"metric":metric,"limit":limit,"actual":actual,"state":state}));
     }
-    if command.is_some() {
+    if mode.is_some() {
         checks.extend(type_safety::checks(result, limits));
     }
     let incomplete =
@@ -1065,7 +1081,7 @@ pub fn main() -> ExitCode {
                     options.progress,
                     &format!(
                         "running {} for {} source file(s)",
-                        options.command,
+                        command_name(options.mode),
                         array(&scope["files"]).len()
                     ),
                 );
@@ -1077,7 +1093,7 @@ pub fn main() -> ExitCode {
             })()
             .unwrap_or_else(|error: String| json!({"complete":false,"error":error}));
             let (mut value, status) = report(
-                Some(&options.command),
+                Some(options.mode),
                 scope,
                 result,
                 started.elapsed().as_secs_f64() * 1000.0,
@@ -1252,7 +1268,11 @@ mod tests {
             max_cognitive_complexity: Some(value),
             ..Thresholds::default()
         };
-        for command in ["check", "crap", "mutate"] {
+        for mode in [
+            AssessmentMode::Check,
+            AssessmentMode::Crap,
+            AssessmentMode::Mutate,
+        ] {
             for (maximum, limit, expected) in [(0, 0.0, 0), (3, 3.0, 0), (3, 2.9999, 1)] {
                 let result = json!({"complete":true,"sources":[{"result":{"functions":[
                     {"status":"measured","cognitiveComplexity":0,"crap":22.5},
@@ -1261,7 +1281,7 @@ mod tests {
                     {"status":"complexity-only","cognitiveComplexity":99}
                 ]}}]});
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     result.clone(),
                     0.0,
@@ -1281,7 +1301,7 @@ mod tests {
                 let mut incomplete = result;
                 incomplete["complete"] = json!(false);
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     incomplete,
                     0.0,
@@ -1293,7 +1313,7 @@ mod tests {
                 assert!(value["quality"]["checks"][0]["actual"].is_null());
             }
             let (value, code) = report(
-                Some(command),
+                Some(mode),
                 Value::Null,
                 json!({"complete":true,"sources":[{"result":{"functions":[{"status":"complexity-only","cognitiveComplexity":99}]}}]}),
                 0.0,
@@ -1304,7 +1324,7 @@ mod tests {
             assert_eq!(value["quality"]["checks"][0]["state"], "not-applicable");
             for malformed in [Value::Null, json!("3"), json!(true), json!(-1), json!(1.5)] {
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     json!({"complete":true,"sources":[{"result":{"functions":[{"status":"unknown","cognitiveComplexity":malformed}]}}]}),
                     0.0,
@@ -1340,7 +1360,7 @@ mod tests {
                 ..Thresholds::default()
             };
             let (report, code) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 result.clone(),
                 1.0,
@@ -1368,7 +1388,7 @@ mod tests {
         let mut incomplete = result.clone();
         incomplete["complete"] = json!(false);
         let (report, code) = report(
-            Some("check"),
+            Some(AssessmentMode::Check),
             Value::Null,
             incomplete,
             1.0,
@@ -1383,7 +1403,13 @@ mod tests {
                 .all(|c| c["state"] == "incomplete" && c["actual"].is_null())
         );
         assert_eq!(
-            quality(Some("check"), &result, Thresholds::default())["state"],
+            quality(
+                Some(AssessmentMode::Check),
+                &result,
+                Thresholds::default(),
+                None,
+                None
+            )["state"],
             "not-configured"
         );
     }
@@ -1404,9 +1430,9 @@ mod tests {
             let result = json!({"complete":true,"sources":[{"result":{"functions":[
                 {"status":"measured","crap":1}, malformed
             ]}}],"mutation":{"score":100.0}});
-            for command in ["check", "crap"] {
+            for mode in [AssessmentMode::Check, AssessmentMode::Crap] {
                 let (value, status) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     result.clone(),
                     1.0,
@@ -1422,7 +1448,7 @@ mod tests {
                 assert_eq!(value["result"]["sources"], result["sources"]);
             }
             let (value, status) = report(
-                Some("mutate"),
+                Some(AssessmentMode::Mutate),
                 Value::Null,
                 result.clone(),
                 1.0,
@@ -1435,7 +1461,7 @@ mod tests {
             incomplete["complete"] = json!(false);
             incomplete["error"] = json!("earlier failure");
             let (value, status) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 incomplete,
                 1.0,
@@ -1455,9 +1481,13 @@ mod tests {
             ..Thresholds::default()
         };
         let empty = json!({"complete":true,"sources":[{"result":{"functions":[{"status":"complexity-only","crap":null}]}}],"mutation":{"planned":0,"score":null}});
-        for command in ["check", "crap", "mutate"] {
+        for mode in [
+            AssessmentMode::Check,
+            AssessmentMode::Crap,
+            AssessmentMode::Mutate,
+        ] {
             let (report, code) = report(
-                Some(command),
+                Some(mode),
                 Value::Null,
                 empty.clone(),
                 1.0,
@@ -1469,7 +1499,7 @@ mod tests {
             let checks = array(&report["quality"]["checks"]);
             assert_eq!(
                 checks[0]["state"],
-                if command == "mutate" {
+                if mode == AssessmentMode::Mutate {
                     "not-requested"
                 } else {
                     "not-applicable"
@@ -1477,7 +1507,7 @@ mod tests {
             );
             assert_eq!(
                 checks[1]["state"],
-                if command == "crap" {
+                if mode == AssessmentMode::Crap {
                     "not-requested"
                 } else {
                     "not-applicable"
@@ -1501,7 +1531,7 @@ mod tests {
             }
             let result = json!({"complete":true,"sources":[{"result":{"functions":functions}}]});
             let (value, code) = report(
-                Some("crap"),
+                Some(AssessmentMode::Crap),
                 Value::Null,
                 result,
                 1.0,
@@ -1579,7 +1609,7 @@ mod tests {
     fn readable_errors_omit_nulls_and_distinguish_cleanup() {
         for error in [Value::Null, json!("failed\u{001b}[2J\nnext")] {
             let (report, _) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 json!({
                     "complete":false, "error":error, "cleanupError":error,
@@ -1606,7 +1636,7 @@ mod tests {
     #[test]
     fn unknown_is_not_zero_and_terminal_controls_are_escaped() {
         let (report, code) = report(
-            Some("crap"),
+            Some(AssessmentMode::Crap),
             Value::Null,
             json!({"complete":false,"sources":[{"path":"evil\u{001b}[2J.ts","result":{"functions":[{"name":"f","complexity":2,"crap":null,"status":"unknown"}]}}]}),
             1.0,
@@ -1625,7 +1655,7 @@ mod tests {
     #[test]
     fn unknown_crap_retains_measured_statement_display() {
         let (report, code) = report(
-            Some("crap"),
+            Some(AssessmentMode::Crap),
             Value::Null,
             json!({"complete":false,"sources":[{"path":"a.ts","result":{"functions":[{
                 "name":"f","complexity":2,"crap":null,"status":"unknown",
@@ -1642,7 +1672,7 @@ mod tests {
     #[test]
     fn unscored_functions_and_empty_mutation_scope_are_not_failures() {
         let (report, code) = report(
-            Some("check"),
+            Some(AssessmentMode::Check),
             Value::Null,
             json!({
                 "complete":true,"sources":[{"path":"a.ts","result":{"functions":[
@@ -1669,7 +1699,7 @@ mod tests {
     #[test]
     fn declared_equivalents_stay_visible_without_inventing_a_score() {
         let (declared, code) = report(
-            Some("mutate"),
+            Some(AssessmentMode::Mutate),
             Value::Null,
             json!({"complete":true,"sources":[{"path":"a.ts","result":{"functions":[],
                 "equivalentDeclarations":[
@@ -1712,7 +1742,7 @@ mod tests {
         assert!(rendered.contains("\"<\" -> \"<=\", inactive"));
         // Every mutant declared equivalent: complete, but nothing to score.
         let (all, code) = report(
-            Some("mutate"),
+            Some(AssessmentMode::Mutate),
             Value::Null,
             json!({"complete":true,"mutation":{"complete":true,"planned":2,"killed":0,
                 "survived":0,"equivalent":2,"staleDeclarations":0,"score":null}}),
@@ -1732,7 +1762,7 @@ mod tests {
     fn counted_timeouts_can_pass_thresholds_without_claiming_a_withheld_score() {
         for (score, limit, status) in [(100.0, 100.0, 0), (50.0, 80.0, 1)] {
             let (report, code) = report(
-                Some("mutate"),
+                Some(AssessmentMode::Mutate),
                 Value::Null,
                 json!({"complete":true,"pseudoTesting":{"complete":true,"countedTimeouts":1,"unresolved":0},
                     "mutation":{"complete":true,"planned":if score == 100.0 {1} else {2},"killed":0,"survived":if score == 100.0 {0} else {1},"score":score,
@@ -1792,7 +1822,7 @@ mod tests {
                 json!({"setups":setups.iter().map(|state| json!({"state":state})).collect::<Vec<_>>()})
             }).collect();
             let (report, status) = report(
-                Some("mutate"),
+                Some(AssessmentMode::Mutate),
                 Value::Null,
                 json!({"complete":false,"mutation":{"complete":false,"score":null,
                     "notRun":not_run,"outcomes":outcomes}}),
