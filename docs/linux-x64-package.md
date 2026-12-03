@@ -35,7 +35,8 @@ workflow failed.
 The native checks are:
 
 - `node check.mjs` on the x64 host: Rust formatting, Clippy, the Rust tests
-  from the locked Cargo graph and every JavaScript unit test.
+  from the locked Cargo graph, every JavaScript unit test, ESLint and the
+  Prettier format check.
 - The x64 package built with `pack.mjs` and the three existing pinned Debian
   build archives. The packer continues to verify their SHA-256 values.
 - The npm route's 14 package controls, including the four public consumer

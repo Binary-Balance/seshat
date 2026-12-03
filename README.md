@@ -209,13 +209,25 @@ rustup component add rustfmt clippy
 npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund
 npm ci --prefix benchmarks/proofs --ignore-scripts --no-audit --no-fund
 npm ci --prefix benchmarks/proofs/fixtures/jest-expo --ignore-scripts --no-audit --no-fund
+npm ci --prefix tools/lint --ignore-scripts --no-audit --no-fund
 node check.mjs
 ```
 
-`node check.mjs` runs Rust formatting, Clippy, the Rust tests and every
-`*.test.mjs` and `*.test.cjs` file in `benchmarks/proofs/` and `packaging/`.
-`node check.mjs rust` and `node check.mjs js` run each half. The Linux x64
-package workflow runs the same command.
+`node check.mjs` runs Rust formatting, Clippy, the Rust tests, every
+`*.test.mjs` and `*.test.cjs` file in `benchmarks/proofs/` and `packaging/`,
+then ESLint and a Prettier format check over the JavaScript files.
+`node check.mjs rust`, `node check.mjs js` and `node check.mjs lint` run each
+part. The Linux x64 package workflow runs the same command.
+
+ESLint runs its recommended rules, allowing unused properties beside a rest
+element, and Prettier runs with no options. Both are pinned in
+[`tools/lint`](tools/lint/package.json) and skip the proof inputs, evidence and
+vendored files listed in [`.prettierignore`](.prettierignore). To format
+JavaScript:
+
+```sh
+node tools/lint/node_modules/prettier/bin/prettier.cjs --write "**/*.{mjs,cjs,js}"
+```
 
 See the [architecture](docs/architecture.md), the
 [build and regression guide](benchmarks/proofs/README.md) and the
