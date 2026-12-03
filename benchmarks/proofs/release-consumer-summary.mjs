@@ -56,6 +56,9 @@ export function validateReleaseArchives(value, artifacts, expectedNativeName, fa
   }
 }
 
+// Scenario counts of the shared cli.mjs and parallel.mjs fixtures, which every installed proof reruns.
+export const cliScenarioCount = 85;
+export const parallelControlCount = 11;
 export const runnerCases = {
   jestExpo: ['normal-1', 'assertion-kill', 'survivor', 'before-all'],
   vitest: ['stack', 'assertion', 'survived', 'before-all'],

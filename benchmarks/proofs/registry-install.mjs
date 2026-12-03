@@ -17,6 +17,7 @@ import {parseArgs} from 'node:util';
 import {tmpdir} from 'node:os';
 import {expectedTag, inspectRegistry, validateManifest} from './npm-publishing.mjs';
 import {PACKAGE_ORDER, releasePackages, releaseVersion, hostLibc} from './release-targets.mjs';
+import {npmCommand} from '../../packaging/npm.mjs';
 
 export const REGISTRY = 'https://registry.npmjs.org/';
 export const ENTRY_PACKAGE = '@binary-balance/seshat';
@@ -143,7 +144,6 @@ if (invoked) {
       encoding: 'utf8',
       env,
       maxBuffer: 32 * 1024 * 1024,
-      shell: process.platform === 'win32' && command.toLowerCase().endsWith('.cmd'),
       timeout: 300_000,
     });
     const detail = {
@@ -164,7 +164,7 @@ if (invoked) {
     return result;
   };
 
-  const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const [npm, ...npmArgs] = npmCommand();
   const npmrc = join(work, 'user.npmrc');
   const globalNpmrc = join(work, 'global.npmrc');
   const cache = join(work, 'npm-cache');
@@ -286,11 +286,7 @@ if (invoked) {
     assert.equal(coordinate.package, target.package);
     assert.equal(coordinate.version, version);
     assert.equal(process.version, 'v24.20.0');
-    report.host.npm = spawnSync(npmCommand, ['--version'], {
-      encoding: 'utf8',
-      env,
-      shell: process.platform === 'win32',
-    }).stdout.trim();
+    report.host.npm = spawnSync(npm, [...npmArgs, '--version'], {encoding: 'utf8', env}).stdout.trim();
     assert.equal(report.host.npm, '11.19.0');
 
     writeFileSync(npmrc, '');
@@ -299,17 +295,17 @@ if (invoked) {
       recursive: true,
       filter: path => !path.split(/[\\/]/).includes('node_modules'),
     });
-    run('fixture-dependencies', npmCommand, ['ci', ...npmOptions]);
-    run('registry-install', npmCommand, [
-      'install', ...npmOptions, '--save-dev', '--save-exact', `${ENTRY_PACKAGE}@${version}`,
+    run('fixture-dependencies', npm, [...npmArgs, 'ci', ...npmOptions]);
+    run('registry-install', npm, [
+      ...npmArgs, 'install', ...npmOptions, '--save-dev', '--save-exact', `${ENTRY_PACKAGE}@${version}`,
     ]);
 
     const expectedAttestations = [
       {name: ENTRY_PACKAGE, version},
       {name: target.package, version},
     ];
-    const signatures = JSON.parse(run('provenance', npmCommand, [
-      'audit', 'signatures', '--json', '--include-attestations', ...npmOptions,
+    const signatures = JSON.parse(run('provenance', npm, [
+      ...npmArgs, 'audit', 'signatures', '--json', '--include-attestations', ...npmOptions,
     ]).stdout);
     validateAttestations(signatures, expectedAttestations);
 
@@ -348,7 +344,7 @@ if (invoked) {
     };
 
     rmSync(join(consumer, 'node_modules'), {recursive: true, force: true});
-    run('registry-ci', npmCommand, ['ci', ...npmOptions]);
+    run('registry-ci', npm, [...npmArgs, 'ci', ...npmOptions]);
     report.installedAfterCi = inspectInstallation(coordinate);
     const versionAfter = run('shim-version-after-ci', versionCommand, [...versionArgs, '--version']).stdout;
     assert.equal(versionAfter, versionBefore);

@@ -4,7 +4,7 @@ import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {readArchiveBuild, repeatPassed as sharedRepeatPassed, windowsPackageFiles as packageFiles} from './repeat-proof.mjs';
 import {
-  brokenReleaseNpmCases, environmentNames, runnerCases, selfCheckPublicExamples,
+  brokenReleaseNpmCases, cliScenarioCount, environmentNames, parallelControlCount, runnerCases, selfCheckPublicExamples,
   selfCheckReleaseChecks, unnamedReleaseNpmFailures, validatePublicExamples, validateReleaseNpm,
 } from './release-consumer-summary.mjs';
 
@@ -207,10 +207,12 @@ function validate({preflight, packed, repeat, install, runtime, releaseNpm, publ
   }
 
   const integrationGaps = [];
-  if (!sharedCli) integrationGaps.push('shared 85-scenario CLI fixture evidence was not retained');
-  else if (Object.keys(sharedCli).length !== 85) fail('shared CLI fixture evidence did not retain 85 scenarios');
-  if (!sharedParallel) integrationGaps.push('shared 11-case parallel fixture evidence was not retained');
-  else if (Object.keys(sharedParallel).length !== 11) fail('shared parallel fixture evidence did not retain 11 cases');
+  if (!sharedCli) integrationGaps.push(`shared ${cliScenarioCount}-scenario CLI fixture evidence was not retained`);
+  else if (Object.keys(sharedCli).length !== cliScenarioCount) fail(`shared CLI fixture evidence did not retain ${cliScenarioCount} scenarios`);
+  if (!sharedParallel) integrationGaps.push(`shared ${parallelControlCount}-case parallel fixture evidence was not retained`);
+  else if (Object.keys(sharedParallel).length !== parallelControlCount) {
+    fail(`shared parallel fixture evidence did not retain ${parallelControlCount} cases`);
+  }
   if (!jestExpo) integrationGaps.push('installed Jest/Expo four-case evidence was not retained');
   else checkInstalledControl(jestExpo, 'Jest/Expo', runnerCases.jestExpo, packed, fail);
   if (!vitest) integrationGaps.push('installed Vitest four-case evidence was not retained');
@@ -254,10 +256,10 @@ function selfCheck() {
       runnerImage:{label:'windows-2022', os:'Windows'}, toolchain:{rust:{rustc:{available:true, version:'rustc 1.98.1'}, cargo:{available:true, version:'cargo 1.98.1'}, host:'x86_64-pc-windows-msvc'}, msvc:{available:true, version:'cl'}, linker:{available:true, version:'link'}, sdk:{version:'sdk'}, visualStudio:{available:true, edition:'Enterprise', productVersion:'17.14.20', toolset:'14.44.35207'}}, shell:{systemRoot:'C:', comspec:'C:'}},
     }, packed:{...packed, files:packageFiles.map(path => ({path}))}, repeat, install, runtime, releaseNpm, publicExamples};
   assert.deepEqual(validate(base).failures, []);
-  const sharedCli = Object.fromEntries(Array.from({length: 85}, (_, index) => [`scenario-${index}`, {}]));
+  const sharedCli = Object.fromEntries(Array.from({length: cliScenarioCount}, (_, index) => [`scenario-${index}`, {}]));
   assert.deepEqual(validate({...base, sharedCli}).failures, []);
-  delete sharedCli['scenario-81'];
-  assert.match(validate({...base, sharedCli}).failures.join('\n'), /shared CLI fixture evidence did not retain 85 scenarios/);
+  delete sharedCli['scenario-0'];
+  assert.match(validate({...base, sharedCli}).failures.join('\n'), /shared CLI fixture evidence did not retain \d+ scenarios/);
   const changedStandalone = structuredClone(base);
   changedStandalone.install.standaloneArchive.sha256 = '0'.repeat(64);
   assert.match(validate(changedStandalone).failures.join('\n'), /installed standalone archive hash differs/);

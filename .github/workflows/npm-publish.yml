@@ -18,6 +18,8 @@ on:
       - benchmarks/proofs/npm-publishing.test.mjs
       - benchmarks/proofs/release-local-archive-stager.mjs
       - benchmarks/proofs/release-local-archive-stager.test.mjs
+      - packaging/npm.mjs
+      - packaging/targets.mjs
       - docs/npm-publishing.md
       - docs/research/release-notice-audit.json
   workflow_dispatch:

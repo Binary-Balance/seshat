@@ -17,6 +17,7 @@ import {tmpdir} from 'node:os';
 import {basename, dirname, join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {pathToFileURL} from 'node:url';
+import {npmCommand} from '../../packaging/npm.mjs';
 
 const invoked = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 const repo = invoked
@@ -76,10 +77,8 @@ function sha256(path) {
 }
 
 try {
-  report.host.npm = execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['--version'], {
-    encoding: 'utf8',
-    shell: process.platform === 'win32',
-  }).trim();
+  const [npm, ...npmArgs] = npmCommand();
+  report.host.npm = execFileSync(npm, [...npmArgs, '--version'], {encoding: 'utf8'}).trim();
 } catch {
   report.host.npm = null;
 }

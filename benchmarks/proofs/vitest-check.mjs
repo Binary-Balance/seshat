@@ -5,10 +5,12 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, r
 import {basename, dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
-import {nodeCommand, noRustProof, npmArgs, npmCommand, runProcess} from './process.mjs';
+import {npmCommand} from '../../packaging/npm.mjs';
+import {nodeCommand, noRustProof, runProcess} from './process.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../..');
+const [npm, ...npmArgs] = npmCommand();
 const sourceVersion = readFileSync(join(repo, 'crates/seshat/Cargo.toml'), 'utf8')
   .match(/^version\s*=\s*"([^"]+)"/m)?.[1];
 assert.ok(sourceVersion, 'Seshat version is missing from crates/seshat/Cargo.toml');
@@ -134,7 +136,7 @@ if (tarballArg) {
   const consumer = join(work, 'cli-consumer');
   mkdirSync(consumer);
   writeJson(join(consumer, 'package.json'), {name: 'seshat-vitest-consumer', private: true});
-  await runCommand(npmCommand, [...npmArgs,
+  await runCommand(npm, [...npmArgs,
     'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund',
     '--save-dev', '--save-exact', '--cache', npmEnv.npm_config_cache,
     '--userconfig', npmEnv.npm_config_userconfig,

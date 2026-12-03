@@ -14,6 +14,7 @@ import {
 import {arch, release, version as osVersion, tmpdir} from 'node:os';
 import {basename, delimiter, dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {npmCommand} from '../../packaging/npm.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 assert.equal(process.platform, 'win32', 'Windows package proof requires Windows');
@@ -40,11 +41,7 @@ const systemRoot = process.env.SystemRoot ?? process.env.SYSTEMROOT;
 const comspec = process.env.ComSpec ?? process.env.COMSPEC;
 assert.ok(systemRoot && comspec && existsSync(comspec), 'SystemRoot and ComSpec are required');
 const nodeDirectory = dirname(process.execPath);
-const npmCommand = process.env.SESHAT_NPM_CMD ?? 'npm.cmd';
-const npmPath = process.env.SESHAT_NPM_CMD
-  ? resolve(process.env.SESHAT_NPM_CMD)
-  : process.env.PATH.split(delimiter).map(path => join(path, 'npm.cmd')).find(existsSync);
-assert.ok(npmPath && existsSync(npmPath), 'npm.cmd is required');
+const [npmExecutable, ...npmArgs] = npmCommand();
 const noRustPath = [nodeDirectory, join(systemRoot, 'System32')].join(delimiter);
 const noRustEnv = {
   ...process.env,
@@ -69,7 +66,7 @@ mkdirSync(consumer);
 mkdirSync(standalone);
 const env = {...noRustEnv, ...npmConfig(work)};
 const checks = {};
-function run(name, command, args, cwd, runEnv = env, status = 0, options = {}) {
+function run(name, command, args, cwd, runEnv = env, status = 0) {
   const started = performance.now();
   const child = spawnSync(command, args, {
     cwd,
@@ -77,7 +74,6 @@ function run(name, command, args, cwd, runEnv = env, status = 0, options = {}) {
     encoding:'utf8',
     timeout:120000,
     maxBuffer:8 * 1024 * 1024,
-    ...options,
   });
   assert.ifError(child.error);
   assert.equal(child.status, status, `${name}: ${child.stdout ?? ''}${child.stderr ?? ''}`);
@@ -85,7 +81,7 @@ function run(name, command, args, cwd, runEnv = env, status = 0, options = {}) {
   return child;
 }
 function npm(name, args, cwd, status = 0) {
-  return run(name, npmCommand, args, cwd, env, status, {shell:true});
+  return run(name, npmExecutable, [...npmArgs, ...args], cwd, env, status);
 }
 const json = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
 json(join(consumer, 'package.json'), {
@@ -152,7 +148,7 @@ const result = {
   sourceCommit:build.sourceCommit,
   host:{platform:process.platform, architecture:arch(), release:release(), version:osVersion(), runner:process.env.RUNNER_OS ?? null,
     image:process.env.ImageOS ?? null, imageVersion:process.env.ImageVersion ?? null},
-  npmCommand:basename(npmCommand),
+  npmCommand:[npmExecutable, ...npmArgs].map(path => basename(path)).join(' '),
   tarball:{path:tarball, sha256:tarballSha256, bytes:tarballBytes.length},
   standaloneArchive:{path:standaloneArchive, sha256:standaloneSha256, bytes:standaloneBytes.length},
   installedBinary:executable,

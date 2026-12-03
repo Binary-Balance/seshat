@@ -26,6 +26,7 @@ on:
       - benchmarks/proofs/fixtures/**
       - benchmarks/proofs/liveness.mjs
       - benchmarks/proofs/collect-node.mjs
+      - packaging/npm.mjs
   push:
     branches: [main]
     paths:
@@ -52,6 +53,7 @@ on:
       - benchmarks/proofs/fixtures/**
       - benchmarks/proofs/liveness.mjs
       - benchmarks/proofs/collect-node.mjs
+      - packaging/npm.mjs
   workflow_dispatch:
 
 # Supersede older PR checks; keep each push and manual evidence run.

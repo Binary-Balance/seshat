@@ -6,9 +6,9 @@ import {existsSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {packageFiles, readArchiveBuild, repeatArtifacts, repeatPassed} from './repeat-proof.mjs';
 import {
-  brokenReleaseNpmCases, publicExampleNames, runnerCases, selfCheckLifecycle, selfCheckLifecycleFailures,
-  selfCheckPublicExamples, selfCheckReleaseChecks, selfCheckRunner, unnamedReleaseNpmFailures, validateLifecycle,
-  validatePublicExamples, validateReleaseNpm, validateRunner,
+  brokenReleaseNpmCases, cliScenarioCount, parallelControlCount, publicExampleNames, runnerCases, selfCheckLifecycle,
+  selfCheckLifecycleFailures, selfCheckPublicExamples, selfCheckReleaseChecks, selfCheckRunner, unnamedReleaseNpmFailures,
+  validateLifecycle, validatePublicExamples, validateReleaseNpm, validateRunner,
 } from './release-consumer-summary.mjs';
 
 // A host may pass its own cliScenarios or statuses in place of these.
@@ -82,7 +82,7 @@ export function checkNpm({host, preflight, packed, npm, publicExamples, artifact
   }
   if (Object.keys(npm.checks ?? {}).length !== host.legacyNpmChecks) fail(`npm proof did not retain ${host.legacyNpmChecks} checks`);
   if (npm.checks?.['installed-cli-regression']?.status !== 0) fail('npm installed CLI check failed');
-  if ((host.cliScenarios ?? cliScenarios)(npm) !== 85) fail('npm proof did not retain 85 CLI scenarios');
+  if ((host.cliScenarios ?? cliScenarios)(npm) !== cliScenarioCount) fail(`npm proof did not retain ${cliScenarioCount} CLI scenarios`);
   if (packed && npm.build?.binarySha256 !== packed.binary) fail('npm binary hash differs from package metadata');
   host.checkBuildTarget?.('npm', npm.build, fail);
 }
@@ -95,8 +95,10 @@ export function checkStandalone({host, packed, standalone, artifacts}, fail) {
   for (const name of host.standaloneChecks) {
     if (standalone.checks?.[name]?.status !== 0) fail(`standalone ${name} check failed`);
   }
-  if (standalone.cliScenarios !== 85) fail('standalone proof did not retain 85 CLI scenarios');
-  if (Object.keys(standalone.parallelChecks ?? {}).length !== 11) fail('standalone proof did not retain 11 parallel controls');
+  if (standalone.cliScenarios !== cliScenarioCount) fail(`standalone proof did not retain ${cliScenarioCount} CLI scenarios`);
+  if (Object.keys(standalone.parallelChecks ?? {}).length !== parallelControlCount) {
+    fail(`standalone proof did not retain ${parallelControlCount} parallel controls`);
+  }
   host.checkStandaloneArchive({packed, standalone, artifacts}, fail);
   if (packed && standalone.build?.binarySha256 !== packed.binary) fail('standalone binary hash differs from package metadata');
   host.checkBuildTarget?.('standalone', standalone.build, fail);
@@ -226,7 +228,7 @@ function selfCheckScenario(host) {
   const {expectedTarget, inputMode} = host.repeatPack(preflight);
   const nativeName = host.nativeName(preflight);
   const build = {target: expectedTarget, rust: toolchain.rustc, binarySha256: binaryHash, binaryBytes: 1};
-  const parallelChecks = Object.fromEntries(Array.from({length: 11}, (_, index) => [`case-${index}`, {}]));
+  const parallelChecks = Object.fromEntries(Array.from({length: parallelControlCount}, (_, index) => [`case-${index}`, {}]));
   const evidence = {
     preflight,
     packed: {version: '0.2.0', binary: binaryHash, binaryBytes: 1, tarballSha256: archiveHash, standalone: {sha256: archiveHash, bytes: 2}},
@@ -236,7 +238,7 @@ function selfCheckScenario(host) {
       nativeArchive: {name: nativeName, version: '0.2.0'},
       nativeNotices: {hasCopyright: true, hasUnlicense: true}},
     standalone: {
-      archiveSha256: archiveHash, archiveBytes: 2, cliScenarios: 85, build,
+      archiveSha256: archiveHash, archiveBytes: 2, cliScenarios: cliScenarioCount, build,
       checks: Object.fromEntries(host.standaloneChecks.map(name => [name, {status: 0}])), parallelChecks,
     },
     jestExpo: selfCheckRunner(runnerCases.jestExpo, binaryHash, archiveHash),
@@ -275,10 +277,10 @@ const selfCheckFailures = [
   [scenario => { scenario.artifactDirectory = '/missing-archives'; scenario.artifacts.standalone.sha256 = 'd'.repeat(64); }, /standalone archive hash differs from package evidence/],
   [scenario => { scenario.artifactDirectory = '/missing-archives'; scenario.artifacts.standalone.sha256 = 'd'.repeat(64); }, /npm and standalone artifact hashes differ/],
   [({evidence}) => { evidence.standalone = null; }, /standalone result missing/],
-  [({evidence}) => { evidence.standalone.cliScenarios = 82; }, /standalone proof did not retain 85 CLI scenarios/],
+  [({evidence}) => { evidence.standalone.cliScenarios = cliScenarioCount - 1; }, /standalone proof did not retain \d+ CLI scenarios/],
   [({evidence}) => { evidence.standalone.archiveSha256 = 'changed'; }, /standalone archive hash differs from/],
   [({evidence}) => { evidence.standalone.checks['installed-parallel'].status = 1; }, /standalone installed-parallel check failed/],
-  [({evidence}) => { evidence.standalone.parallelChecks = {}; }, /standalone proof did not retain 11 parallel controls/],
+  [({evidence}) => { evidence.standalone.parallelChecks = {}; }, /standalone proof did not retain \d+ parallel controls/],
   [({evidence}) => { evidence.standalone.build = {...evidence.standalone.build, binarySha256: 'd'.repeat(64)}; }, /standalone binary hash differs from package metadata/],
   [({evidence}) => { evidence.npm = null; }, /npm result missing/],
   ...publicExampleNames.map(name => [({evidence}) => { delete evidence.publicExamples.examples[name]; }, /public consumer examples are incomplete/]),

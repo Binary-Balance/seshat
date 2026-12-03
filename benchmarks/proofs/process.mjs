@@ -1,13 +1,10 @@
 // Shared supervision for trusted local proof commands, not a sandbox.
 import {spawn, spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
-import {delimiter, dirname, join} from 'node:path';
+import {delimiter, join} from 'node:path';
 import {performance} from 'node:perf_hooks';
 
 export const nodeCommand = process.execPath;
-const npmCli = process.env.npm_execpath || join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
-export const npmCommand = process.platform === 'win32' ? process.execPath : 'npm';
-export const npmArgs = process.platform === 'win32' ? [npmCli] : [];
 
 export function rustFreeEnvironment() {
   const env = {...process.env};

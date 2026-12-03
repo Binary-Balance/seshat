@@ -10,6 +10,7 @@ import {loadRuntimeNoticeAssets, renderRuntimeNotice} from './runtime-notice-che
 import {muslNotices, staticMuslElf} from './musl.mjs';
 import {packageVersion, windowsSdkInfo} from './metadata.mjs';
 import {assertArchiveExecutable} from './npm.mjs';
+import {nativeTargets} from './targets.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repository = {type: 'git', url: 'git+https://github.com/Binary-Balance/seshat.git'};
@@ -28,6 +29,13 @@ test('package version belongs to [package], regardless of dependency ordering', 
     '[package]\nversion.workspace = true\n' + dependency]) {
     assert.throws(() => packageVersion(manifest), /missing \[package\]|declare a literal version/);
   }
+});
+
+test('the standalone launcher selects the same native packages as packaging', () => {
+  const launcher = readFileSync(join(repo, 'packages/seshat/bin/seshat.mjs'), 'utf8');
+  const rows = [...launcher.matchAll(/^  '([^']+)': \{name: '([^']+)', executable: '([^']+)'\},$/gm)]
+    .map(([, key, packageName, executable]) => ({key, packageName, executable}));
+  assert.deepEqual(rows, nativeTargets.map(({key, packageName, executable}) => ({key, packageName, executable})));
 });
 
 test('both Windows SDK probes use numeric directory ordering and preserve the selected SDK', () => {
