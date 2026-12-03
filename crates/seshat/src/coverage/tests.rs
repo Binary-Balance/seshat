@@ -1,11 +1,24 @@
 use super::*;
 
+// Istanbul coverage for one file with no statements or branches.
+fn empty_file(path: &str) -> Value {
+    json!({"path":path,"statementMap":{},"s":{},"branchMap":{},"b":{}})
+}
+
+fn empty_report(path: &str) -> Value {
+    json!({path: empty_file(path)})
+}
+
+// An invalid report alone, then merged after and before a valid one.
+fn orderings<'a>(valid: &'a Value, invalid: &'a Value) -> [Vec<&'a Value>; 3] {
+    [vec![invalid], vec![valid, invalid], vec![invalid, valid]]
+}
+
 #[test]
 fn whole_function_suppressions_are_visible_and_do_not_require_counters() {
     let source = "/* istanbul ignore next */ function ignored() { return 1; }";
     let analysis = Analysis::inspect("source.ts", source).unwrap();
-    let report =
-        json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{},"branchMap":{},"b":{}}});
+    let report = empty_report("source.ts");
     let result = attribute(&analysis, "source.ts", source, [&report]);
     assert_eq!(result["complete"], true, "{result}");
     assert_eq!(result["problems"], json!([]));
@@ -84,7 +97,7 @@ fn file_suppression_allows_an_omitted_entry_but_never_hides_bad_evidence() {
         false
     );
     for invalid in [
-        json!({"source.ts":{"path":"wrong.ts","statementMap":{},"s":{},"branchMap":{},"b":{}}}),
+        json!({"source.ts":empty_file("wrong.ts")}),
         json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{}}}),
         json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{"0":1},"branchMap":{},"b":{}}}),
     ] {
@@ -191,11 +204,7 @@ fn partial_branch_suppression_checks_exact_retained_evidence_before_merging() {
         unrelated_end,
         invalid_function,
     ] {
-        for reports in [
-            vec![&invalid],
-            vec![&report, &invalid],
-            vec![&invalid, &report],
-        ] {
+        for reports in orderings(&report, &invalid) {
             let result = attribute(&analysis, "source.ts", source, reports);
             assert_eq!(result["complete"], false, "{invalid}: {result}");
             assert!(!result["problems"].as_array().unwrap().is_empty());
@@ -221,11 +230,7 @@ fn concise_return_counter_survives_an_ignored_body_expression() {
         assert_eq!(result["functions"][0]["crap"], Value::Null);
         let mut truncated = report.clone();
         truncated["source.ts"]["statementMap"]["0"]["end"]["column"] = json!(start + 1);
-        for reports in [
-            vec![&truncated],
-            vec![&report, &truncated],
-            vec![&truncated, &report],
-        ] {
+        for reports in orderings(&report, &truncated) {
             let result = attribute(&analysis, "source.ts", &source, reports);
             assert_eq!(result["complete"], false, "{source}: {result}");
             assert_eq!(result["functions"][0]["coverage"], Value::Null);
@@ -251,8 +256,7 @@ fn hoisted_function_creation_counter_survives_a_child_hint_but_not_a_declaration
 fn all_ignored_statements_are_partial_without_inventing_positive_coverage() {
     let source = "function f() { /* istanbul ignore next */ return 1; }";
     let analysis = Analysis::inspect("source.ts", source).unwrap();
-    let report =
-        json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{},"branchMap":{},"b":{}}});
+    let report = empty_report("source.ts");
     let result = attribute(&analysis, "source.ts", source, [&report]);
     assert_eq!(result["complete"], true, "{result}");
     assert_eq!(result["functions"][0]["status"], "partially-suppressed");
@@ -297,11 +301,7 @@ fn partial_suppression_rejects_duplicate_normalized_statement_targets() {
         let mut duplicate = report.clone();
         duplicate["source.ts"]["statementMap"]["extra"] = location;
         duplicate["source.ts"]["s"]["extra"] = json!(1);
-        for reports in [
-            vec![&duplicate],
-            vec![&report, &duplicate],
-            vec![&duplicate, &report],
-        ] {
+        for reports in orderings(&report, &duplicate) {
             let result = attribute(&analysis, "source.ts", source, reports);
             assert_eq!(result["complete"], false, "{result}");
             assert_eq!(result["functions"][0]["coverage"], Value::Null);
@@ -404,11 +404,7 @@ fn adjacent_hints_use_only_the_last_istanbul_directive() {
                 .remove("2");
             omitted["source.ts"]["branchMap"] = json!({});
             omitted["source.ts"]["b"] = json!({});
-            for reports in [
-                vec![&omitted],
-                vec![&report, &omitted],
-                vec![&omitted, &report],
-            ] {
+            for reports in orderings(&report, &omitted) {
                 assert_eq!(
                     attribute(&analysis, "source.ts", &source, reports)["complete"],
                     false,
@@ -447,7 +443,7 @@ fn invalid_partial_hint_targets_cannot_excuse_missing_coverage() {
         "function f() { return 1; /* istanbul ignore next */ }",
     ] {
         let analysis = Analysis::inspect("source.ts", source).unwrap();
-        let report = json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{},"branchMap":{},"b":{}}});
+        let report = empty_report("source.ts");
         let result = attribute(&analysis, "source.ts", source, [&report]);
         assert_eq!(result["complete"], false, "{source}: {result}");
         assert_eq!(result["functions"][0]["status"], "unknown");
@@ -504,7 +500,7 @@ fn recorded_fixture() -> (&'static str, Value) {
         "export function empty() {}\n",
         "export function parameterOnly(value = 7) {}\n",
     );
-    let mut file = json!({"path":"/fixture.tsx","statementMap":{},"s":{},"branchMap":{},"b":{}});
+    let mut file = empty_file("/fixture.tsx");
     for (id, (line, start, end, hits)) in [
         (2, 14, 20, 1),
         (3, 2, 35, 1),
@@ -691,11 +687,7 @@ fn unreliable_branches_preserve_statements_and_other_functions() {
     let analysis = Analysis::inspect(path, source).unwrap();
     let mut invalid = report.clone();
     invalid[path]["b"]["1"] = json!([1, -1]);
-    for reports in [
-        vec![&invalid],
-        vec![&report, &invalid],
-        vec![&invalid, &report],
-    ] {
+    for reports in orderings(&report, &invalid) {
         let result = attribute(&analysis, path, source, reports);
         let rows = result["functions"].as_array().unwrap();
         let broken = rows
@@ -725,7 +717,7 @@ fn conflicting_branch_owners_never_gain_statement_fallback() {
     let path = "/fixture.ts";
     let source = "function f(a: boolean) { return a ? 1 : 2; }\nfunction g(b: boolean) { return b ? 3 : 4; }\n";
     let analysis = Analysis::inspect(path, source).unwrap();
-    let mut file = json!({"path":path,"statementMap":{},"s":{},"branchMap":{},"b":{}});
+    let mut file = empty_file(path);
     for (id, line) in [("0", 1), ("1", 2)] {
         file["statementMap"][id] = recorded_location(line, 25, json!(42));
         file["s"][id] = json!(1);
@@ -742,11 +734,7 @@ fn conflicting_branch_owners_never_gain_statement_fallback() {
     }
     let mut conflicting = valid.clone();
     conflicting[path]["branchMap"]["0"]["loc"] = conflicting[path]["branchMap"]["1"]["loc"].clone();
-    for reports in [
-        vec![&conflicting],
-        vec![&valid, &conflicting],
-        vec![&conflicting, &valid],
-    ] {
+    for reports in orderings(&valid, &conflicting) {
         let result = attribute(&analysis, path, source, reports);
         assert_eq!(result["complete"], false);
         for row in result["functions"].as_array().unwrap() {
@@ -1273,7 +1261,7 @@ fn jsx_closing_delimiters_do_not_allow_other_executable_children_or_code() {
 #[test]
 fn empty_bodies_require_non_executing_parameters() {
     let path = "/fixture.ts";
-    let report = json!({path:{"path":path,"branchMap":{},"b":{},"statementMap":{},"s":{}}});
+    let report = empty_report(path);
     for (parameters, empty) in [
         ("", true),
         ("x: number", true),
@@ -1328,7 +1316,7 @@ fn empty_bodies_require_non_executing_parameters() {
 #[test]
 fn declarations_without_bodies_do_not_create_coverage_rows() {
     let path = "/fixture.ts";
-    let report = json!({path:{"path":path,"branchMap":{},"b":{},"statementMap":{},"s":{}}});
+    let report = empty_report(path);
     for source in [
         "declare function noop(x: number): void;",
         "declare class C { constructor(x: number); method(x: number): void; }",
@@ -1363,7 +1351,7 @@ fn istanbul_label_and_debugger_mappings() {
     ] {
         let analysis = Analysis::inspect(path, source).unwrap();
         for hits in [0, 1] {
-            let mut file = json!({"path":path,"branchMap":{},"b":{},"statementMap":{},"s":{}});
+            let mut file = empty_file(path);
             for (id, &(start, end)) in spans.iter().enumerate() {
                 file["statementMap"][id.to_string()] = json!({
                     "start":{"line":1,"column":start},
@@ -1466,7 +1454,7 @@ fn coincident_spans_and_incompatible_reports_stay_incomplete() {
         assert_eq!(result["problems"], json!(["duplicate statement span"]));
         assert_eq!(result["functions"][0]["coverage"], Value::Null);
     }
-    let empty = json!({path:{"path":path,"branchMap":{},"b":{},"statementMap":{},"s":{}}});
+    let empty = empty_report(path);
     let result = attribute(&analysis, path, source, [&report, &empty]);
     assert_eq!(result["complete"], false);
     assert_eq!(
