@@ -7,6 +7,7 @@ use crate::{analysis::Analysis, assessment};
 use assessment::TestState;
 use files::RegularFile;
 use percent_encoding::{AsciiSet, CONTROLS, percent_encode};
+pub(crate) use project::SUPPORTED_VERSIONS;
 pub use project::{AssessmentMode, CapturedProject, Thresholds};
 use serde_json::{Value, json};
 use std::{

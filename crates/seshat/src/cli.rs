@@ -710,10 +710,11 @@ fn readable(report: &Value) -> String {
             let observer = &version["importFailureObserver"];
             if observer["state"] == "inactive" {
                 let explanation = match observer["reason"].as_str() {
-                    Some("runner") => "this observer is only used by the Node test runner",
-                    _ => {
-                        "the observed Node version is unavailable or outside >=24.20.0 <25; ambiguous import crashes remain execution errors"
-                    }
+                    Some("runner") => "this observer is only used by the Node test runner".into(),
+                    _ => format!(
+                        "the observed Node version is unavailable or outside {}; ambiguous import crashes remain execution errors",
+                        execution::SUPPORTED_VERSIONS.node
+                    ),
                 };
                 let _ = writeln!(
                     output,
@@ -1193,7 +1194,9 @@ mod tests {
         assert!(!output.contains("inactive for setup \"verified\""));
         assert!(output.contains("inactive for setup \"unsupported\" (node-version)"));
         assert!(output.contains("Node \"24.19.0\""));
-        assert!(output.contains("ambiguous import crashes remain execution errors"));
+        assert!(output.contains(
+            "unavailable or outside >=24.20.0 <25; ambiguous import crashes remain execution errors"
+        ));
         assert!(output.contains("inactive for setup \"missing\" (node-version)"));
         assert!(output.contains("(runner): this observer is only used by the Node test runner"));
         assert!(!output.contains('\u{001b}'));

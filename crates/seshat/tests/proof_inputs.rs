@@ -425,13 +425,22 @@ fn proof_commands_clear_ambient_node_options_and_use_private_scratch() {
         .output()
         .unwrap();
     let value: Value = serde_json::from_slice(&output.stdout).unwrap();
-    let observed = value["baseline"]["report"]["node"]
+    let numbers = |version: &str| {
+        version
+            .split('.')
+            .map(str::parse::<u32>)
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let supported: Value =
+        serde_json::from_str(include_str!("../adapters/supported-versions.json")).unwrap();
+    let (minimum, below) = supported["node"]
         .as_str()
-        .unwrap()
-        .split('.')
-        .map(str::parse::<u32>)
-        .collect::<Result<Vec<_>, _>>()
-        .is_ok_and(|version| matches!(version.as_slice(), [24, minor, _] if *minor >= 20));
+        .and_then(|range| range.strip_prefix(">="))
+        .and_then(|range| range.split_once(" <"))
+        .unwrap();
+    let (minimum, below) = (numbers(minimum).unwrap(), below.parse::<u32>().unwrap());
+    let observed = numbers(value["baseline"]["report"]["node"].as_str().unwrap())
+        .is_ok_and(|version| version.len() == 3 && version >= minimum && version[0] < below);
     let value = report(&output, if observed { 0 } else { 2 });
     assert_eq!(value["baseline"]["state"], "passed");
     assert_eq!(

@@ -11,7 +11,7 @@ use std::{
     io::Write,
     process::Command,
     sync::{
-        Mutex,
+        LazyLock, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
@@ -321,6 +321,37 @@ fn stable_version(text: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(version)
 }
 
+const SUPPORTED_VERSIONS_JSON: &str = include_str!("../../../adapters/supported-versions.json");
+
+/// Runner and Node versions Seshat has verified. The Jest adapters read the
+/// same file from beside them, so each version is written once.
+pub(crate) static SUPPORTED_VERSIONS: LazyLock<SupportedVersions> = LazyLock::new(|| {
+    serde_json::from_str(SUPPORTED_VERSIONS_JSON).expect("supported-versions.json is valid")
+});
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub(crate) struct SupportedVersions {
+    jest: String,
+    jest_expo: Vec<String>,
+    /// `>=minimum <major`, shown as written in messages.
+    pub(crate) node: String,
+}
+
+impl SupportedVersions {
+    fn supports_node(&self, version: [u32; 3]) -> bool {
+        let (minimum, below) = self
+            .node
+            .strip_prefix(">=")
+            .and_then(|range| range.split_once(" <"))
+            .and_then(|(minimum, below)| {
+                Some((stable_version(minimum)?, below.parse::<u32>().ok()?))
+            })
+            .expect("supported Node range has the form >=x.y.z <major");
+        version >= minimum && version[0] < below
+    }
+}
+
 fn validate_runner_receipt(report: &Value, runner: &Runner, id: &str) -> Result<(), String> {
     if report["version"] != 1 {
         return Err("runner receipt has invalid format version: expected 1".into());
@@ -339,11 +370,11 @@ fn validate_runner_receipt(report: &Value, runner: &Runner, id: &str) -> Result<
             runner.label()
         ));
     }
-    let version = |value: &Value, component: &str, supported: &[&str]| {
+    let version = |value: &Value, component: &str, supported: &[String]| {
         let actual = value
             .as_str()
             .ok_or_else(|| format!("runner receipt has missing or invalid {component} version"))?;
-        if !supported.contains(&actual) {
+        if !supported.iter().any(|version| version == actual) {
             return Err(format!(
                 "unsupported {component} version {actual:?}; supported: {}",
                 supported.join(", ")
@@ -354,12 +385,14 @@ fn validate_runner_receipt(report: &Value, runner: &Runner, id: &str) -> Result<
     let node = report["node"]
         .as_str()
         .ok_or("runner receipt has missing or invalid Node.js version")?;
-    let [major, minor, _] =
+    let supported = &*SUPPORTED_VERSIONS;
+    let parsed =
         stable_version(node).ok_or("runner receipt has missing or invalid Node.js version")?;
     // Runner receipts and the load observer use the same supported Node range.
-    if major != 24 || minor < 20 {
+    if !supported.supports_node(parsed) {
         return Err(format!(
-            "unsupported Node.js version {node:?}; supported: >=24.20.0 <25"
+            "unsupported Node.js version {node:?}; supported: {}",
+            supported.node
         ));
     }
     // The adapter uses Vitest internals, so other majors and prereleases stay
@@ -379,8 +412,9 @@ fn validate_runner_receipt(report: &Value, runner: &Runner, id: &str) -> Result<
         Runner::Node => Ok(()),
         Runner::Jest => {
             // cwd-resolved versions alone do not establish which runner executed.
-            version(&report["actual"]["jest"], "Jest", &["29.7.0"])?;
-            version(&report["jest"], "cwd Jest", &["29.7.0"])?;
+            let jest = std::slice::from_ref(&supported.jest);
+            version(&report["actual"]["jest"], "Jest", jest)?;
+            version(&report["jest"], "cwd Jest", jest)?;
             if report["environment"]["kind"] == "plain" {
                 if !matches!(
                     report["environment"]["name"].as_str(),
@@ -388,18 +422,14 @@ fn validate_runner_receipt(report: &Value, runner: &Runner, id: &str) -> Result<
                 ) {
                     return Err("unsupported plain Jest environment".into());
                 }
-                return version(
-                    &report["environment"]["version"],
-                    "Jest environment",
-                    &["29.7.0"],
-                );
+                return version(&report["environment"]["version"], "Jest environment", jest);
             }
             version(
                 &report["actual"]["jest-expo"],
                 "jest-expo",
-                &["57.0.5", "57.0.6"],
+                &supported.jest_expo,
             )?;
-            version(&report["expo"], "cwd jest-expo", &["57.0.5", "57.0.6"])
+            version(&report["expo"], "cwd jest-expo", &supported.jest_expo)
         }
         Runner::Vitest => {
             vitest(&report["actual"]["vitest"], "Vitest")?;
@@ -515,21 +545,13 @@ fn mutation_diagnostics(outcomes: &[Value], completed: usize, jobs: usize, wall_
     })
 }
 
-fn exact_version(value: &str) -> bool {
-    let parts: Vec<_> = value.split('.').collect();
-    parts.len() == 3
-        && parts
-            .iter()
-            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()))
-}
-
 fn version_comparison(actual: Option<&str>, expected: Option<&str>) -> &'static str {
     let (Some(actual), Some(expected)) = (actual, expected) else {
         return "unavailable";
     };
     if actual == expected {
         "match"
-    } else if exact_version(expected) {
+    } else if stable_version(expected).is_some() {
         "mismatch"
     } else {
         "not-comparable"
@@ -658,7 +680,7 @@ fn import_failure_observer(runner: Runner, node: Option<&str>) -> Value {
         Some("runner")
     } else if !node
         .and_then(stable_version)
-        .is_some_and(|[major, minor, _]| major == 24 && minor >= 20)
+        .is_some_and(|version| SUPPORTED_VERSIONS.supports_node(version))
     {
         Some("node-version")
     } else {
@@ -983,6 +1005,7 @@ impl CapturedProject {
                 "compiler-strictness.cjs",
                 include_str!("../../../adapters/compiler-strictness.cjs"),
             ),
+            ("supported-versions.json", SUPPORTED_VERSIONS_JSON),
         ] {
             fs::write(evidence.0.join(name), content).map_err(|e| e.to_string())?;
         }
@@ -4510,7 +4533,7 @@ mod tests {
                 .unwrap();
             assert_eq!(result.state, TestState::Passed, "{}", result.details);
             assert_eq!(result.details["report"]["executionId"], id);
-            assert_eq!(fs::read_dir(&evidence.0).unwrap().count(), 12);
+            assert_eq!(fs::read_dir(&evidence.0).unwrap().count(), 13);
         }
         evidence.close().unwrap();
         let config = captured.config.clone();
@@ -5153,6 +5176,32 @@ mod tests {
             diagnostics["runnerVersions"][0]["importFailureObserver"],
             json!({"state":"inactive","reason":"node-version"})
         );
+    }
+
+    #[test]
+    fn supported_versions_come_from_the_adapter_data_file() {
+        let supported = &*SUPPORTED_VERSIONS;
+        assert_eq!(supported.jest, "29.7.0");
+        assert_eq!(supported.jest_expo, ["57.0.5", "57.0.6"]);
+        assert_eq!(supported.node, ">=24.20.0 <25");
+        for (version, expected) in [
+            ([24, 20, 0], true),
+            ([24, 20, 1], true),
+            ([24, 99, 99], true),
+            ([23, 99, 0], false),
+            ([24, 19, 99], false),
+            ([25, 0, 0], false),
+        ] {
+            assert_eq!(supported.supports_node(version), expected, "{version:?}");
+        }
+        // One parser decides exact pins too, so non-canonical numbers are
+        // not compared.
+        for declared in ["029.7.0", "29.7.4294967296"] {
+            assert_eq!(
+                version_comparison(Some("29.7.0"), Some(declared)),
+                "not-comparable"
+            );
+        }
     }
 
     #[test]
