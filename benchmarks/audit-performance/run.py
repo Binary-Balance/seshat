@@ -21,7 +21,6 @@ work = args.work.resolve()
 work.mkdir(parents=True, exist_ok=False)
 crate = work / 'crates/seshat'
 shutil.copytree(ROOT / 'crates/seshat', crate, ignore=shutil.ignore_patterns('target'))
-shutil.copytree(ROOT / 'benchmarks/proofs', work / 'benchmarks/proofs', ignore=shutil.ignore_patterns('node_modules', 'target'))
 parts = re.split(r'^// MODULE (.+)\n', (ROOT / 'benchmarks/audit-performance/probes.rs').read_text(), flags=re.M)
 for name, code in zip(parts[1::2], parts[2::2]):
     with (crate / 'src' / name).open('a') as source:

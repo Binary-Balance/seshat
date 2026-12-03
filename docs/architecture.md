@@ -2,8 +2,9 @@
 
 Seshat uses one Rust crate with private analysis, coverage, assessment and execution
 modules. The `seshat` CLI and `seshat-proofs` development command share that crate.
-The source lives in `crates/seshat/src/`. Proof fixtures and JavaScript drivers
-remain under `benchmarks/proofs/`.
+The source lives in `crates/seshat/src/`. The JavaScript runner adapters that ship
+in the binary live in `crates/seshat/adapters/`. Proof fixtures and JavaScript proof
+drivers remain under `benchmarks/proofs/`.
 
 ## Analysis
 

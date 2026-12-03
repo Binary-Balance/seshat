@@ -17,7 +17,7 @@ const plain = 'export const ready = 1 === 1;\n';
 const test = "import {test} from 'node:test';import {ready} from './subject.ts';test('ready',()=>{if(!ready)throw Error('not ready')});\n";
 writeFileSync(join(project, 'package.json'), '{"type":"module"}');
 const config = {template:project,scratch:work,source:'subject.ts',runner:'node',timeoutMs:5000,
-  test:[process.execPath,'--test',`--test-reporter=${pathToFileURL(join(here,'node-reporter.mjs')).href}`,'@ROOT@/check.mjs']};
+  test:[process.execPath,'--test',`--test-reporter=${pathToFileURL(join(repo,'crates/seshat/adapters/node-reporter.mjs')).href}`,'@ROOT@/check.mjs']};
 const observerAvailable = /^24\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(process.versions.node)
   && Number(process.versions.node.split('.')[1]) >= 20;
 const importVerdict = observerAvailable ? 'killed' : 'execution-error';

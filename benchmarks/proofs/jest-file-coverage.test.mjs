@@ -9,6 +9,7 @@ import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const adapters = join(here, '../../crates/seshat/adapters');
 const deps = resolve(process.argv[2] ?? join(here, 'fixtures/jest-expo/node_modules'));
 const stable = path => path.replaceAll('\\', '/');
 const work = mkdtempSync(join(tmpdir(), 'seshat-jest-file-coverage-'));
@@ -40,7 +41,7 @@ describe('a', () => test('b c', () => {value();}));
   write('b.test.tsx', "import {value} from './other'; test('other', () => expect(value()).toBe(1));\n");
   let sequence = 0;
   function run({files = ['a.test.tsx', 'b.test.tsx'], coverage = true, provider = 'babel', workers = false,
-    environment = join(here, 'jest-expo-environment.cjs'), reporter = join(here, 'jest-reporter.cjs'),
+    environment = join(adapters, 'jest-expo-environment.cjs'), reporter = join(adapters, 'jest-reporter.cjs'),
     selection = '1', projects = false, extraConfig = {}} = {}) {
     const receipt = join(work, `receipt-${++sequence}.json`);
     const common = {preset:'jest-expo', rootDir:work, testMatch:files.map(file => join(work, file)),
@@ -182,7 +183,7 @@ describe('a', () => test('b c', () => {value();}));
 
   write('case.test.tsx', `import {value} from './body';
     (globalThis as any).probeTeardown=()=>value(); test('teardown',()=>{});\n`);
-  write('environment.cjs', `const Base=require(${JSON.stringify(join(here, 'jest-expo-environment.cjs'))});
+  write('environment.cjs', `const Base=require(${JSON.stringify(join(adapters, 'jest-expo-environment.cjs'))});
     module.exports=class extends Base {async teardown(){this.global.probeTeardown?.(); await super.teardown();}};\n`);
   const teardown = run({files:['case.test.tsx'], environment:join(work, 'environment.cjs')});
   assert.equal(teardown.report.passed, 1);
@@ -190,12 +191,12 @@ describe('a', () => test('b c', () => {value();}));
   assert.equal('tests' in teardown.report, false, 'custom environments fall back');
   const key = createHash('sha256').update(join(work, 'case.test.tsx')).digest('hex');
   assert.equal(readFileSync(`${teardown.receipt}.events-${key}-invalid`, 'utf8'), '');
-  write('environment.cjs', `const Base=require(${JSON.stringify(join(here, 'jest-expo-environment.cjs'))});
+  write('environment.cjs', `const Base=require(${JSON.stringify(join(adapters, 'jest-expo-environment.cjs'))});
     module.exports=class extends Base {async teardown(){delete this.global.__coverage__; await super.teardown();}};\n`);
   const deletedTeardown = run({files:['case.test.tsx'], environment:join(work, 'environment.cjs')});
   assert.equal(readFileSync(`${deletedTeardown.receipt}.events-${key}-invalid`, 'utf8'), '',
     'final teardown recheck detects deletion of the global watcher');
-  write('environment.cjs', `const Base=require(${JSON.stringify(join(here, 'jest-expo-environment.cjs'))});
+  write('environment.cjs', `const Base=require(${JSON.stringify(join(adapters, 'jest-expo-environment.cjs'))});
     module.exports=class extends Base {
       async handleTestEvent(event,state){await super.handleTestEvent(event,state);
         if(event.name==='run_finish')require('node:fs').mkdirSync(process.env.SESHAT_RECEIPT+'.events-'+this.key+'-invalid');}
@@ -207,7 +208,7 @@ describe('a', () => test('b c', () => {value();}));
 
   write('case.test.tsx', "import {value} from './body'; test('body', () => {value();});\n");
   write('reporter.cjs', `const fs=require('node:fs'),crypto=require('node:crypto');
-    const Base=require(${JSON.stringify(join(here, 'jest-reporter.cjs'))});
+    const Base=require(${JSON.stringify(join(adapters, 'jest-reporter.cjs'))});
     module.exports=class extends Base {onRunComplete(contexts,results){
       const key=crypto.createHash('sha256').update(results.testResults[0].testFilePath).digest('hex');
       fs.writeFileSync(process.env.SESHAT_RECEIPT+'.events-'+key+'-invalid','',{flag:'wx'});
@@ -216,7 +217,7 @@ describe('a', () => test('b c', () => {value();}));
   assert.equal(run({files:['case.test.tsx'], reporter:join(work, 'reporter.cjs')}).report.fileCoverage.complete, false,
     'root checks late invalidation after workers finish');
   write('reporter.cjs', `const fs=require('node:fs'),crypto=require('node:crypto');
-    const Base=require(${JSON.stringify(join(here, 'jest-reporter.cjs'))});
+    const Base=require(${JSON.stringify(join(adapters, 'jest-reporter.cjs'))});
     module.exports=class extends Base {onRunComplete(contexts,results){
       const key=crypto.createHash('sha256').update(results.testResults[0].testFilePath).digest('hex');
       const path=process.env.SESHAT_RECEIPT+'.events-'+key;

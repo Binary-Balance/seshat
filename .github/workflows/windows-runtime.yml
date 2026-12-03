@@ -9,6 +9,7 @@ on:
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - crates/seshat/src/**
+      - crates/seshat/adapters/**
       - crates/seshat/tests/**
       - benchmarks/proofs/windows-runtime-preflight.mjs
       - benchmarks/proofs/preflight-probes.mjs
@@ -19,7 +20,6 @@ on:
       - benchmarks/proofs/test-selection.mjs
       - benchmarks/proofs/process.mjs
       - benchmarks/proofs/jest-expo-check.mjs
-      - benchmarks/proofs/jest-*.cjs
       - benchmarks/proofs/jest-node-selection.mjs
       - benchmarks/proofs/jest-file-coverage.test.mjs
       - benchmarks/proofs/node-file-coverage*.mjs
@@ -39,6 +39,7 @@ on:
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - crates/seshat/src/**
+      - crates/seshat/adapters/**
       - crates/seshat/tests/**
       - benchmarks/proofs/windows-runtime-preflight.mjs
       - benchmarks/proofs/preflight-probes.mjs
@@ -49,7 +50,6 @@ on:
       - benchmarks/proofs/test-selection.mjs
       - benchmarks/proofs/process.mjs
       - benchmarks/proofs/jest-expo-check.mjs
-      - benchmarks/proofs/jest-*.cjs
       - benchmarks/proofs/jest-node-selection.mjs
       - benchmarks/proofs/jest-file-coverage.test.mjs
       - benchmarks/proofs/node-file-coverage*.mjs

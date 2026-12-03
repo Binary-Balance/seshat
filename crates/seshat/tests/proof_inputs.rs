@@ -188,7 +188,7 @@ fn truncated_test_output_keeps_kills_and_schedules_later_mutants() {
         .unwrap();
         fs::write(
             fixture.root.join("input/reporter.mjs"),
-            include_str!("../../../benchmarks/proofs/node-reporter.mjs"),
+            include_str!("../adapters/node-reporter.mjs"),
         )
         .unwrap();
         fs::write(
@@ -407,7 +407,7 @@ fn proof_commands_clear_ambient_node_options_and_use_private_scratch() {
     .unwrap();
     fs::write(
         fixture.root.join("input/reporter.mjs"),
-        include_str!("../../../benchmarks/proofs/node-reporter.mjs"),
+        include_str!("../adapters/node-reporter.mjs"),
     )
     .unwrap();
     fs::write(fixture.root.join("input/check.mjs"), "import {test} from 'node:test'; import assert from 'node:assert/strict'; import {existsSync} from 'node:fs'; import './subject.ts'; test('own observer',()=>{assert.match(process.env.NODE_OPTIONS, /^--import=/); assert.ok(existsSync(process.env.SESHAT_LOAD_CONTEXT)); assert.equal(process.env.NODE_PATH, undefined);});").unwrap();

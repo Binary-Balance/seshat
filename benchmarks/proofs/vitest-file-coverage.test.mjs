@@ -6,10 +6,11 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+const adapters = join(here, '../../crates/seshat/adapters');
 const stable = path => path.replaceAll('\\', '/');
 const previousCwd = process.cwd();
 process.chdir(here);
-const {beginFileCoverage} = await import('./vitest-runner.mjs');
+const {beginFileCoverage} = await import('../../crates/seshat/adapters/vitest-runner.mjs');
 process.chdir(previousCwd);
 
 const path = join(tmpdir(), 'subject.js');
@@ -78,7 +79,7 @@ describe('suite 🎸', () => {
     selection = '1', extra = '', coverageOptions = ''} = {}) {
     const receipt = join(work, `receipt-${++runNumber}.json`);
     writeFileSync(join(work, 'vitest.config.mjs'), `${extra}\nexport default {test:{
-      runner:${JSON.stringify(join(here, 'vitest-runner.mjs'))}, include:${JSON.stringify(files)},
+      runner:${JSON.stringify(join(adapters, 'vitest-runner.mjs'))}, include:${JSON.stringify(files)},
       maxWorkers:1, fileParallelism:false, maxConcurrency:1,
       coverage:{provider:${JSON.stringify(provider)}, include:['*.js'], exclude:['*.test.js','vitest.config.mjs'],
         reporter:['json'], reportsDirectory:'coverage', ${coverageOptions}}, ${options}}};\n`);
@@ -87,7 +88,7 @@ describe('suite 🎸', () => {
     if (coverage) env.SESHAT_COVERAGE_REPORT = join(work, 'coverage/coverage-final.json');
     else delete env.SESHAT_COVERAGE_REPORT;
     const child = spawnSync(process.execPath, [join(here, 'node_modules/vitest/vitest.mjs'), 'run',
-      '--config', join(work, 'vitest.config.mjs'), '--reporter', join(here, 'vitest-reporter.mjs'),
+      '--config', join(work, 'vitest.config.mjs'), '--reporter', join(adapters, 'vitest-reporter.mjs'),
       ...(coverage ? ['--coverage'] : [])], {cwd:work, env, encoding:'utf8', timeout:30000});
     assert.equal(child.error, undefined, child.stderr);
     assert.ok(child.status === 0 || child.status === 1, child.stderr);

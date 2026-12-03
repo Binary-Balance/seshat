@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
 const require = createRequire(import.meta.url);
-const Reporter = require('./jest-reporter.cjs');
+const Reporter = require('../../crates/seshat/adapters/jest-reporter.cjs');
 const work = mkdtempSync(join(tmpdir(), 'seshat-jest-hooks-'));
 const previousCwd = process.cwd();
 const previousReceipt = process.env.SESHAT_RECEIPT;
@@ -27,7 +27,7 @@ process.env.SESHAT_EXECUTION_ID = 'current';
 process.env.SESHAT_JEST_ENVIRONMENT = JSON.stringify({kind:'expo', path:base});
 
 try {
-  const Environment = require('./jest-expo-environment.cjs');
+  const Environment = require('../../crates/seshat/adapters/jest-expo-environment.cjs');
   let sequence = 0;
   async function receipt(failures, {passed = 0, failed = 1, modifyEvent, modifyResult} = {}) {
     process.env.SESHAT_RECEIPT = join(work, `receipt-${sequence++}.json`);
