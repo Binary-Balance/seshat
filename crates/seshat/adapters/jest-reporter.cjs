@@ -2,6 +2,8 @@ const {createRequire} = require('node:module');
 const {basename, dirname, isAbsolute, join} = require('node:path');
 const {lstatSync, readFileSync, realpathSync, writeFileSync} = require('node:fs');
 const {createHash} = require('node:crypto');
+// Seshat writes this beside the adapters; it also holds the versions Rust checks.
+const supported = require('./supported-versions.json');
 
 function packageVersion(root, name) {
   try {
@@ -75,7 +77,7 @@ function coveragePaths(result) {
 }
 
 function controlledProject(contexts, globalConfig, actual) {
-  if (contexts.size !== 1 || actual.jest !== '29.7.0' || !['57.0.5', '57.0.6'].includes(actual['jest-expo'])
+  if (contexts.size !== 1 || actual.jest !== supported.jest || !supported.jestExpo.includes(actual['jest-expo'])
     || globalConfig.projects?.length > 1 || globalConfig.bail || globalConfig.shard || globalConfig.randomize
     || globalConfig.testNamePattern || globalConfig.onlyChanged || globalConfig.onlyFailures
     || globalConfig.findRelatedTests || globalConfig.watch || globalConfig.watchAll || globalConfig.listTests
@@ -84,8 +86,8 @@ function controlledProject(contexts, globalConfig, actual) {
   try {
     return realpathSync(config.testEnvironment) === realpathSync(join(__dirname, 'jest-expo-environment.cjs'))
       && !config.globalSetup && !config.globalTeardown
-      && packageVersionAtPath(config.runner, 'jest-runner') === '29.7.0'
-      && packageVersionAtPath(config.testRunner, 'jest-circus') === '29.7.0';
+      && packageVersionAtPath(config.runner, 'jest-runner') === supported.jest
+      && packageVersionAtPath(config.testRunner, 'jest-circus') === supported.jest;
   } catch { return false; }
 }
 
@@ -125,7 +127,7 @@ function selectionReport(contexts, results, events, actual, globalConfig, covera
     const config = [...contexts][0].config;
     for (const path of candidates) {
       const transform = config.transform?.find(([pattern]) => new RegExp(pattern).test(path));
-      if (!transform || packageVersionAtPath(transform[1], 'babel-jest') !== '29.7.0'
+      if (!transform || packageVersionAtPath(transform[1], 'babel-jest') !== supported.jest
         || config.transformIgnorePatterns?.some(pattern => new RegExp(pattern).test(path))) return fallback;
     }
     const files = [];

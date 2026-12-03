@@ -1,5 +1,6 @@
 // Trusted, quiescent local projects only. This is source isolation, not a sandbox.
 mod collection;
+pub(crate) use collection::SUPPORTED_VERSIONS;
 mod history;
 mod selection;
 

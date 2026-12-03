@@ -32,3 +32,6 @@ Changes since [Seshat 0.20.0](0.20.0.md).
 - Test-file selection recognises a runner program whose name differs only in
   case, such as `Node.EXE`, as run diagnostics and compiler findings already
   did. Such commands used to keep the full test command for every mutant.
+- In run diagnostics, a declared or locked package version that is not a
+  canonical `major.minor.patch`, such as `029.7.0`, is now `not-comparable`
+  instead of `mismatch`, as a version range already was.
