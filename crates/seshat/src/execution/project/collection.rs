@@ -719,14 +719,7 @@ fn wait_for_browser_processes(evidence: &Path, receipt: &Path) -> Result<usize, 
 }
 
 fn direct_typescript(args: &[String]) -> Option<(&str, &[String])> {
-    let program = Path::new(args.first()?)
-        .file_name()?
-        .to_str()?
-        .to_ascii_lowercase();
-    if !matches!(
-        program.strip_suffix(".exe").unwrap_or(&program),
-        "node" | "nodejs"
-    ) {
+    if !is_node(args.first()?) {
         return None;
     }
     let script = args.get(1)?;
@@ -810,40 +803,8 @@ fn attribute_inferred_any(
     measured["typeSafety"]["inferredAny"] = json!(rows.last().unwrap());
 }
 
-fn direct_runner_args(runner: Runner, args: &[String]) -> Option<&[String]> {
-    let program = args.first()?;
-    let program_name = Path::new(program)
-        .file_name()?
-        .to_str()?
-        .to_ascii_lowercase();
-    let program_name = program_name.strip_suffix(".exe").unwrap_or(&program_name);
-    match runner {
-        Runner::Node => (matches!(program_name, "node" | "nodejs")
-            && args.get(1).is_some_and(|arg| arg == "--test"))
-        .then_some(runner_option_args(&args[1..])),
-        Runner::Jest | Runner::Vitest => {
-            if program_name == runner.label() {
-                return Some(runner_option_args(&args[1..]));
-            }
-            if !matches!(program_name, "node" | "nodejs") {
-                return None;
-            }
-            let script = Path::new(args.get(1)?);
-            let script_name = script.file_name()?.to_str()?;
-            let parent = script.parent()?.file_name()?.to_str()?;
-            let matches = match runner {
-                Runner::Jest => {
-                    let package = script.parent()?.parent()?.file_name()?.to_str()?;
-                    script_name == "jest.js" && parent == "bin" && package == "jest"
-                }
-                Runner::Vitest => {
-                    matches!(script_name, "vitest.mjs" | "vitest.js") && parent == "vitest"
-                }
-                Runner::Node => false,
-            };
-            matches.then_some(runner_option_args(&args[2..]))
-        }
-    }
+fn direct_runner_args<'a>(runner: &Runner, args: &'a [String]) -> Option<&'a [String]> {
+    Some(runner_option_args(&args[runner.arguments_start(args)?..]))
 }
 
 fn runner_concurrency(
@@ -852,8 +813,7 @@ fn runner_concurrency(
     command: &str,
     report: Option<&Value>,
 ) -> Value {
-    let (value, source) = if let Some(runner_args) = direct_runner_args(setup.runner.clone(), args)
-    {
+    let (value, source) = if let Some(runner_args) = direct_runner_args(&setup.runner, args) {
         match setup.runner {
             Runner::Node => (
                 numeric_flag(runner_args, "--test-concurrency"),

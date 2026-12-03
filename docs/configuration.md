@@ -712,6 +712,9 @@ It selects every test file that executes any code in the mutated source file,
 including file hooks. This is a conservative superset of the files covering
 the exact mutant. Each chosen file retains its tests, hooks and configured
 test order. Command wrappers and unverified configurations retain full commands.
+A direct command's program name (`node`, `nodejs`, `jest` or `vitest`) is
+matched ignoring case and one `.exe` suffix, as for run diagnostics and
+compiler findings.
 
 Vitest selected commands accept `--config`, `--reporter`, `--exclude`, `--maxWorkers`,
 `--maxConcurrency`, `--pool`, `--testTimeout` and `--hookTimeout`, with a separate

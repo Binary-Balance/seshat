@@ -131,98 +131,17 @@ fn tests(root: &Path, report: &Value) -> Result<BTreeMap<String, Vec<String>>, S
     Ok(result)
 }
 
-fn vitest_entrypoint(args: &[String]) -> Option<usize> {
-    let program = Path::new(args.first()?)
-        .file_name()?
-        .to_str()?
-        .trim_end_matches(".exe");
-    let offset = if program == "vitest" {
-        1
-    } else if matches!(program, "node" | "nodejs") {
-        let path = Path::new(args.get(1)?);
-        if !matches!(path.file_name()?.to_str()?, "vitest.mjs" | "vitest.js")
-            || path.parent()?.file_name()? != "vitest"
-        {
-            return None;
-        }
-        2
-    } else {
-        return None;
-    };
-    if args.get(offset)? != "run" {
-        return None;
-    }
-    Some(offset)
-}
-
-fn vitest_command(args: &[String]) -> Result<Vec<String>, Unavailable> {
-    let offset = vitest_entrypoint(args).ok_or_else(|| Unavailable::command(None))?;
-    let mut command = args[..=offset].to_vec();
-    let mut arguments = args[offset + 1..].iter();
-    while let Some(arg) = arguments.next() {
-        if !arg.starts_with('-') {
-            // Replace existing positional file filters; retain all runner configuration.
-            continue;
-        }
-        let (flag, value) = arg
-            .split_once('=')
-            .map_or((arg.as_str(), None), |(flag, value)| (flag, Some(value)));
-        if matches!(
-            flag,
-            "--config"
-                | "--exclude"
-                | "--reporter"
-                | "--maxWorkers"
-                | "--maxConcurrency"
-                | "--pool"
-                | "--testTimeout"
-                | "--hookTimeout"
-        ) {
-            command.push(arg.clone());
-            if value.is_none() {
-                let value = arguments
-                    .next()
-                    .filter(|value| !value.starts_with('-'))
-                    .ok_or_else(|| Unavailable::command(Some(flag)))?;
-                command.push(value.clone());
-            }
-        } else if value.is_none()
-            && matches!(flag, "--no-file-parallelism" | "--no-color" | "--isolate")
-        {
-            command.push(arg.clone());
-        } else {
-            // Unknown options can consume a following file name or alter the test workload.
-            return Err(Unavailable::command(Some(flag)));
-        }
-    }
-    Ok(command)
-}
-
 fn runner_command(args: &[String], runner: &Runner) -> Result<Vec<String>, Unavailable> {
+    let mut offset = runner
+        .arguments_start(args)
+        .ok_or_else(|| Unavailable::command(None))?;
+    // Vitest applies file filters only under `vitest run`, so `run` is required and kept.
     if matches!(runner, Runner::Vitest) {
-        return vitest_command(args);
-    }
-    let program = args
-        .first()
-        .and_then(|arg| Path::new(arg).file_name())
-        .and_then(|name| name.to_str())
-        .unwrap_or_default()
-        .trim_end_matches(".exe");
-    let node = matches!(program, "node" | "nodejs");
-    let offset = match runner {
-        Runner::Node if node && args.get(1).is_some_and(|arg| arg == "--test") => 2,
-        Runner::Jest if program == "jest" => 1,
-        Runner::Jest
-            if node
-                && args.get(1).is_some_and(|arg| {
-                    let path = Path::new(arg);
-                    path.ends_with("jest/bin/jest.js")
-                }) =>
-        {
-            2
+        if args.get(offset).is_none_or(|arg| arg != "run") {
+            return Err(Unavailable::command(None));
         }
-        _ => return Err(Unavailable::command(None)),
-    };
+        offset += 1;
+    }
     let mut command = args[..offset].to_vec();
     let (values, switches): (&[&str], &[&str]) = match runner {
         Runner::Jest => (
@@ -252,11 +171,24 @@ fn runner_command(args: &[String], runner: &Runner) -> Result<Vec<String>, Unava
             ],
             &[],
         ),
-        Runner::Vitest => unreachable!(),
+        Runner::Vitest => (
+            &[
+                "--config",
+                "--exclude",
+                "--reporter",
+                "--maxWorkers",
+                "--maxConcurrency",
+                "--pool",
+                "--testTimeout",
+                "--hookTimeout",
+            ],
+            &["--no-file-parallelism", "--no-color", "--isolate"],
+        ),
     };
     let mut arguments = args[offset..].iter();
     while let Some(arg) = arguments.next() {
         if !arg.starts_with('-') {
+            // Replace existing positional file filters; retain all runner configuration.
             continue;
         }
         let (flag, value) = arg
@@ -276,6 +208,7 @@ fn runner_command(args: &[String], runner: &Runner) -> Result<Vec<String>, Unava
                 command.push(arg.clone());
             }
         } else {
+            // Unknown options can consume a following file name or alter the test workload.
             return Err(Unavailable::command(Some(flag)));
         }
     }
@@ -465,6 +398,7 @@ mod tests {
                 .map(|value| value.to_string())
                 .collect::<Vec<_>>()
         };
+        let vitest_command = |args: &[String]| runner_command(args, &Runner::Vitest);
         assert_eq!(
             vitest_command(&args(&[
                 "node",
