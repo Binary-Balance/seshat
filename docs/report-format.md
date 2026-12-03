@@ -410,7 +410,8 @@ concurrency sections. Unavailable values use `null` or the states below:
   Each `packages` row always has `name`, `actual`, `declared`, `locked`,
   `declaredComparison` and `lockedComparison`; the three version values are
   strings or `null`, and each comparison uses the same four states. A version
-  range is `not-comparable`, not a mismatch. Node setups have an empty
+  range, or an exact value that is not a canonical `major.minor.patch` such as
+  `029.7.0`, is `not-comparable`, not a mismatch. Node setups have an empty
   `packages` array. Each entry also has `importFailureObserver` with `state`
   and `reason`. It is `active` with a `null` reason for Node setups whose
   observed runtime is stable Node `>=24.20.0 <25`. Unsupported or unavailable Node
