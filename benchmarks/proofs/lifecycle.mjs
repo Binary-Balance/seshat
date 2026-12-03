@@ -290,6 +290,8 @@ for (const { name, phase, signal } of cases) {
       try {
         process.kill(-leader.group, "SIGKILL");
       } catch (e) {
+        // A failed group kill leaks processes, which outranks the original error.
+        // eslint-disable-next-line no-unsafe-finally
         if (e.code !== "ESRCH") throw e;
       }
       await until(

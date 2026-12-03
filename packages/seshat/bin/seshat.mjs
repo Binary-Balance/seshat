@@ -128,6 +128,7 @@ function payloadExecutable(target) {
     if (error?.code === "MODULE_NOT_FOUND") {
       throw new Error(
         `${target.name}@${version} is missing or was omitted for this platform`,
+        { cause: error },
       );
     }
     throw error;

@@ -10,7 +10,7 @@ import {
   readdirSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { archiveContents as readArchiveContents } from "./release-archive.mjs";
 import { packageFiles, windowsPackageFiles } from "./repeat-proof.mjs";

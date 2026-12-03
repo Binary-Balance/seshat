@@ -1092,6 +1092,8 @@ try {
             try {
               process.kill(-signalChild.pid, "SIGKILL");
             } catch (error) {
+              // A failed group kill leaks processes, which outranks the original error.
+              // eslint-disable-next-line no-unsafe-finally
               if (error.code !== "ESRCH") throw error;
             }
           }
@@ -1118,7 +1120,7 @@ const publicExamplesEnv = process.env.SESHAT_EXAMPLES_NPM_CACHE
       npm_config_offline: "true",
     }
   : env;
-const publicExamples = await run(
+await run(
   "public-examples",
   process.execPath,
   [

@@ -9,7 +9,9 @@ const supported =
 let parent;
 try {
   parent = JSON.parse(process.env.SESHAT_NODE_TEST_PARENT);
-} catch {}
+} catch {
+  // Not a Seshat test child: the checks below leave the adapter inactive.
+}
 const file = process.argv[1],
   executionId = process.env.SESHAT_EXECUTION_ID;
 if (
@@ -30,7 +32,9 @@ if (
   let sources;
   try {
     sources = JSON.parse(readFileSync(process.env.SESHAT_SOURCES, "utf8"));
-  } catch {}
+  } catch {
+    // Unreadable sources fail the check below.
+  }
   if (
     Array.isArray(sources) &&
     sources.every((path) => typeof path === "string" && isAbsolute(path)) &&

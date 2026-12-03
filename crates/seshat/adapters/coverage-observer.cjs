@@ -241,7 +241,7 @@ function observeCoverage(globalObject, sourcePaths, onLateChange) {
       );
       if (descriptor?.get !== getter || descriptor?.set !== setter)
         invalidate();
-      for (const [path, record] of observed) {
+      for (const record of observed.values()) {
         try {
           if (
             data(root, record.key) !== record.proxy ||

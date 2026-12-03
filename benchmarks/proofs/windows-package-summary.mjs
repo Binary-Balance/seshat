@@ -47,7 +47,7 @@ const isCommit = (value) =>
 const sameJson = (left, right) =>
   JSON.stringify(left) === JSON.stringify(right);
 
-function validatePreflight(value, fail, artifactDirectory = null) {
+function validatePreflight(value, fail) {
   const candidate = value?.candidate;
   const environment = value?.environment;
   const runner = environment?.runnerImage;
@@ -175,7 +175,7 @@ function validate(
   else {
     if (preflight.validation?.passed !== true)
       fail("preflight validation failed");
-    validatePreflight(preflight, fail, artifactDirectory);
+    validatePreflight(preflight, fail);
   }
 
   let buildHash = null;

@@ -2135,7 +2135,7 @@ function renderSwitchingReport(evidence) {
   const validation =
     isVitest || isJestExpo
       ? `The ${metricSummary}. The exact mutants (${mutantSummary}) produced ${fixture.expected?.mutants?.filter((mutant) => mutant.verdict === "killed").length ?? "expected"} killed and ${fixture.expected?.mutants?.filter((mutant) => mutant.verdict === "survived").length ?? "expected"} survived outcomes (score ${fixture.expected?.score ?? "unavailable"}%), with no unresolved or not-run outcomes.`
-      : "Both source files report the expected \`[[1,1,1,1]]\` metrics. Both exact byte-42 \`>=\` mutants were killed with no unresolved or not-run outcomes.";
+      : "Both source files report the expected `[[1,1,1,1]]` metrics. Both exact byte-42 `>=` mutants were killed with no unresolved or not-run outcomes.";
   const buildTiming =
     (isVitest || isJestExpo) && evidence.buildCost?.status === 0
       ? `\nThe recorded candidate build took ${formatMs(evidence.buildCost.wallMs)}. ${evidence.buildCost.boundary ?? "The build boundary was not recorded."}\n`

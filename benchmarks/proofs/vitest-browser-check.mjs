@@ -500,7 +500,9 @@ function owned() {
         let command = null;
         try {
           command = readlinkSync(`/proc/${pid}/exe`);
-        } catch {}
+        } catch {
+          // The process exited or its executable is unreadable; record no command.
+        }
         found.push({
           pid: Number(pid),
           command,
@@ -508,7 +510,9 @@ function owned() {
             entry.startsWith("SESHAT_EXECUTION_ID="),
           ),
         });
-      } catch {}
+      } catch {
+        // The process exited or is not ours to read; it is not a job's.
+      }
     }
     return found;
   }

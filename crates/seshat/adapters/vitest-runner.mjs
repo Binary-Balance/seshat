@@ -21,7 +21,9 @@ function configuredSources() {
       new Set(paths).size === paths.length
     )
       return paths.sort();
-  } catch {}
+  } catch {
+    // Unreadable or invalid: no configured sources.
+  }
 }
 
 const record = (value) =>

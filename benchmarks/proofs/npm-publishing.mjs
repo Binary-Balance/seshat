@@ -330,6 +330,7 @@ export async function inspectRegistry(
   } catch (error) {
     throw new Error(
       `registry request failed for ${archive.package}@${archive.version}: ${error.message}`,
+      { cause: error },
     );
   }
   if (response.status === 404) return { status: "absent" };
@@ -345,6 +346,7 @@ export async function inspectRegistry(
   } catch (error) {
     throw new Error(
       `registry metadata is invalid for ${archive.package}: ${error.message}`,
+      { cause: error },
     );
   }
   const versionInfo = metadata?.versions?.[archive.version];
@@ -374,6 +376,7 @@ export async function inspectRegistry(
   } catch (error) {
     throw new Error(
       `registry archive URL is invalid for ${archive.package}@${archive.version}: ${error.message}`,
+      { cause: error },
     );
   }
 
@@ -387,6 +390,7 @@ export async function inspectRegistry(
   } catch (error) {
     throw new Error(
       `registry archive download failed for ${archive.package}@${archive.version}: ${error.message}`,
+      { cause: error },
     );
   }
   if (requireProvenance && tarballResponse.status === 404)
@@ -402,6 +406,7 @@ export async function inspectRegistry(
   } catch (error) {
     throw new Error(
       `registry archive bytes could not be read for ${archive.package}@${archive.version}: ${error.message}`,
+      { cause: error },
     );
   }
   const existing = {
@@ -525,6 +530,7 @@ async function waitForNativeAvailability(plan, inspect, timeoutMs, intervalMs) {
             `${archive.package}@${archive.version} (${reason})`,
         )
         .join(", ")}`,
+      { cause: error },
     );
   }
 }
@@ -544,6 +550,7 @@ function publishWithNpm(archive, plan) {
   } catch (error) {
     throw new Error(
       `npm publish failed for ${archive.package}@${archive.version}: ${error.message}`,
+      { cause: error },
     );
   }
 }

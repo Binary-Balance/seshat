@@ -1,6 +1,5 @@
 // Minimal native-executor regression: a comparison changes module initialisation.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,

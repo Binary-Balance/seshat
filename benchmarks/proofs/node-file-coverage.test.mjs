@@ -485,8 +485,7 @@ test("unsafe, stale, duplicate, malformed and late-invalid child records cause f
         },
         { type: "test:summary", data: { success: true } },
       ];
-      for await (const _ of reporter(events)) {
-      }
+      await Array.fromAsync(reporter(events));
       const result = JSON.parse(readFileSync(receipt, "utf8"));
       assert.deepEqual(
         [result.passed, result.failed, result.errors],

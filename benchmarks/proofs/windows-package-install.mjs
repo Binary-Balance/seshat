@@ -13,10 +13,8 @@ import {
 } from "node:fs";
 import { arch, release, version as osVersion, tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { npmCommand } from "../../packaging/npm.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 assert.equal(
   process.platform,
   "win32",

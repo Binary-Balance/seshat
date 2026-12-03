@@ -325,7 +325,7 @@ const unsupported = [
   ],
   [
     "tag-target",
-    "const object = {tag() { return this === object; }}; let result; try { result = (!object.tag)\`text\`; } catch { result = 'caught'; } result;",
+    "const object = {tag() { return this === object; }}; let result; try { result = (!object.tag)`text`; } catch { result = 'caught'; } result;",
     "caught",
     true,
   ],
