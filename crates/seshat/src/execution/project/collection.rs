@@ -1105,6 +1105,7 @@ impl CapturedProject {
         if cancellation_signal() != 0 {
             return Ok(CommandEvidence {
                 state: TestState::Cancelled,
+                job: None,
                 details: json!({"cancelled":true}),
             });
         }
@@ -1237,17 +1238,18 @@ impl CapturedProject {
             JobKind::Mutant(limit, _) => limit,
             _ => Duration::from_millis(setup.timeout_ms),
         };
-        let mut result = job::run(&mut command, timeout)?;
+        let mut job = job::run(&mut command, timeout)?;
+        let mut result = json!({});
         #[cfg(unix)]
         match wait_for_browser_processes(evidence, &receipt) {
             Ok(count) if count > 0 => result["detachedProcesses"] = json!(count),
-            Err(error) if result["cleanupError"].is_null() => result["cleanupError"] = json!(error),
+            Err(error) => {
+                job.cleanup_error.get_or_insert(error);
+            }
             _ => {}
         }
-        if let Err(error) = temporary.close()
-            && result["cleanupError"].is_null()
-        {
-            result["cleanupError"] = json!(error);
+        if let Err(error) = temporary.close() {
+            job.cleanup_error.get_or_insert(error);
         }
         // The Vitest reporter removes this once the page queues a test file.
         if fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok() {
@@ -1255,7 +1257,7 @@ impl CapturedProject {
         }
         let mut state = if matches!(kind, JobKind::Typecheck) {
             // A compiler's exit code is validation evidence, never a mutant kill.
-            job_failure(&result).unwrap_or(if result["exit"] == 0 {
+            job_failure(&job).unwrap_or(if job.exit == Some(0) {
                 TestState::Passed
             } else {
                 TestState::ExecutionError
@@ -1272,12 +1274,13 @@ impl CapturedProject {
                             Runner::Node => "node",
                             _ => "observed",
                         },
-                        &result,
+                        &job,
+                        &result["report"],
                     )
                 }
                 Err(error) => {
                     result["evidenceError"] = json!(error);
-                    job_failure(&result).unwrap_or(TestState::ExecutionError)
+                    job_failure(&job).unwrap_or(TestState::ExecutionError)
                 }
             }
         };
@@ -1287,16 +1290,15 @@ impl CapturedProject {
         }
         let mut outcome = CommandEvidence {
             state,
+            job: Some(job),
             details: result,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
         // Keep successful runs compact and avoid printing ordinary test logs by default.
-        if outcome.state == TestState::Passed {
-            outcome
-                .details
-                .as_object_mut()
-                .unwrap()
-                .remove("diagnostic");
+        if outcome.state == TestState::Passed
+            && let Some(job) = &mut outcome.job
+        {
+            job.diagnostic = None;
         }
         Ok(outcome)
     }
@@ -1321,6 +1323,7 @@ impl CapturedProject {
         let receipt = evidence.join(format!("strictness-{index}.json"));
         let mut attempted = false;
         let mut lifecycle_error = None;
+        let mut job = None;
         let run = || -> Result<Value, String> {
             self.unchanged()?;
             let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd))
@@ -1353,28 +1356,24 @@ impl CapturedProject {
                 .env_remove("NODE_OPTIONS")
                 .env_remove("NODE_PATH");
             attempted = true;
-            let mut job = job::run(&mut command, Duration::from_millis(setup.timeout_ms))?;
+            let job = job.insert(job::run(
+                &mut command,
+                Duration::from_millis(setup.timeout_ms),
+            )?);
             // As for any job, a temporary directory that cannot be removed is a cleanup failure.
-            if let Err(error) = temporary.close()
-                && job["cleanupError"].is_null()
-            {
-                job["cleanupError"] = json!(error);
+            if let Err(error) = temporary.close() {
+                job.cleanup_error.get_or_insert(error);
             }
             // An unconfirmed exit or a pipe still held open means part of the helper may remain.
-            lifecycle_error = ["cleanupError", "pipeError"]
-                .into_iter()
-                .find_map(|key| job[key].as_str())
+            lifecycle_error = job
+                .cleanup_error
+                .as_ref()
+                .or(job.pipe_error.as_ref())
                 .map(|error| format!("compiler findings helper cleanup failed: {error}"));
             // From here every outcome keeps the job record.
-            let mut result = if let Err(error) = self.unchanged() {
+            let result = if let Err(error) = self.unchanged() {
                 unknown(&error)
-            } else if job["exit"] == 0
-                && job["cancelled"] == false
-                && job["timedOut"] == false
-                && job["error"].is_null()
-                && job["cleanupError"].is_null()
-                && job["pipeError"].is_null()
-            {
+            } else if job.exit == Some(0) && !job.timed_out && job.is_clean() {
                 // The helper loads the project's own TypeScript, which can write anything here.
                 match read_report(evidence, &receipt) {
                     Ok(report) if report.is_object() => report,
@@ -1384,7 +1383,6 @@ impl CapturedProject {
             } else {
                 unknown("compiler strictness helper did not complete successfully")
             };
-            result["job"] = job;
             Ok(result)
         };
         let mut run = run;
@@ -1395,10 +1393,8 @@ impl CapturedProject {
             {
                 // Recorded on the job, as an artifact that any other job cannot remove.
                 let error = format!("remove strictness evidence: {error}");
-                if let Some(job) = result.get_mut("job")
-                    && job["cleanupError"].is_null()
-                {
-                    job["cleanupError"] = json!(error);
+                if let Some(job) = &mut job {
+                    job.cleanup_error.get_or_insert(error.clone());
                 }
                 lifecycle_error
                     .get_or_insert(format!("compiler findings helper cleanup failed: {error}"));
@@ -1406,11 +1402,10 @@ impl CapturedProject {
         }
         if let Some(error) = &lifecycle_error {
             // Findings from a helper that could not be cleaned up are not used.
-            let job = result.get("job").cloned();
             result = unknown(error);
-            if let Some(job) = job {
-                result["job"] = job;
-            }
+        }
+        if let Some(job) = &job {
+            result["job"] = job.json();
         }
         CompilerFindings {
             finding: result,
@@ -1609,9 +1604,10 @@ impl CapturedProject {
             // The original source passed this typecheck, so a clean rejection
             // now is the mutant's doing. Infrastructure failures stay errors.
             if checked.state == TestState::ExecutionError
-                && checked.details["exit"]
-                    .as_i64()
-                    .is_some_and(|exit| exit != 0)
+                && checked
+                    .job
+                    .as_ref()
+                    .is_some_and(|job| job.exit.is_some_and(|exit| exit != 0))
                 && checked.can_continue_mutation()
             {
                 checked.state = TestState::CompileError;
@@ -1670,7 +1666,7 @@ impl CapturedProject {
             jobs += attempts(&observed.details);
             if let selection::Selection::Files { files, .. } = &selections[index]
                 && observed.state != TestState::ExecutionError
-                && observed.details["timedOut"] == false
+                && observed.job_timed_out() == Some(false)
                 && observed.can_continue_mutation()
                 && !self.test_selection[index].as_ref().unwrap().verifies(
                     &self.directory.0,
@@ -1696,7 +1692,7 @@ impl CapturedProject {
                 observed.assessment_state(self.config.count_timeouts_as_killed, at_mutant_limit),
             );
             can_continue &= observed.can_continue_mutation();
-            let cleanup_failed = !observed.details["cleanupError"].is_null();
+            let cleanup_failed = observed.cleanup_failed();
             let mut setup_row = observed.into_json();
             setup_row["name"] = json!(setup.name);
             setup_row["selection"] = selection;
@@ -4432,12 +4428,9 @@ mod tests {
                 JobKind::Mutant(Duration::from_secs(3), &stopped),
             )
             .unwrap();
-        assert_eq!(result.details["timedOut"], true, "{}", result.details);
-        assert!(
-            result.details["pipeError"].is_string(),
-            "{}",
-            result.details
-        );
+        let job = result.job.as_ref().unwrap();
+        assert!(job.timed_out, "{}", job.json());
+        assert!(job.pipe_error.is_some(), "{}", job.json());
         assert!(result.details["report"].is_object(), "{}", result.details);
         assert_eq!(result.state, TestState::TimedOut);
         assert!(!result.can_continue_mutation());
@@ -4477,11 +4470,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(result.state, TestState::TimedOut, "{}", result.details);
-        assert!(
-            result.details["cleanupError"].is_null(),
-            "{}",
-            result.details
-        );
+        assert!(!result.cleanup_failed(), "{}", result.details);
         // The writer must have had time to run even with the exit-wait removed.
         thread::sleep(Duration::from_millis(1500));
         assert!(!Path::new(&fs::read_to_string(record).unwrap()).exists());
@@ -4523,12 +4512,8 @@ mod tests {
             )
             .unwrap();
         assert_eq!(result.state, TestState::TimedOut);
-        assert!(
-            result.details["cleanupError"]
-                .as_str()
-                .unwrap()
-                .contains("cleanup")
-        );
+        let cleanup_error = result.job.as_ref().unwrap().cleanup_error.as_deref();
+        assert!(cleanup_error.unwrap().contains("cleanup"));
         assert!(!result.can_continue_mutation());
         assert_eq!(result.assessment_state(true, true), TestState::TimedOut);
         evidence.close().unwrap();
