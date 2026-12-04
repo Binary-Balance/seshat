@@ -129,12 +129,15 @@ export async function probeMissing(command, cwd, extraEnv) {
   }
 }
 
+// onStderr receives each decoded chunk, the stderr so far and restartDeadline,
+// which grants a fresh timeoutMs to a command that is still reporting progress.
 export async function runProcess(
   command,
   args,
   cwd,
   extraEnv = {},
   timeoutMs = 30000,
+  { onStderr } = {},
 ) {
   const start = performance.now();
   const env = { ...process.env };
@@ -163,13 +166,19 @@ export async function runProcess(
       timedOut = true;
       kill();
     }, timeoutMs);
+    const restartDeadline = () => {
+      if (!timedOut) timer.refresh();
+    };
     const collect = (stream, text) => {
       bytes += Buffer.byteLength(text);
       if (bytes > 4 * 1024 * 1024) {
         overflow = true;
         kill();
       } else if (stream === "stdout") stdout += text;
-      else stderr += text;
+      else {
+        stderr += text;
+        onStderr?.(text, stderr, restartDeadline);
+      }
     };
     // Decoding per stream keeps a multi-byte character split across chunks intact.
     child.stdout.setEncoding("utf8");

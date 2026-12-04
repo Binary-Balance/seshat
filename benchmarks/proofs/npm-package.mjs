@@ -6,6 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants } from "node:os";
 import { alive } from "./liveness.mjs";
+import { runProcess } from "./process.mjs";
 import { writeHangingTest } from "./hanging-test.mjs";
 import { entryPackages, hostTarget } from "./release-targets.mjs";
 import { nativeTargets } from "../../packaging/targets.mjs";
@@ -270,6 +271,7 @@ const env = {
   npm_config_cache: join(work, "cache"),
   npm_config_update_notifier: "false",
 };
+// runProcess merges env over its own copy of process.env, so unset explicitly.
 for (const name of [
   "CARGO_HOME",
   "RUSTUP_HOME",
@@ -277,7 +279,7 @@ for (const name of [
   "npm_config_offline",
   "npm_config_registry",
 ]) {
-  delete env[name];
+  env[name] = undefined;
 }
 for (const command of ["cargo", "rustc"]) {
   assert.equal(
@@ -313,7 +315,7 @@ const lastProgress = (output) =>
     .findLast((line) => line.startsWith("seshat-public-examples:")) ?? null;
 const runDetails = (name, result) =>
   [
-    `${name}: timedOut=${result.timedOut} status=${result.status} signal=${result.signal}`,
+    `${name}: timedOut=${result.timedOut} overflow=${result.overflow} status=${result.status} signal=${result.signal}`,
     `lastProgress=${result.progress ?? "<none>"}`,
     `stdout:\n${result.stdout}`,
     `stderr:\n${result.stderr}`,
@@ -328,102 +330,80 @@ async function run(
   timeoutMs = 120_000,
 ) {
   const started = performance.now();
-  const child = spawn(command, args, {
-    cwd,
-    env: runEnv,
-    stdio: ["ignore", "pipe", "pipe"],
-    shell: false,
-  });
-  let stdout = "";
-  let stderr = "";
-  const forwardStderr = name === "public-examples";
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
-  child.stdout.on("data", (value) => {
-    stdout += value;
-  });
-  return await new Promise((resolveRun) => {
-    let settled = false;
-    let timedOut = false;
-    let progress = null;
-    const finish = (result) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      const completed = {
-        ...result,
-        timedOut,
-        stdout,
-        stderr,
-        progress: lastProgress(stderr),
-      };
-      evidence[name] = {
-        status: completed.status,
-        signal: completed.signal,
-        timedOut: completed.timedOut,
-        progress: completed.progress,
-        ms: performance.now() - started,
-        stdout,
-        stderr,
-      };
-      if (
-        completed.error ||
-        completed.timedOut ||
-        completed.status !== status
-      ) {
-        if (proofOutput) {
-          mkdirSync(dirname(proofOutput), { recursive: true });
-          json(proofOutput, {
-            schemaVersion: 1,
-            kind: "seshat-release-npm-install",
-            version,
-            host: { platform: process.platform, architecture: process.arch },
-            checks: evidence,
-            failure: {
-              name,
-              timedOut: completed.timedOut,
-              status: completed.status,
-              signal: completed.signal,
-              progress: completed.progress,
-              stdout,
-              stderr,
-              error: completed.error?.message ?? null,
-            },
-          });
+  // The public examples report progress; each new step earns a fresh deadline.
+  let progress = null;
+  const onStderr =
+    name === "public-examples"
+      ? (text, stderr, restartDeadline) => {
+          const latest = lastProgress(stderr);
+          if (latest !== progress) {
+            progress = latest;
+            restartDeadline();
+          }
+          process.stderr.write(text);
         }
-      }
-      if (completed.error)
-        completed.error.message = `${runDetails(name, completed)}\n${completed.error.message}`;
-      assert.ifError(completed.error);
-      assert.equal(completed.timedOut, false, runDetails(name, completed));
-      assert.equal(completed.status, status, runDetails(name, completed));
-      console.log(`${name}: exit ${completed.status}`);
-      resolveRun(completed);
-    };
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGTERM");
-    }, timeoutMs);
-    child.stderr.on("data", (value) => {
-      const previousProgress = progress;
-      stderr += value;
-      progress = lastProgress(stderr);
-      if (
-        forwardStderr &&
-        !settled &&
-        !timedOut &&
-        progress !== previousProgress
-      )
-        timer.refresh();
-      if (forwardStderr) process.stderr.write(value);
-    });
-    child.once("error", (error) =>
-      finish({ error, status: null, signal: null }),
-    );
-    child.once("close", (code, signal) =>
-      finish({ error: null, status: code, signal }),
-    );
-  });
+      : undefined;
+  const completed = await runProcess(command, args, cwd, runEnv, timeoutMs, {
+    onStderr,
+  }).then(
+    (result) => ({ ...result, error: null }),
+    // A command that cannot start still records its failure evidence below.
+    (error) => ({
+      error,
+      status: null,
+      signal: null,
+      timedOut: false,
+      overflow: false,
+      stdout: "",
+      stderr: "",
+    }),
+  );
+  completed.progress = lastProgress(completed.stderr);
+  const { stdout, stderr } = completed;
+  evidence[name] = {
+    status: completed.status,
+    signal: completed.signal,
+    timedOut: completed.timedOut,
+    progress: completed.progress,
+    ms: performance.now() - started,
+    stdout,
+    stderr,
+  };
+  if (
+    completed.error ||
+    completed.timedOut ||
+    completed.overflow ||
+    completed.status !== status
+  ) {
+    if (proofOutput) {
+      mkdirSync(dirname(proofOutput), { recursive: true });
+      json(proofOutput, {
+        schemaVersion: 1,
+        kind: "seshat-release-npm-install",
+        version,
+        host: { platform: process.platform, architecture: process.arch },
+        checks: evidence,
+        failure: {
+          name,
+          timedOut: completed.timedOut,
+          status: completed.status,
+          signal: completed.signal,
+          progress: completed.progress,
+          stdout,
+          stderr,
+          error: completed.error?.message ?? null,
+        },
+      });
+    }
+  }
+  if (completed.error)
+    completed.error.message = `${runDetails(name, completed)}\n${completed.error.message}`;
+  assert.ifError(completed.error);
+  assert.equal(completed.timedOut, false, runDetails(name, completed));
+  assert.equal(completed.overflow, false, runDetails(name, completed));
+  assert.equal(completed.status, status, runDetails(name, completed));
+  console.log(`${name}: exit ${completed.status}`);
+  return completed;
 }
 async function runNpm(name, args, cwd, status = 0, timeoutMs = 120_000) {
   return await run(
