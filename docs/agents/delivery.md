@@ -68,9 +68,9 @@ to skip review or required validation.
 ## Review and fix loop
 
 1. Check the diff and run the checks appropriate to the change.
-   `node check.mjs` runs every local check; see the
-   [README](../../README.md#development). Retain required evidence with
-   portable paths. Commit only the task's files on a `codex/` branch,
+   `node check.mjs` runs every local check, including ESLint and Prettier;
+   see the [README](../../README.md#development). Retain required evidence
+   with portable paths. Commit only the task's files on a `codex/` branch,
    preserving unrelated local work. Keep separate pieces of work in separate
    PRs.
 2. Push the branch and open a PR in `Binary-Balance/seshat` against `main`, or

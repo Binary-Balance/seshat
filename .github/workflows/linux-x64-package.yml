@@ -5,7 +5,12 @@ on:
     paths:
       - .github/workflows/linux-x64-package.yml
       - .node-version
+      - .gitignore
+      - .prettierignore
       - check.mjs
+      - tools/lint/**
+      - benchmarks/run.mjs
+      - benchmarks/audit-performance/*.mjs
       - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**
@@ -18,7 +23,12 @@ on:
     paths:
       - .github/workflows/linux-x64-package.yml
       - .node-version
+      - .gitignore
+      - .prettierignore
       - check.mjs
+      - tools/lint/**
+      - benchmarks/run.mjs
+      - benchmarks/audit-performance/*.mjs
       - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**
@@ -80,6 +90,7 @@ jobs:
           npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund
           npm ci --prefix benchmarks/proofs --ignore-scripts --no-audit --no-fund
           npm ci --prefix benchmarks/proofs/fixtures/jest-expo --ignore-scripts --no-audit --no-fund
+          npm ci --prefix tools/lint --ignore-scripts --no-audit --no-fund
           cargo fetch --locked --manifest-path crates/seshat/Cargo.toml
       - name: Run repository checks
         env:

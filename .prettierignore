@@ -1,0 +1,15 @@
+# Prettier also reads .gitignore. The ESLint configuration reads both files,
+# so the two tools check the same JavaScript files.
+
+# Inputs whose exact text proofs assert: mutation offsets, coverage lines,
+# input hashes and report counts.
+examples/*/
+benchmarks/fixtures/
+benchmarks/proofs/fixtures/
+# Its line numbers and code frames appear in recorded Jest failure messages.
+benchmarks/proofs/checks.cjs
+
+# Committed evidence and vendored text.
+outputs/
+docs/research/
+packaging/runtime-notices/

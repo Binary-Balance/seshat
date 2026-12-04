@@ -1,45 +1,88 @@
-import {readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {isAbsolute} from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 
 function fileCoverage(modules, context, identitiesComplete, reason) {
-  const fallback = {version:1, complete:false, files:[]};
+  const fallback = { version: 1, complete: false, files: [] };
   try {
-    const paths = JSON.parse(readFileSync(process.env.SESHAT_SOURCES, 'utf8'));
+    const paths = JSON.parse(readFileSync(process.env.SESHAT_SOURCES, "utf8"));
     const coverage = context.config.coverage;
-    if (!identitiesComplete || !modules.length || reason === 'interrupted' || context.version.split('.')[0] !== '5'
-      || new Set(modules.map(module => module.project)).size !== 1
-      || !Array.isArray(paths) || !paths.every(path => typeof path === 'string' && isAbsolute(path))
-      || new Set(paths).size !== paths.length || coverage?.enabled !== true || coverage.provider !== 'istanbul'
-      || coverage.instrumenter || coverage.customProviderModule || coverage.autoAttachSubprocess
-      || coverage.ignoreClassMethods?.length) return fallback;
+    if (
+      !identitiesComplete ||
+      !modules.length ||
+      reason === "interrupted" ||
+      context.version.split(".")[0] !== "5" ||
+      new Set(modules.map((module) => module.project)).size !== 1 ||
+      !Array.isArray(paths) ||
+      !paths.every((path) => typeof path === "string" && isAbsolute(path)) ||
+      new Set(paths).size !== paths.length ||
+      coverage?.enabled !== true ||
+      coverage.provider !== "istanbul" ||
+      coverage.instrumenter ||
+      coverage.customProviderModule ||
+      coverage.autoAttachSubprocess ||
+      coverage.ignoreClassMethods?.length
+    )
+      return fallback;
     paths.sort();
     const files = [];
     for (const module of modules) {
-      const config = module.project.config, evidence = module.meta().seshatFileCoverage;
-      if (config.isolate !== true || !['forks', 'threads'].includes(config.pool) || config.browser?.enabled
-        || config.coverage?.instrumenter || config.coverage?.ignoreClassMethods?.length
-        || !evidence || evidence.executionId !== process.env.SESHAT_EXECUTION_ID
-        || evidence.file !== module.moduleId || evidence.complete !== true
-        || JSON.stringify(evidence.candidates) !== JSON.stringify(paths) || !Array.isArray(evidence.sources)) return fallback;
+      const config = module.project.config,
+        evidence = module.meta().seshatFileCoverage;
+      if (
+        config.isolate !== true ||
+        !["forks", "threads"].includes(config.pool) ||
+        config.browser?.enabled ||
+        config.coverage?.instrumenter ||
+        config.coverage?.ignoreClassMethods?.length ||
+        !evidence ||
+        evidence.executionId !== process.env.SESHAT_EXECUTION_ID ||
+        evidence.file !== module.moduleId ||
+        evidence.complete !== true ||
+        JSON.stringify(evidence.candidates) !== JSON.stringify(paths) ||
+        !Array.isArray(evidence.sources)
+      )
+        return fallback;
       const seen = new Set();
       for (const source of evidence.sources) {
-        if (!paths.includes(source.path) || seen.has(source.path)
-          || typeof source.hit !== 'boolean' || typeof source.static !== 'boolean') return fallback;
+        if (
+          !paths.includes(source.path) ||
+          seen.has(source.path) ||
+          typeof source.hit !== "boolean" ||
+          typeof source.static !== "boolean"
+        )
+          return fallback;
         seen.add(source.path);
       }
-      files.push({file:module.moduleId, sources:evidence.sources.slice().sort((a, b) => compare(a.path, b.path))});
+      files.push({
+        file: module.moduleId,
+        sources: evidence.sources
+          .slice()
+          .sort((a, b) => compare(a.path, b.path)),
+      });
     }
-    return {version:1, complete:true, files:files.sort((a, b) => compare(a.file, b.file))};
-  } catch { return fallback; }
+    return {
+      version: 1,
+      complete: true,
+      files: files.sort((a, b) => compare(a.file, b.file)),
+    };
+  } catch {
+    return fallback;
+  }
 }
 
-const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 function resolvedMaxWorkers(modules) {
-  const projects = [...new Set(modules.map(module => module.project).filter(Boolean))];
-  const values = projects.map(project => project.config?.maxWorkers);
-  if (!values.length || values.some(value => !Number.isSafeInteger(value) || value < 1)) return undefined;
-  return values.every(value => value === values[0]) ? values[0] : undefined;
+  const projects = [
+    ...new Set(modules.map((module) => module.project).filter(Boolean)),
+  ];
+  const values = projects.map((project) => project.config?.maxWorkers);
+  if (
+    !values.length ||
+    values.some((value) => !Number.isSafeInteger(value) || value < 1)
+  )
+    return undefined;
+  return values.every((value) => value === values[0]) ? values[0] : undefined;
 }
 
 // Vitest's browser client can miss its ready signal after a failed first
@@ -60,33 +103,44 @@ export default class EvidenceReporter {
     this.started = false;
   }
   onTestRunStart(specifications) {
-    this.browser = specifications.some(spec => spec.project.config.browser.enabled);
-    if (this.browser) writeFileSync(waiting(), '');
+    this.browser = specifications.some(
+      (spec) => spec.project.config.browser.enabled,
+    );
+    if (this.browser) writeFileSync(waiting(), "");
   }
   onTestModuleQueued(module) {
     if (!this.browser) return;
     if (module.project.config.browser.enabled) this.started = true;
-    if (this.running++ === 0) rmSync(waiting(), {force:true});
+    if (this.running++ === 0) rmSync(waiting(), { force: true });
   }
   onTestModuleEnd() {
-    if (this.browser && --this.running === 0) writeFileSync(waiting(), '');
+    if (this.browser && --this.running === 0) writeFileSync(waiting(), "");
   }
   onTestRunEnd(modules, unhandled, reason) {
     // A run that ended was not left waiting, unless no browser test file ever
     // reached the page, as when Vitest's own connectTimeout ends it.
-    if (this.started) rmSync(waiting(), {force:true});
-    let passed = 0, failed = 0, errors = unhandled.length, timeouts = 0;
-    const testFiles = [], tests = [];
-    let identitiesComplete = true, adapterError;
+    if (this.started) rmSync(waiting(), { force: true });
+    let passed = 0,
+      failed = 0,
+      errors = unhandled.length,
+      timeouts = 0;
+    const testFiles = [],
+      tests = [];
+    let identitiesComplete = true,
+      adapterError;
     const browserVersions = new Map();
-    const inspect = items => {
+    const inspect = (items) => {
       // Verified Vitest 5 diagnostic. Unknown errors never become timeouts by exit code.
-      timeouts += items.filter(e => /^(Test|Hook) timed out in \d+ms(?:\.| while waiting for )/.test(e.message ?? '')).length;
+      timeouts += items.filter((e) =>
+        /^(Test|Hook) timed out in \d+ms(?:\.| while waiting for )/.test(
+          e.message ?? "",
+        ),
+      ).length;
     };
     inspect(unhandled);
     for (const module of modules) {
       const file = module.moduleId;
-      const validFile = typeof file === 'string' && isAbsolute(file);
+      const validFile = typeof file === "string" && isAbsolute(file);
       if (!validFile || testFiles.includes(file)) identitiesComplete = false;
       else testFiles.push(file);
       for (const suite of [module, ...module.children.allSuites()]) {
@@ -95,30 +149,55 @@ export default class EvidenceReporter {
         // The browser setup file's own failure, which Vitest wraps as the cause of a
         // file import error. Command output is cut to 1,000 characters per stream,
         // which Vite's warnings can fill, so keep the message here.
-        adapterError ??= suite.errors().flatMap(e => [e.message, e.cause?.message])
-          .find(message => message?.startsWith?.('Seshat cannot record evidence'));
+        adapterError ??= suite
+          .errors()
+          .flatMap((e) => [e.message, e.cause?.message])
+          .find((message) =>
+            message?.startsWith?.("Seshat cannot record evidence"),
+          );
       }
       for (const test of module.children.allTests()) {
-        const result = test.result(), details = test.meta().seshat;
+        const result = test.result(),
+          details = test.meta().seshat;
         const issues = result.errors ?? [];
         inspect(issues);
-        if (details?.executionId === process.env.SESHAT_EXECUTION_ID && details.entered === true
-          && ['passed', 'failed'].includes(result.state)) {
+        if (
+          details?.executionId === process.env.SESHAT_EXECUTION_ID &&
+          details.entered === true &&
+          ["passed", "failed"].includes(result.state)
+        ) {
           const id = test.fullName;
-          if (!validFile || typeof id !== 'string' || !id.length || test.module.moduleId !== file) identitiesComplete = false;
-          else tests.push({file, id});
+          if (
+            !validFile ||
+            typeof id !== "string" ||
+            !id.length ||
+            test.module.moduleId !== file
+          )
+            identitiesComplete = false;
+          else tests.push({ file, id });
         }
         // Browser evidence comes from the page, so accept only the exact values the
         // adapters write. A partial or mistyped record is an error, never a default.
-        const valid = details?.executionId === process.env.SESHAT_EXECUTION_ID && details.entered === true
-          && details.unsupported === false
-          && details.beforeCleanup === JSON.stringify(issues.map(e => [e.name,e.message,e.stack]));
+        const valid =
+          details?.executionId === process.env.SESHAT_EXECUTION_ID &&
+          details.entered === true &&
+          details.unsupported === false &&
+          details.beforeCleanup ===
+            JSON.stringify(issues.map((e) => [e.name, e.message, e.stack]));
         // The version is only recorded, never checked, so a malformed one is recorded
         // as unknown rather than failing the run.
-        if (valid && typeof details.browserVersion === 'string') browserVersions.set(test.project, details.browserVersion);
-        if (!valid || test.diagnostic()?.retryCount || test.diagnostic()?.repeatCount) { errors++; continue; }
-        if (result.state === 'passed' && issues.length === 0) passed++;
-        else if (result.state === 'failed' && issues.length > 0) failed++;
+        if (valid && typeof details.browserVersion === "string")
+          browserVersions.set(test.project, details.browserVersion);
+        if (
+          !valid ||
+          test.diagnostic()?.retryCount ||
+          test.diagnostic()?.repeatCount
+        ) {
+          errors++;
+          continue;
+        }
+        if (result.state === "passed" && issues.length === 0) passed++;
+        else if (result.state === "failed" && issues.length > 0) failed++;
         else errors++;
       }
     }
@@ -127,22 +206,60 @@ export default class EvidenceReporter {
     // Seshat decides which setups it supports; Node-mode receipts have none.
     // defaultLaunch: Playwright starts its own browser build with a fresh profile,
     // as in the proof, not stock Chrome, a persistent profile or a remote browser.
-    const browser = this.context.projects.filter(project => project.config.browser.enabled).map(project => {
-      const options = project.config.browser.provider?.options ?? {};
-      return {provider:project.config.browser.provider?.name ?? null, name:project.config.browser.name ?? null,
-        version:browserVersions.get(project) ?? null, isolate:project.config.isolate,
-        headless:project.config.browser.headless, defaultLaunch:!(options.launchOptions?.channel
-          || options.launchOptions?.executablePath || options.persistentContext || options.connectOptions)};
-    });
-    const selection = Boolean(process.env.SESHAT_COVERAGE_REPORT) && process.env.SESHAT_TEST_SELECTION === '1';
-    writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-      executionId:process.env.SESHAT_EXECUTION_ID, runner:'vitest', vitest:this.context.version,
-      actual:{vitest:this.context.version}, maxWorkers,
-      node:process.versions.node, complete:modules.length > 0 && reason !== 'interrupted',
-      passed, failed, errors, timeouts, ...(adapterError ? {adapterError} : {}),
-      ...(browser.length ? {browser} : {}), testFiles:testFiles.sort(),
-      tests:tests.sort((a, b) => compare(a.file, b.file) || compare(a.id, b.id)),
-      ...(selection ? {fileCoverage:fileCoverage(modules, this.context,
-        identitiesComplete && errors === 0 && timeouts === 0, reason)} : {})}), {flag:'wx'});
+    const browser = this.context.projects
+      .filter((project) => project.config.browser.enabled)
+      .map((project) => {
+        const options = project.config.browser.provider?.options ?? {};
+        return {
+          provider: project.config.browser.provider?.name ?? null,
+          name: project.config.browser.name ?? null,
+          version: browserVersions.get(project) ?? null,
+          isolate: project.config.isolate,
+          headless: project.config.browser.headless,
+          defaultLaunch: !(
+            options.launchOptions?.channel ||
+            options.launchOptions?.executablePath ||
+            options.persistentContext ||
+            options.connectOptions
+          ),
+        };
+      });
+    const selection =
+      Boolean(process.env.SESHAT_COVERAGE_REPORT) &&
+      process.env.SESHAT_TEST_SELECTION === "1";
+    writeFileSync(
+      process.env.SESHAT_RECEIPT,
+      JSON.stringify({
+        version: 1,
+        executionId: process.env.SESHAT_EXECUTION_ID,
+        runner: "vitest",
+        vitest: this.context.version,
+        actual: { vitest: this.context.version },
+        maxWorkers,
+        node: process.versions.node,
+        complete: modules.length > 0 && reason !== "interrupted",
+        passed,
+        failed,
+        errors,
+        timeouts,
+        ...(adapterError ? { adapterError } : {}),
+        ...(browser.length ? { browser } : {}),
+        testFiles: testFiles.sort(),
+        tests: tests.sort(
+          (a, b) => compare(a.file, b.file) || compare(a.id, b.id),
+        ),
+        ...(selection
+          ? {
+              fileCoverage: fileCoverage(
+                modules,
+                this.context,
+                identitiesComplete && errors === 0 && timeouts === 0,
+                reason,
+              ),
+            }
+          : {}),
+      }),
+      { flag: "wx" },
+    );
   }
 }
