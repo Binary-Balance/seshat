@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -961,3 +962,12 @@ save();
 console.log(
   `Vitest ${installed ? "installed-command" : "native"} evidence: ${results.checks.completed} checks; ${join(work, "result.json")}`,
 );
+// Success keeps the result; dependency copies and scratch are large and
+// reproducible. A failure exits before this and keeps everything.
+for (const path of [
+  join(project, "node_modules"),
+  join(work, "cli-consumer", "node_modules"),
+  join(work, "npm-cache"),
+  scratch,
+])
+  rmSync(path, { recursive: true, force: true, maxRetries: 3 });

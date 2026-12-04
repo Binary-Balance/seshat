@@ -1307,3 +1307,7 @@ if (process.env.SESHAT_PROOF_OUTPUT)
 console.log(
   `vitest-browser-check: ${cases.length} cases passed; ${relative(repo, work)}`,
 );
+// Success keeps the result; dependency copies and scratch are large and
+// reproducible. A failure exits before this and keeps everything.
+for (const path of [join(project, "node_modules"), scratch, tmp])
+  rmSync(path, { recursive: true, force: true, maxRetries: 3 });

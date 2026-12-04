@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -614,3 +615,13 @@ if (process.env.SESHAT_PROOF_OUTPUT)
 console.log(
   `Jest/Node whole-file selection: ${comparisons.length} cases; ${relative(repo, join(work, "result.json"))}`,
 );
+// Success keeps the result; the CLI copy, dependency copies and scratch are
+// large and reproducible. A failure exits before this and keeps everything.
+for (const path of [
+  candidate,
+  ...runners.flatMap((runner) => [
+    join(work, `${runner} input 🎸`, "node_modules"),
+    join(work, `${runner}-scratch`),
+  ]),
+])
+  rmSync(path, { recursive: true, force: true, maxRetries: 3 });

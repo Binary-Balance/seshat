@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -725,3 +726,7 @@ if (process.env.SESHAT_PROOF_OUTPUT) {
 console.log(
   `Whole-file selection: ${requested.size} cases; ${relative(repo, join(work, "result.json"))}`,
 );
+// Success keeps the result; dependency copies and scratch are large and
+// reproducible. A failure exits before this and keeps everything.
+for (const path of [join(project, "node_modules"), scratch])
+  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
