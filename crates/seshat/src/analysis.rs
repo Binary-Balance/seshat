@@ -1,12 +1,15 @@
-// Bounded experiment, not a production analyser.
+// Syntax facts for one source file, gathered in a single traversal: function
+// scopes and complexity, type-safety escapes, coverage targets and hints, and
+// mutation operator sites.
 use oxc_allocator::{Allocator, Vec as ArenaVec};
 use oxc_ast::{
     AstKind,
     ast::{
         AccessorPropertyType, ArrowFunctionBody, BinaryExpression, ClassType, Comment, Declaration,
-        ExportDefaultDeclarationKind, Expression, FormalParameters, FunctionType, JSXAttributeItem,
-        JSXAttributeValue, JSXChild, MethodDefinitionKind, PropertyDefinitionType, PropertyKind,
-        Statement, TSType, TSTypeName, VariableDeclaration, VariableDeclarationKind,
+        ExportDefaultDeclarationKind, Expression, FormalParameters, FunctionBody, FunctionType,
+        JSXAttributeItem, JSXAttributeValue, JSXChild, MethodDefinitionKind,
+        PropertyDefinitionType, PropertyKind, Statement, TSType, TSTypeName, VariableDeclaration,
+        VariableDeclarationKind,
     },
 };
 use oxc_ast_visit::{Visit, walk};
@@ -124,6 +127,40 @@ pub struct Scope {
     pub coverage_suppressions: u32,
     pub coverage_suppressed: bool,
     pub coverage_partial_suppression: bool,
+}
+
+impl Scope {
+    // Counts start at their base values; later passes add to them.
+    fn new(name: String, span: Span, body: Span) -> Self {
+        Self {
+            name,
+            span,
+            body,
+            complexity: 1,
+            cognitive_complexity: 0,
+            implicit: false,
+            empty: false,
+            extreme_skip: None,
+            returns_value: false,
+            type_safety: TypeSafety::default(),
+            coverage_suppressions: 0,
+            coverage_suppressed: false,
+            coverage_partial_suppression: false,
+        }
+    }
+
+    // Static blocks and field initializers run without a function of their own.
+    fn implicit(name: String, span: Span) -> Self {
+        Self {
+            implicit: true,
+            extreme_skip: Some("implicit-scope"),
+            ..Self::new(name, span, span)
+        }
+    }
+}
+
+fn empty_body(body: &FunctionBody<'_>) -> bool {
+    body.statements.is_empty() && body.directives.is_empty()
 }
 
 #[derive(PartialEq, Eq)]
@@ -411,307 +448,115 @@ fn equivalent_declarations(
     Ok(declarations)
 }
 
+// The scope that owns cognitive complexity at a node, and its nesting depth.
+#[derive(Clone, Copy, Default)]
+struct CognitiveContext {
+    owner: Option<usize>,
+    depth: u32,
+}
+
+// A field initializer's scope, which takes ownership when its value is entered.
+struct PendingInitializer {
+    span: Span,
+    scope: usize,
+}
+
 #[derive(Default)]
-pub struct Analysis {
-    pub scopes: Vec<Scope>,
-    pub branches: Vec<BranchSite>,
-    pub branch_end_ranges: Vec<Span>,
-    pub operators: Vec<OperatorSite>,
-    pub operator_sites: BTreeMap<&'static str, OperatorSiteCounts>,
-    pub equivalences: Vec<EquivalentDeclaration>,
-    equivalence_error: Option<String>,
-    non_runtime: Vec<Span>,
-    string_operands: Vec<Span>,
-    expression_statements: BTreeSet<u32>,
-    switching_reference_sites: BTreeSet<u32>,
-    switching_chain_references: BTreeSet<u32>,
-    chains: Vec<Span>,
-    statement_excluded_functions: BTreeSet<u32>,
-    super_calls: Vec<Span>,
-    decisions: Vec<Span>,
-    pub parameter_values: Vec<Span>,
-    pub statement_starts: std::collections::BTreeSet<u32>,
-    throws: Vec<Span>,
-    caught_blocks: Vec<Span>,
-    switching_start: Option<u32>,
-    excluded_methods: std::collections::BTreeMap<u32, &'static str>,
-    return_values: Vec<Span>,
-    void_functions: std::collections::BTreeSet<u32>,
-    escapes: Vec<(Span, Escape)>,
-    unowned_type_safety: TypeSafety,
-    suppressions: Vec<Value>,
-    suppression_targets: std::collections::BTreeMap<u32, u32>,
-    coverage_targets: BTreeMap<u32, CoverageTarget>,
-    coverage_next_targets: BTreeSet<(u32, u32)>,
-    coverage_method_functions: BTreeSet<u32>,
-    coverage_hoisted_values: BTreeSet<u32>,
-    coverage_expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
-    coverage_declarations: BTreeSet<u32>,
-    coverage_suppressions: Vec<Value>,
-    pub coverage_ignored_file: bool,
-    coverage_ignored_ranges: Vec<Span>,
-    coverage_ignored_outcomes: BTreeSet<(&'static str, u32, usize)>,
-    pub coverage_hint_errors: Vec<String>,
-    pub coverage_statements: Vec<CoverageStatement>,
-    coverage_if_arms: BTreeMap<u32, (Span, Option<Span>)>,
-    cognitive_owner: Option<usize>,
-    cognitive_depth: u32,
-    cognitive_stack: Vec<(Option<usize>, u32)>,
-    cognitive_parameter_decorators: BTreeMap<u32, (Option<usize>, u32)>,
-    cognitive_initializers: Vec<(Span, usize)>,
-    cognitive_bodies: BTreeSet<(u32, u32)>,
+struct CognitiveTraversal {
+    context: CognitiveContext,
+    stack: Vec<CognitiveContext>,
+    parameter_decorators: BTreeMap<u32, CognitiveContext>,
+    initializers: Vec<PendingInitializer>,
+    bodies: BTreeSet<(u32, u32)>,
     else_ifs: BTreeSet<u32>,
     logical_children: BTreeSet<u32>,
+}
+
+impl CognitiveTraversal {
+    // Switches context where a parent node arranged it: decorators and field
+    // initializers run outside the code around them, and bodies nest.
+    fn enter(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        if let AstKind::Decorator(decorator) = node
+            && let Some(context) = self.parameter_decorators.remove(&decorator.span.start)
+        {
+            self.context = context;
+        }
+        if let Some(initializer) = self
+            .initializers
+            .pop_if(|initializer| initializer.span == span)
+        {
+            self.context = CognitiveContext {
+                owner: Some(initializer.scope),
+                depth: 0,
+            };
+        }
+        if self.bodies.remove(&(span.start, span.end)) {
+            self.context.depth += 1;
+        }
+        if let AstKind::Function(f) = node
+            && f.body.is_some()
+        {
+            // Parameter decorators execute when the enclosing scope defines the class.
+            for decorator in f
+                .params
+                .items
+                .iter()
+                .flat_map(|p| &p.decorators)
+                .chain(f.params.rest.iter().flat_map(|p| &p.decorators))
+            {
+                self.parameter_decorators
+                    .insert(decorator.span.start, self.context);
+            }
+        }
+    }
+}
+
+// A function bound to a name, and the range where that name is visible.
+struct NamedFunction {
+    name: String,
+    span: Span,
+    visibility: Span,
+}
+
+// A call by plain name from the scope that owns it.
+struct Call {
+    caller: usize,
+    callee: String,
+    span: Span,
+}
+
+// Syntax-only facts for finding direct recursion; see `cognitive_recursion`.
+#[derive(Default)]
+struct RecursionFacts {
     lexical_scopes: Vec<Span>,
     bindings: BTreeMap<String, usize>,
-    functions: Vec<(String, Span, Span)>,
-    calls: Vec<(usize, String, Span)>,
+    functions: Vec<NamedFunction>,
+    calls: Vec<Call>,
     write_ranges: Vec<Span>,
     writes: BTreeSet<String>,
     dynamic_bindings: bool,
 }
 
-// Plain bindings do not execute user code. Other parameter forms may evaluate
-// expressions, invoke getters/iterators or emit constructor property assignments.
-fn plain_parameters(params: &FormalParameters<'_>) -> bool {
-    params.rest.is_none()
-        && params.items.iter().all(|p| {
-            p.pattern.is_binding_identifier()
-                && p.initializer.is_none()
-                && p.decorators.is_empty()
-                && !p.has_modifier()
-        })
-}
-
-impl<'a> Visit<'a> for Analysis {
-    fn visit_statements(&mut self, statements: &ArenaVec<'a, Statement<'a>>) {
-        for statement in statements {
-            if let Statement::ExpressionStatement(statement) = statement {
-                self.expression_statements.insert(statement.span.start);
-            }
-        }
-        walk::walk_statements(self, statements);
-    }
-
-    fn visit_statement(&mut self, statement: &Statement<'a>) {
-        self.coverage_targets
-            .entry(statement.span().start)
-            .or_insert(CoverageTarget {
-                span: statement.span(),
-                is_expression: false,
-            });
-        walk::walk_statement(self, statement);
-    }
-
-    fn visit_expression(&mut self, expression: &Expression<'a>) {
-        self.coverage_expression_targets
-            .entry(expression.span().start)
-            .or_insert(CoverageExpressionTarget {
-                source: expression.without_parentheses().span(),
-                runtime: coverage_runtime_expression(expression).span(),
-            });
-        self.coverage_targets
-            .entry(expression.span().start)
-            .or_insert(CoverageTarget {
-                span: expression.span(),
-                is_expression: true,
-            });
-        let boolean = match expression {
-            Expression::BooleanLiteral(literal) => Some((
-                OperatorExpression::BooleanLiteral,
-                if literal.value { "true" } else { "false" },
-                if literal.value {
-                    &["false"][..]
-                } else {
-                    &["true"][..]
-                },
-            )),
-            Expression::UnaryExpression(unary) if unary.operator.as_str() == "!" => {
-                Some((OperatorExpression::LogicalNot, "!", &[""][..]))
-            }
-            _ => None,
-        };
-        if let Some((shape, original, replacements)) = boolean {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Boolean,
-                span: expression.span(),
-                expression: shape,
-                offset: expression.span().start as usize,
-                original,
-                replacements,
-                first_id: 0,
-            });
-        }
-        walk::walk_expression(self, expression);
-    }
-
-    fn visit_ts_type(&mut self, annotation: &TSType<'a>) {
-        self.non_runtime.push(annotation.span());
-        walk::walk_ts_type(self, annotation);
-    }
-
-    fn enter_node(&mut self, node: AstKind<'a>) {
-        self.cognitive_stack
-            .push((self.cognitive_owner, self.cognitive_depth));
+impl RecursionFacts {
+    fn enter(&mut self, node: AstKind<'_>, owner: Option<usize>) {
         let span = node.span();
-        let declaration_only = match node {
-            AstKind::VariableDeclaration(declaration) => declaration.declare,
-            AstKind::Class(class) => class.declare,
-            AstKind::Function(function) => function.body.is_none(),
-            AstKind::PropertyDefinition(property) => {
-                property.declare
-                    || property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
-            }
-            AstKind::AccessorProperty(property) => {
-                property.r#type == AccessorPropertyType::TSAbstractAccessorProperty
-            }
-            AstKind::MethodDefinition(method) => method.value.body.is_none(),
-            AstKind::TSEnumDeclaration(declaration) => declaration.declare,
-            AstKind::TSNamespaceDeclaration(declaration) => declaration.declare,
-            AstKind::TSExternalModuleDeclaration(_)
-            | AstKind::TSGlobalDeclaration(_)
-            | AstKind::TSInterfaceDeclaration(_)
-            | AstKind::TSTypeAliasDeclaration(_) => true,
-            _ => false,
-        };
-        if declaration_only {
-            self.non_runtime.push(span);
-        }
-        let removable = match node {
-            AstKind::ExpressionStatement(_) => Some("expression-statement"),
-            AstKind::ReturnStatement(statement) if statement.argument.is_none() => Some("return"),
-            _ => None,
-        };
-        if let Some(original) = removable {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Statement,
-                span,
-                expression: OperatorExpression::Statement,
-                offset: span.start as usize,
-                original,
-                replacements: &[";"],
-                first_id: 0,
-            });
-        }
-        match node {
-            AstKind::MethodDefinition(method)
-                if method.kind == MethodDefinitionKind::Constructor =>
-            {
-                self.statement_excluded_functions
-                    .insert(method.value.span.start);
-            }
-            AstKind::CallExpression(call) if matches!(call.callee, Expression::Super(_)) => {
-                self.super_calls.push(call.span);
-            }
-            _ => {}
-        }
-        if let AstKind::ChainExpression(chain) = node {
-            self.chains.push(chain.span);
-        }
-        let optional = match node {
-            AstKind::StaticMemberExpression(member) if member.optional => {
-                Some((member.object.span().end, "."))
-            }
-            AstKind::ComputedMemberExpression(member) if member.optional => {
-                Some((member.object.span().end, ""))
-            }
-            AstKind::CallExpression(call) if call.optional => Some((call.callee.span().end, "")),
-            _ => None,
-        };
-        if let Some((after, replacement)) = optional {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Optional,
-                // Wrapping a chain prefix would end its short-circuit boundary early.
-                span: *self
-                    .chains
-                    .last()
-                    .expect("optional segment belongs to a chain"),
-                expression: OperatorExpression::Optional { after },
-                offset: 0,
-                original: "?.",
-                replacements: if replacement == "." { &["."] } else { &[""] },
-                first_id: 0,
-            });
-        }
-        let chain_reference = match node {
-            AstKind::CallExpression(call) => Some(&call.callee),
-            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
-            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
-                Some(&unary.argument)
-            }
-            _ => None,
-        };
-        if let Some(expression) = chain_reference
-            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
-        {
-            self.switching_chain_references.insert(chain.span.start);
-        }
-        let reference_context = match node {
-            AstKind::CallExpression(call) => Some(&call.callee),
-            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
-            AstKind::UnaryExpression(unary)
-                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
-            {
-                Some(&unary.argument)
-            }
-            _ => None,
-        };
-        if let Some(expression) = reference_context
-            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
-            && unary.operator.as_str() == "!"
-        {
-            let argument = unary.argument.get_inner_expression();
-            if argument.is_identifier_reference()
-                || argument.is_member_expression()
-                || matches!(argument, Expression::ChainExpression(_))
-            {
-                self.switching_reference_sites.insert(unary.span.start);
-            }
-        }
-        if let AstKind::Decorator(decorator) = node
-            && let Some(context) = self
-                .cognitive_parameter_decorators
-                .remove(&decorator.span.start)
-        {
-            (self.cognitive_owner, self.cognitive_depth) = context;
-        }
-        if self
-            .cognitive_initializers
-            .last()
-            .is_some_and(|(initializer, _)| *initializer == span)
-        {
-            self.cognitive_owner = Some(self.cognitive_initializers.pop().unwrap().1);
-            self.cognitive_depth = 0;
-        }
-        if self.cognitive_bodies.remove(&(span.start, span.end)) {
-            self.cognitive_depth += 1;
-        }
         match node {
             AstKind::BindingIdentifier(id) => {
                 *self.bindings.entry(id.name.to_string()).or_default() += 1;
             }
             AstKind::Function(f) if f.body.is_some() => {
-                // Parameter decorators execute when the enclosing scope defines the class.
-                for decorator in f
-                    .params
-                    .items
-                    .iter()
-                    .flat_map(|p| &p.decorators)
-                    .chain(f.params.rest.iter().flat_map(|p| &p.decorators))
-                {
-                    self.cognitive_parameter_decorators.insert(
-                        decorator.span.start,
-                        (self.cognitive_owner, self.cognitive_depth),
-                    );
-                }
                 if let Some(id) = &f.id {
                     let visibility = if f.r#type == FunctionType::FunctionDeclaration {
                         *self.lexical_scopes.last().unwrap()
                     } else {
                         f.span
                     };
-                    self.functions
-                        .push((id.name.to_string(), f.span, visibility));
+                    self.functions.push(NamedFunction {
+                        name: id.name.to_string(),
+                        span: f.span,
+                        visibility,
+                    });
                 }
             }
             AstKind::VariableDeclaration(declaration)
@@ -726,11 +571,11 @@ impl<'a> Visit<'a> for Analysis {
                                 | Expression::ArrowFunctionExpression(_)
                         )
                     {
-                        self.functions.push((
-                            id.name.to_string(),
-                            init.without_parentheses().span(),
-                            *self.lexical_scopes.last().unwrap(),
-                        ));
+                        self.functions.push(NamedFunction {
+                            name: id.name.to_string(),
+                            span: init.without_parentheses().span(),
+                            visibility: *self.lexical_scopes.last().unwrap(),
+                        });
                     }
                 }
             }
@@ -749,8 +594,12 @@ impl<'a> Visit<'a> for Analysis {
             AstKind::CallExpression(call) => {
                 if let Expression::Identifier(id) = call.callee.without_parentheses() {
                     self.dynamic_bindings |= id.name == "eval";
-                    if let Some(owner) = self.cognitive_owner {
-                        self.calls.push((owner, id.name.to_string(), call.span));
+                    if let Some(caller) = owner {
+                        self.calls.push(Call {
+                            caller,
+                            callee: id.name.to_string(),
+                            span: call.span,
+                        });
                     }
                 }
             }
@@ -767,6 +616,30 @@ impl<'a> Visit<'a> for Analysis {
             };
             self.lexical_scopes.push(visibility);
         }
+    }
+}
+
+// Where operator sites sit, and the syntax that makes them ineligible.
+#[derive(Default)]
+struct OperatorFacts {
+    non_runtime: Vec<Span>,
+    string_operands: Vec<Span>,
+    statement_excluded_functions: BTreeSet<u32>,
+    super_calls: Vec<Span>,
+    chains: Vec<Span>,
+}
+
+// Facts that decide a function's extreme mutation: whether it is skipped,
+// and whether its replacement body must still return a value.
+#[derive(Default)]
+struct ExtremeFacts {
+    void_functions: BTreeSet<u32>,
+    excluded_methods: BTreeMap<u32, &'static str>,
+    return_values: Vec<Span>,
+}
+
+impl ExtremeFacts {
+    fn record(&mut self, node: AstKind<'_>) {
         match node {
             AstKind::Function(function) => {
                 if function.return_type.as_ref().is_some_and(|annotation| {
@@ -807,6 +680,24 @@ impl<'a> Visit<'a> for Analysis {
             }
             _ => {}
         }
+    }
+}
+
+struct EscapeSite {
+    span: Span,
+    escape: Escape,
+}
+
+// Escapes are counted against their owning scope once all scopes exist.
+#[derive(Default)]
+struct TypeSafetyFacts {
+    escapes: Vec<EscapeSite>,
+    // A leading directive on a declaration applies to the function it initializes.
+    suppression_targets: BTreeMap<u32, u32>,
+}
+
+impl TypeSafetyFacts {
+    fn record_suppression_target(&mut self, node: AstKind<'_>) {
         let suppression_target = match node {
             AstKind::ExportDeclaration(export) => match &export.declaration {
                 Declaration::FunctionDeclaration(function) => Some(function.span.start),
@@ -844,21 +735,84 @@ impl<'a> Visit<'a> for Analysis {
         if let Some(target) = suppression_target {
             self.suppression_targets.insert(node.span().start, target);
         }
+    }
+
+    fn record_escapes(&mut self, node: AstKind<'_>) {
+        let assertion = match node {
+            AstKind::TSAnyKeyword(_) => {
+                self.escapes.push(EscapeSite {
+                    span: node.span(),
+                    escape: Escape::Any,
+                });
+                None
+            }
+            AstKind::TSNonNullExpression(_) => {
+                let end = node.span().end;
+                self.escapes.push(EscapeSite {
+                    span: Span::new(end - 1, end),
+                    escape: Escape::NonNull,
+                });
+                None
+            }
+            AstKind::TSAsExpression(assertion) if !const_assertion(&assertion.type_annotation) => {
+                Some((&assertion.expression, assertion.type_annotation.span()))
+            }
+            AstKind::TSTypeAssertion(assertion) if !const_assertion(&assertion.type_annotation) => {
+                Some((&assertion.expression, assertion.type_annotation.span()))
+            }
+            _ => None,
+        };
+        if let Some((expression, span)) = assertion {
+            self.escapes.push(EscapeSite {
+                span,
+                escape: Escape::Assertion,
+            });
+            if asserted(expression) {
+                self.escapes.push(EscapeSite {
+                    span,
+                    escape: Escape::DoubleAssertion,
+                });
+            }
+        }
+    }
+}
+
+struct IfArms {
+    consequent: Span,
+    alternate: Option<Span>,
+}
+
+// Where Istanbul places counters, so coverage hints can find their targets.
+#[derive(Default)]
+struct CoverageFacts {
+    targets: BTreeMap<u32, CoverageTarget>,
+    next_targets: BTreeSet<(u32, u32)>,
+    method_functions: BTreeSet<u32>,
+    hoisted_values: BTreeSet<u32>,
+    expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
+    declarations: BTreeSet<u32>,
+    if_arms: BTreeMap<u32, IfArms>,
+}
+
+impl CoverageFacts {
+    fn record_method_functions(&mut self, node: AstKind<'_>) {
         // OXC exposes method bodies as Function nodes; Istanbul visits their method wrapper.
         match node {
             AstKind::MethodDefinition(method) => {
-                self.coverage_method_functions
-                    .insert(method.value.span.start);
+                self.method_functions.insert(method.value.span.start);
             }
             AstKind::ObjectProperty(property)
                 if property.method || property.kind != PropertyKind::Init =>
             {
                 if let Some(start) = initialized_function(&property.value) {
-                    self.coverage_method_functions.insert(start);
+                    self.method_functions.insert(start);
                 }
             }
             _ => {}
         }
+    }
+
+    fn record_hoistable_declarations(&mut self, node: AstKind<'_>) {
         let statements = match node {
             AstKind::Program(program) => program.body.as_slice(),
             AstKind::BlockStatement(block) => block.body.as_slice(),
@@ -867,7 +821,7 @@ impl<'a> Visit<'a> for Analysis {
         };
         for statement in statements {
             if let Statement::VariableDeclaration(declaration) = statement {
-                self.record_hoistable_declaration(declaration);
+                self.record_hoistable(declaration);
             }
         }
         // Istanbul wraps these single-statement bodies in blocks before adding counters.
@@ -882,18 +836,21 @@ impl<'a> Visit<'a> for Analysis {
             _ => None,
         };
         if let Some(Statement::VariableDeclaration(declaration)) = body {
-            self.record_hoistable_declaration(declaration);
+            self.record_hoistable(declaration);
         }
         if let AstKind::IfStatement(statement) = node
             && let Some(Statement::VariableDeclaration(declaration)) = &statement.alternate
         {
-            self.record_hoistable_declaration(declaration);
+            self.record_hoistable(declaration);
         }
         if let AstKind::ExportDeclaration(export) = node
             && let Declaration::VariableDeclaration(declaration) = &export.declaration
         {
-            self.record_hoistable_declaration(declaration);
+            self.record_hoistable(declaration);
         }
+    }
+
+    fn record_targets(&mut self, node: AstKind<'_>) {
         let coverage_target = match node {
             AstKind::Function(_)
             | AstKind::ArrowFunctionExpression(_)
@@ -913,9 +870,7 @@ impl<'a> Visit<'a> for Analysis {
         let subtree_target = match node {
             AstKind::Class(class) => class.r#type == ClassType::ClassDeclaration,
             AstKind::MethodDefinition(method) => !method.key.is_private_identifier(),
-            AstKind::Function(function) => !self
-                .coverage_method_functions
-                .contains(&function.span.start),
+            AstKind::Function(function) => !self.method_functions.contains(&function.span.start),
             AstKind::ParenthesizedExpression(_) => false,
             _ => {
                 coverage_target
@@ -928,11 +883,11 @@ impl<'a> Visit<'a> for Analysis {
             }
         };
         if subtree_target {
-            self.coverage_next_targets
+            self.next_targets
                 .insert((node.span().start, node.span().end));
         }
         if coverage_target {
-            self.coverage_targets
+            self.targets
                 .entry(node.span().start)
                 .or_insert(CoverageTarget {
                     span: node.span(),
@@ -943,33 +898,323 @@ impl<'a> Visit<'a> for Analysis {
             node,
             AstKind::VariableDeclaration(_) | AstKind::VariableDeclarator(_)
         ) {
-            self.coverage_declarations.insert(node.span().start);
+            self.declarations.insert(node.span().start);
         }
-        let assertion = match node {
-            AstKind::TSAnyKeyword(_) => {
-                self.escapes.push((node.span(), Escape::Any));
-                None
+    }
+
+    fn record_if_arms(&mut self, node: AstKind<'_>) {
+        if let AstKind::IfStatement(statement) = node {
+            self.if_arms.insert(
+                statement.span.start,
+                IfArms {
+                    consequent: statement.consequent.span(),
+                    alternate: statement.alternate.as_ref().map(GetSpan::span),
+                },
+            );
+        }
+    }
+
+    fn record_hoistable(&mut self, declaration: &VariableDeclaration<'_>) {
+        for declarator in &declaration.declarations {
+            if let Some(value) = &declarator.init
+                && counter_needs_hoisting(value)
+            {
+                self.hoisted_values.insert(value.span().start);
             }
-            AstKind::TSNonNullExpression(_) => {
-                let end = node.span().end;
-                self.escapes
-                    .push((Span::new(end - 1, end), Escape::NonNull));
-                None
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct Analysis {
+    pub scopes: Vec<Scope>,
+    pub branches: Vec<BranchSite>,
+    pub branch_end_ranges: Vec<Span>,
+    pub operators: Vec<OperatorSite>,
+    pub operator_sites: BTreeMap<&'static str, OperatorSiteCounts>,
+    pub equivalences: Vec<EquivalentDeclaration>,
+    equivalence_error: Option<String>,
+    operator_facts: OperatorFacts,
+    expression_statements: BTreeSet<u32>,
+    switching_reference_sites: BTreeSet<u32>,
+    switching_chain_references: BTreeSet<u32>,
+    decisions: Vec<Span>,
+    pub parameter_values: Vec<Span>,
+    pub statement_starts: std::collections::BTreeSet<u32>,
+    throws: Vec<Span>,
+    caught_blocks: Vec<Span>,
+    switching_start: Option<u32>,
+    extreme: ExtremeFacts,
+    unowned_type_safety: TypeSafety,
+    suppressions: Vec<Value>,
+    type_safety_facts: TypeSafetyFacts,
+    coverage_facts: CoverageFacts,
+    coverage_suppressions: Vec<Value>,
+    pub coverage_ignored_file: bool,
+    coverage_ignored_ranges: Vec<Span>,
+    coverage_ignored_outcomes: BTreeSet<(&'static str, u32, usize)>,
+    pub coverage_hint_errors: Vec<String>,
+    pub coverage_statements: Vec<CoverageStatement>,
+    cognitive: CognitiveTraversal,
+    recursion: RecursionFacts,
+}
+
+// Plain bindings do not execute user code. Other parameter forms may evaluate
+// expressions, invoke getters/iterators or emit constructor property assignments.
+fn plain_parameters(params: &FormalParameters<'_>) -> bool {
+    params.rest.is_none()
+        && params.items.iter().all(|p| {
+            p.pattern.is_binding_identifier()
+                && p.initializer.is_none()
+                && p.decorators.is_empty()
+                && !p.has_modifier()
+        })
+}
+
+impl<'a> Visit<'a> for Analysis {
+    fn visit_statements(&mut self, statements: &ArenaVec<'a, Statement<'a>>) {
+        for statement in statements {
+            if let Statement::ExpressionStatement(statement) = statement {
+                self.expression_statements.insert(statement.span.start);
             }
-            AstKind::TSAsExpression(assertion) if !const_assertion(&assertion.type_annotation) => {
-                Some((&assertion.expression, assertion.type_annotation.span()))
-            }
-            AstKind::TSTypeAssertion(assertion) if !const_assertion(&assertion.type_annotation) => {
-                Some((&assertion.expression, assertion.type_annotation.span()))
+        }
+        walk::walk_statements(self, statements);
+    }
+
+    fn visit_statement(&mut self, statement: &Statement<'a>) {
+        self.coverage_facts
+            .targets
+            .entry(statement.span().start)
+            .or_insert(CoverageTarget {
+                span: statement.span(),
+                is_expression: false,
+            });
+        walk::walk_statement(self, statement);
+    }
+
+    fn visit_expression(&mut self, expression: &Expression<'a>) {
+        self.coverage_facts
+            .expression_targets
+            .entry(expression.span().start)
+            .or_insert(CoverageExpressionTarget {
+                source: expression.without_parentheses().span(),
+                runtime: coverage_runtime_expression(expression).span(),
+            });
+        self.coverage_facts
+            .targets
+            .entry(expression.span().start)
+            .or_insert(CoverageTarget {
+                span: expression.span(),
+                is_expression: true,
+            });
+        let boolean = match expression {
+            Expression::BooleanLiteral(literal) => Some((
+                OperatorExpression::BooleanLiteral,
+                if literal.value { "true" } else { "false" },
+                if literal.value {
+                    &["false"][..]
+                } else {
+                    &["true"][..]
+                },
+            )),
+            Expression::UnaryExpression(unary) if unary.operator.as_str() == "!" => {
+                Some((OperatorExpression::LogicalNot, "!", &[""][..]))
             }
             _ => None,
         };
-        if let Some((expression, span)) = assertion {
-            self.escapes.push((span, Escape::Assertion));
-            if asserted(expression) {
-                self.escapes.push((span, Escape::DoubleAssertion));
+        if let Some((shape, original, replacements)) = boolean {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Boolean,
+                span: expression.span(),
+                expression: shape,
+                offset: expression.span().start as usize,
+                original,
+                replacements,
+                first_id: 0,
+            });
+        }
+        walk::walk_expression(self, expression);
+    }
+
+    fn visit_ts_type(&mut self, annotation: &TSType<'a>) {
+        self.operator_facts.non_runtime.push(annotation.span());
+        walk::walk_ts_type(self, annotation);
+    }
+
+    fn enter_node(&mut self, node: AstKind<'a>) {
+        self.cognitive.stack.push(self.cognitive.context);
+        self.record_non_runtime(node);
+        self.record_statement_site(node);
+        self.record_statement_exclusions(node);
+        self.record_optional_site(node);
+        self.record_switching_references(node);
+        // Restores the owner before recursion facts record calls with it, and
+        // before record_scope makes a function the owner of its own body.
+        self.cognitive.enter(node);
+        self.recursion.enter(node, self.cognitive.context.owner);
+        // Before record_scope reads void_functions for this same arrow function.
+        self.extreme.record(node);
+        self.type_safety_facts.record_suppression_target(node);
+        self.coverage_facts.record_method_functions(node);
+        self.coverage_facts.record_hoistable_declarations(node);
+        self.coverage_facts.record_targets(node);
+        self.type_safety_facts.record_escapes(node);
+        self.record_branch_end_ranges(node);
+        self.coverage_facts.record_if_arms(node);
+        self.record_branch_site(node);
+        self.record_load_failure_sites(node);
+        self.record_scope(node);
+        self.cognitive_node(node);
+        self.record_statement_starts(node);
+        self.record_coverage_statement(node);
+        self.record_decision(node);
+        self.record_operator_site(node);
+    }
+
+    fn leave_node(&mut self, node: AstKind<'a>) {
+        if lexical_boundary(node) {
+            self.recursion.lexical_scopes.pop();
+        }
+        self.cognitive.context = self.cognitive.stack.pop().unwrap();
+    }
+}
+
+// Per-concern recording for `enter_node`, in its call order.
+impl Analysis {
+    fn record_non_runtime(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        let declaration_only = match node {
+            AstKind::VariableDeclaration(declaration) => declaration.declare,
+            AstKind::Class(class) => class.declare,
+            AstKind::Function(function) => function.body.is_none(),
+            AstKind::PropertyDefinition(property) => {
+                property.declare
+                    || property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
+            }
+            AstKind::AccessorProperty(property) => {
+                property.r#type == AccessorPropertyType::TSAbstractAccessorProperty
+            }
+            AstKind::MethodDefinition(method) => method.value.body.is_none(),
+            AstKind::TSEnumDeclaration(declaration) => declaration.declare,
+            AstKind::TSNamespaceDeclaration(declaration) => declaration.declare,
+            AstKind::TSExternalModuleDeclaration(_)
+            | AstKind::TSGlobalDeclaration(_)
+            | AstKind::TSInterfaceDeclaration(_)
+            | AstKind::TSTypeAliasDeclaration(_) => true,
+            _ => false,
+        };
+        if declaration_only {
+            self.operator_facts.non_runtime.push(span);
+        }
+    }
+
+    fn record_statement_site(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        let removable = match node {
+            AstKind::ExpressionStatement(_) => Some("expression-statement"),
+            AstKind::ReturnStatement(statement) if statement.argument.is_none() => Some("return"),
+            _ => None,
+        };
+        if let Some(original) = removable {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Statement,
+                span,
+                expression: OperatorExpression::Statement,
+                offset: span.start as usize,
+                original,
+                replacements: &[";"],
+                first_id: 0,
+            });
+        }
+    }
+
+    fn record_statement_exclusions(&mut self, node: AstKind<'_>) {
+        match node {
+            AstKind::MethodDefinition(method)
+                if method.kind == MethodDefinitionKind::Constructor =>
+            {
+                self.operator_facts
+                    .statement_excluded_functions
+                    .insert(method.value.span.start);
+            }
+            AstKind::CallExpression(call) if matches!(call.callee, Expression::Super(_)) => {
+                self.operator_facts.super_calls.push(call.span);
+            }
+            _ => {}
+        }
+    }
+
+    fn record_optional_site(&mut self, node: AstKind<'_>) {
+        if let AstKind::ChainExpression(chain) = node {
+            self.operator_facts.chains.push(chain.span);
+        }
+        let optional = match node {
+            AstKind::StaticMemberExpression(member) if member.optional => {
+                Some((member.object.span().end, "."))
+            }
+            AstKind::ComputedMemberExpression(member) if member.optional => {
+                Some((member.object.span().end, ""))
+            }
+            AstKind::CallExpression(call) if call.optional => Some((call.callee.span().end, "")),
+            _ => None,
+        };
+        if let Some((after, replacement)) = optional {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Optional,
+                // Wrapping a chain prefix would end its short-circuit boundary early.
+                span: *self
+                    .operator_facts
+                    .chains
+                    .last()
+                    .expect("optional segment belongs to a chain"),
+                expression: OperatorExpression::Optional { after },
+                offset: 0,
+                original: "?.",
+                replacements: if replacement == "." { &["."] } else { &[""] },
+                first_id: 0,
+            });
+        }
+    }
+
+    fn record_switching_references(&mut self, node: AstKind<'_>) {
+        let chain_reference = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = chain_reference
+            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
+        {
+            self.switching_chain_references.insert(chain.span.start);
+        }
+        let reference_context = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary)
+                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
+            {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = reference_context
+            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
+            && unary.operator.as_str() == "!"
+        {
+            let argument = unary.argument.get_inner_expression();
+            if argument.is_identifier_reference()
+                || argument.is_member_expression()
+                || matches!(argument, Expression::ChainExpression(_))
+            {
+                self.switching_reference_sites.insert(unary.span.start);
             }
         }
+    }
+
+    fn record_branch_end_ranges(&mut self, node: AstKind<'_>) {
         if let AstKind::ParenthesizedExpression(expression) = node {
             self.branch_end_ranges.push(Span::new(
                 expression.expression.without_parentheses().span().end,
@@ -1061,15 +1306,9 @@ impl<'a> Visit<'a> for Analysis {
             }
             _ => {}
         }
-        if let AstKind::IfStatement(statement) = node {
-            self.coverage_if_arms.insert(
-                statement.span.start,
-                (
-                    statement.consequent.span(),
-                    statement.alternate.as_ref().map(GetSpan::span),
-                ),
-            );
-        }
+    }
+
+    fn record_branch_site(&mut self, node: AstKind<'_>) {
         let branch = match node {
             AstKind::IfStatement(statement) => Some(BranchSite {
                 kind: "if",
@@ -1143,6 +1382,9 @@ impl<'a> Visit<'a> for Analysis {
                 self.branches.push(branch);
             }
         }
+    }
+
+    fn record_load_failure_sites(&mut self, node: AstKind<'_>) {
         if let AstKind::ThrowStatement(statement) = node {
             // Error identity and instanceof Error are checked in the test process.
             if matches!(
@@ -1157,6 +1399,9 @@ impl<'a> Visit<'a> for Analysis {
         {
             self.caught_blocks.push(statement.block.span);
         }
+    }
+
+    fn record_scope(&mut self, node: AstKind<'_>) {
         let field = match node {
             AstKind::PropertyDefinition(p) => p.value.as_ref().map(|value| (p.span, value)),
             AstKind::AccessorProperty(p) => p.value.as_ref().map(|value| (p.span, value)),
@@ -1164,108 +1409,68 @@ impl<'a> Visit<'a> for Analysis {
         };
         let scope = match node {
             AstKind::Function(f) => f.body.as_ref().map(|b| Scope {
-                name: f
-                    .id
-                    .as_ref()
-                    .map(|id| id.name.to_string())
-                    .unwrap_or_else(|| format!("function@{}", f.span.start)),
-                span: f.span,
-                body: b.span,
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: false,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
                 // Only claim emptiness where parameter evaluation cannot hide work.
-                empty: b.statements.is_empty()
-                    && b.directives.is_empty()
-                    && plain_parameters(&f.params),
-                extreme_skip: self.excluded_methods.get(&f.span.start).copied()
-                    .or(if f.generator { Some("generator") } else if b.statements.is_empty() && b.directives.is_empty() { Some("empty") } else { None }),
-                returns_value: false,
+                empty: empty_body(b) && plain_parameters(&f.params),
+                extreme_skip: self
+                    .extreme
+                    .excluded_methods
+                    .get(&f.span.start)
+                    .copied()
+                    .or(if f.generator {
+                        Some("generator")
+                    } else if empty_body(b) {
+                        Some("empty")
+                    } else {
+                        None
+                    }),
+                ..Scope::new(
+                    f.id.as_ref()
+                        .map(|id| id.name.to_string())
+                        .unwrap_or_else(|| format!("function@{}", f.span.start)),
+                    f.span,
+                    b.span,
+                )
             }),
-            AstKind::ArrowFunctionExpression(f) => Some(Scope {
-                name: format!("arrow@{}", f.span.start),
-                span: f.span,
-                body: f.body.span(),
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: false,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                empty: matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if b.statements.is_empty() && b.directives.is_empty())
-                    && plain_parameters(&f.params),
-                extreme_skip: matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if b.statements.is_empty() && b.directives.is_empty()).then_some("empty"),
-                returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
-                    && !self.void_functions.contains(&f.span.start)
-                    && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
-            }),
-            AstKind::StaticBlock(b) => Some(Scope {
-                name: format!("static@{}", b.span.start),
-                span: b.span,
-                body: b.span,
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: true,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                empty: false,
-                extreme_skip: Some("implicit-scope"),
-                returns_value: false,
-            }),
-            _ => field.map(|(span, value)| Scope {
-                name: format!("field@{}", span.start),
-                span: value.span(),
-                body: value.span(),
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: true,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                empty: false,
-                extreme_skip: Some("implicit-scope"),
-                returns_value: false,
+            AstKind::ArrowFunctionExpression(f) => {
+                let empty = matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if empty_body(b));
+                Some(Scope {
+                    empty: empty && plain_parameters(&f.params),
+                    extreme_skip: empty.then_some("empty"),
+                    returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
+                        && !self.extreme.void_functions.contains(&f.span.start)
+                        && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
+                    ..Scope::new(format!("arrow@{}", f.span.start), f.span, f.body.span())
+                })
+            }
+            AstKind::StaticBlock(b) => {
+                Some(Scope::implicit(format!("static@{}", b.span.start), b.span))
+            }
+            _ => field.map(|(span, value)| {
+                Scope::implicit(format!("field@{}", span.start), value.span())
             }),
         };
         if let Some(scope) = scope {
             if field.is_some() {
                 // Computed keys and decorators execute in the enclosing scope.
-                self.cognitive_initializers
-                    .push((scope.span, self.scopes.len()));
+                self.cognitive.initializers.push(PendingInitializer {
+                    span: scope.span,
+                    scope: self.scopes.len(),
+                });
             } else {
-                self.cognitive_owner = Some(self.scopes.len());
-                self.cognitive_depth = 0;
+                self.cognitive.context = CognitiveContext {
+                    owner: Some(self.scopes.len()),
+                    depth: 0,
+                };
             }
             self.scopes.push(scope);
         }
-        self.cognitive_node(node);
+    }
+
+    fn record_statement_starts(&mut self, node: AstKind<'_>) {
+        if counted_statement(node) || matches!(node, AstKind::VariableDeclaration(_)) {
+            self.statement_starts.insert(node.span().start);
+        }
         match node {
-            AstKind::IfStatement(_)
-            | AstKind::ForStatement(_)
-            | AstKind::ForInStatement(_)
-            | AstKind::ForOfStatement(_)
-            | AstKind::WhileStatement(_)
-            | AstKind::DoWhileStatement(_)
-            | AstKind::SwitchStatement(_)
-            | AstKind::ReturnStatement(_)
-            | AstKind::ThrowStatement(_)
-            | AstKind::TryStatement(_)
-            | AstKind::BreakStatement(_)
-            | AstKind::ContinueStatement(_)
-            | AstKind::ExpressionStatement(_)
-            | AstKind::LabeledStatement(_)
-            | AstKind::DebuggerStatement(_)
-            | AstKind::VariableDeclaration(_) => {
-                self.statement_starts.insert(node.span().start);
-            }
             AstKind::VariableDeclarator(v) => {
                 self.statement_starts.insert(v.span.start);
                 if let Some(value) = &v.init {
@@ -1304,22 +1509,11 @@ impl<'a> Visit<'a> for Analysis {
             }
             _ => {}
         }
+    }
+
+    fn record_coverage_statement(&mut self, node: AstKind<'_>) {
         let required_statement = match node {
-            AstKind::IfStatement(_)
-            | AstKind::ForStatement(_)
-            | AstKind::ForInStatement(_)
-            | AstKind::ForOfStatement(_)
-            | AstKind::WhileStatement(_)
-            | AstKind::DoWhileStatement(_)
-            | AstKind::SwitchStatement(_)
-            | AstKind::ReturnStatement(_)
-            | AstKind::ThrowStatement(_)
-            | AstKind::TryStatement(_)
-            | AstKind::BreakStatement(_)
-            | AstKind::ContinueStatement(_)
-            | AstKind::ExpressionStatement(_)
-            | AstKind::LabeledStatement(_)
-            | AstKind::DebuggerStatement(_) => Some(CoverageStatement {
+            _ if counted_statement(node) => Some(CoverageStatement {
                 span: node.span(),
                 unwrapped: node.span(),
                 kind: CoverageStatementKind::Statement,
@@ -1328,7 +1522,10 @@ impl<'a> Visit<'a> for Analysis {
                 span: value.span(),
                 unwrapped: value.without_parentheses().span(),
                 kind: CoverageStatementKind::Initializer {
-                    hoisted: self.coverage_hoisted_values.contains(&value.span().start),
+                    hoisted: self
+                        .coverage_facts
+                        .hoisted_values
+                        .contains(&value.span().start),
                 },
             }),
             AstKind::PropertyDefinition(property) => {
@@ -1348,10 +1545,14 @@ impl<'a> Visit<'a> for Analysis {
             _ => None,
         };
         if let Some(statement) = required_statement {
-            self.coverage_next_targets
+            self.coverage_facts
+                .next_targets
                 .insert((node.span().start, node.span().end));
             self.coverage_statements.push(statement);
         }
+    }
+
+    fn record_decision(&mut self, node: AstKind<'_>) {
         let decision = match node {
             AstKind::IfStatement(_)
             | AstKind::ForStatement(_)
@@ -1377,10 +1578,13 @@ impl<'a> Visit<'a> for Analysis {
         if decision {
             self.decisions.push(node.span());
         }
+    }
+
+    fn record_operator_site(&mut self, node: AstKind<'_>) {
         let (span, left, right, original) = match node {
             AstKind::BinaryExpression(b) => {
                 if has_string_operand(b) {
-                    self.string_operands.push(b.span);
+                    self.operator_facts.string_operands.push(b.span);
                 }
                 (b.span, b.left.span(), b.right.span(), b.operator.as_str())
             }
@@ -1422,13 +1626,6 @@ impl<'a> Visit<'a> for Analysis {
             first_id: 0,
         });
     }
-
-    fn leave_node(&mut self, node: AstKind<'a>) {
-        if lexical_boundary(node) {
-            self.lexical_scopes.pop();
-        }
-        (self.cognitive_owner, self.cognitive_depth) = self.cognitive_stack.pop().unwrap();
-    }
 }
 
 // Follows Stryker: arithmetic on a string literal is concatenation or
@@ -1447,6 +1644,36 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         left => left,
     };
     string(left) || string(&b.right)
+}
+
+// Statements that carry their own coverage statement counter.
+fn counted_statement(node: AstKind<'_>) -> bool {
+    matches!(
+        node,
+        AstKind::IfStatement(_)
+            | AstKind::ForStatement(_)
+            | AstKind::ForInStatement(_)
+            | AstKind::ForOfStatement(_)
+            | AstKind::WhileStatement(_)
+            | AstKind::DoWhileStatement(_)
+            | AstKind::SwitchStatement(_)
+            | AstKind::ReturnStatement(_)
+            | AstKind::ThrowStatement(_)
+            | AstKind::TryStatement(_)
+            | AstKind::BreakStatement(_)
+            | AstKind::ContinueStatement(_)
+            | AstKind::ExpressionStatement(_)
+            | AstKind::LabeledStatement(_)
+            | AstKind::DebuggerStatement(_)
+    )
+}
+
+// Nested inline arms duplicate text; fail explicitly before growth is unbounded.
+fn check_switching_size(rendered: &str) -> Result<(), String> {
+    if rendered.len() > 8 * 1024 * 1024 {
+        return Err("experimental switching source exceeds 8 MiB; use source replacement".into());
+    }
+    Ok(())
 }
 
 fn lexical_boundary(node: AstKind<'_>) -> bool {
@@ -1860,22 +2087,22 @@ fn cognitive_recursion_requires_unambiguous_visible_bindings() {
 
 impl Analysis {
     fn cognitive_node(&mut self, node: AstKind<'_>) {
-        let Some(owner) = self.cognitive_owner else {
+        let Some(owner) = self.cognitive.context.owner else {
             return;
         };
         let mut increment = 0;
         let mut bodies = Vec::new();
         match node {
             AstKind::IfStatement(statement) => {
-                increment = if self.else_ifs.remove(&statement.span.start) {
+                increment = if self.cognitive.else_ifs.remove(&statement.span.start) {
                     1
                 } else {
-                    1 + self.cognitive_depth
+                    1 + self.cognitive.context.depth
                 };
                 bodies.push(statement.consequent.span());
                 if let Some(alternate) = &statement.alternate {
                     if let Statement::IfStatement(next) = alternate {
-                        self.else_ifs.insert(next.span.start);
+                        self.cognitive.else_ifs.insert(next.span.start);
                     } else {
                         increment += 1;
                         bodies.push(alternate.span());
@@ -1889,7 +2116,7 @@ impl Analysis {
             AstKind::DoWhileStatement(statement) => bodies.push(statement.body.span()),
             AstKind::CatchClause(clause) => bodies.push(clause.body.span),
             AstKind::SwitchStatement(statement) => {
-                increment = 1 + self.cognitive_depth;
+                increment = 1 + self.cognitive.context.depth;
                 bodies.extend(statement.cases.iter().map(GetSpan::span));
             }
             AstKind::ConditionalExpression(expression) => {
@@ -1904,7 +2131,10 @@ impl Analysis {
             }
             AstKind::LogicalExpression(expression)
                 if expression.operator.as_str() != "??"
-                    && !self.logical_children.contains(&expression.span.start) =>
+                    && !self
+                        .cognitive
+                        .logical_children
+                        .contains(&expression.span.start) =>
             {
                 fn operators(
                     expression: &Expression<'_>,
@@ -1922,9 +2152,17 @@ impl Analysis {
                     }
                 }
                 let mut sequence = Vec::new();
-                operators(&expression.left, &mut sequence, &mut self.logical_children);
+                operators(
+                    &expression.left,
+                    &mut sequence,
+                    &mut self.cognitive.logical_children,
+                );
                 sequence.push(expression.operator.as_str());
-                operators(&expression.right, &mut sequence, &mut self.logical_children);
+                operators(
+                    &expression.right,
+                    &mut sequence,
+                    &mut self.cognitive.logical_children,
+                );
                 increment = 1 + sequence
                     .windows(2)
                     .filter(|pair| pair[0] != pair[1])
@@ -1933,38 +2171,41 @@ impl Analysis {
             _ => {}
         }
         if increment == 0 && !bodies.is_empty() {
-            increment = 1 + self.cognitive_depth;
+            increment = 1 + self.cognitive.context.depth;
         }
         self.scopes[owner].cognitive_complexity += increment;
-        self.cognitive_bodies
+        self.cognitive
+            .bodies
             .extend(bodies.into_iter().map(|body| (body.start, body.end)));
     }
 
     fn cognitive_recursion(&mut self) {
-        if self.dynamic_bindings {
+        if self.recursion.dynamic_bindings {
             return;
         }
         // Syntax alone cannot resolve aliases or shadowing. Only unique, unwritten bindings qualify.
         let functions: BTreeMap<_, _> = self
+            .recursion
             .functions
             .iter()
-            .filter(|(name, _, _)| {
-                self.bindings.get(name) == Some(&1) && !self.writes.contains(name)
+            .filter(|function| {
+                self.recursion.bindings.get(&function.name) == Some(&1)
+                    && !self.recursion.writes.contains(&function.name)
             })
-            .filter_map(|(name, target, visibility)| {
+            .filter_map(|function| {
                 self.scopes
                     .iter()
-                    .position(|scope| !scope.implicit && scope.span == *target)
-                    .map(|index| (name.as_str(), (index, *visibility)))
+                    .position(|scope| !scope.implicit && scope.span == function.span)
+                    .map(|index| (function.name.as_str(), (index, function.visibility)))
             })
             .collect();
         let mut edges = vec![BTreeSet::new(); self.scopes.len()];
-        for (caller, name, span) in &self.calls {
-            if let Some((callee, visibility)) = functions.get(name.as_str())
-                && visibility.start <= span.start
-                && span.end <= visibility.end
+        for call in &self.recursion.calls {
+            if let Some((callee, visibility)) = functions.get(call.callee.as_str())
+                && visibility.start <= call.span.start
+                && call.span.end <= visibility.end
             {
-                edges[*caller].insert(*callee);
+                edges[call.caller].insert(*callee);
             }
         }
         // shortcut: reachability per function, use strongly connected components if call graphs grow large.
@@ -2052,16 +2293,16 @@ impl Analysis {
             ..Self::default()
         };
         result.visit_program(&parsed.program);
-        for span in std::mem::take(&mut result.return_values) {
+        for span in std::mem::take(&mut result.extreme.return_values) {
             if let Some(index) = result.owner(span.start) {
                 let scope = &mut result.scopes[index];
-                if !result.void_functions.contains(&scope.span.start) {
+                if !result.extreme.void_functions.contains(&scope.span.start) {
                     scope.returns_value = true;
                 }
             }
         }
-        for (span, escape) in std::mem::take(&mut result.escapes) {
-            result.count_escape(result.owner(span.start), escape);
+        for site in std::mem::take(&mut result.type_safety_facts.escapes) {
+            result.count_escape(result.owner(site.span.start), site.escape);
         }
         let mut last_coverage_hints = BTreeMap::new();
         for comment in &parsed.program.comments {
@@ -2113,12 +2354,12 @@ impl Analysis {
                         .is_none_or(|owner| !result.scopes[owner].coverage_suppressed);
                 let target = if matches!(kind, "if" | "else") {
                     attached
-                        .and_then(|target| result.coverage_if_arms.get(&target.start))
-                        .and_then(|(consequent, alternate)| {
+                        .and_then(|target| result.coverage_facts.if_arms.get(&target.start))
+                        .and_then(|arms| {
                             if kind == "if" {
-                                Some(*consequent)
+                                Some(arms.consequent)
                             } else {
-                                *alternate
+                                arms.alternate
                             }
                         })
                 } else {
@@ -2143,7 +2384,8 @@ impl Analysis {
                 let visitor_target = !rewritten_value
                     && [target, runtime_target].into_iter().flatten().any(|span| {
                         result
-                            .coverage_next_targets
+                            .coverage_facts
+                            .next_targets
                             .contains(&(span.start, span.end))
                     });
                 let ignores_subtree = file_level
@@ -2177,7 +2419,7 @@ impl Analysis {
                 if validate_hint {
                     if matches!(kind, "if" | "else") {
                         if let Some(statement) = attached
-                            .filter(|span| result.coverage_if_arms.contains_key(&span.start))
+                            .filter(|span| result.coverage_facts.if_arms.contains_key(&span.start))
                         {
                             result.coverage_ignored_outcomes.insert((
                                 "if",
@@ -2242,7 +2484,7 @@ impl Analysis {
                         && (affected.is_empty()
                             || matches!(kind, "if" | "else")
                             || target.is_some_and(|target| {
-                                result.coverage_declarations.contains(&target.start)
+                                result.coverage_facts.declarations.contains(&target.start)
                                     || result.coverage_statements.iter().any(|statement| {
                                         target.start <= statement.span.start
                                             && statement.span.end <= target.end
@@ -2343,6 +2585,7 @@ impl Analysis {
                     None
                 } else if comment.is_leading() {
                     let target = result
+                        .type_safety_facts
                         .suppression_targets
                         .get(&comment.attached_to)
                         .copied()
@@ -2371,11 +2614,12 @@ impl Analysis {
         operators.retain(|site| {
             let eligible = !source_type.is_typescript_definition()
                 && !result
+                    .operator_facts
                     .non_runtime
                     .iter()
                     .any(|range| range.start <= site.span.start && site.span.end <= range.end)
                 && !(site.kind == MutationOperator::Arithmetic
-                    && result.string_operands.contains(&site.span))
+                    && result.operator_facts.string_operands.contains(&site.span))
                 && (site.kind != MutationOperator::Statement
                     || (result
                         .statement_owner(site.span.start)
@@ -2383,10 +2627,11 @@ impl Analysis {
                             let scope = &result.scopes[owner];
                             !scope.implicit
                                 && !result
+                                    .operator_facts
                                     .statement_excluded_functions
                                     .contains(&scope.span.start)
                         })
-                        && !result.super_calls.iter().any(|call| {
+                        && !result.operator_facts.super_calls.iter().any(|call| {
                             site.span.start <= call.start && call.end <= site.span.end
                         })));
             if enabled.contains(&site.kind) {
@@ -2528,13 +2773,15 @@ impl Analysis {
         attached_to: u32,
         comment_end: u32,
     ) -> Option<Span> {
-        self.coverage_targets
+        self.coverage_facts
+            .targets
             .get(&attached_to)
             .map(|target| target.span)
             .filter(|target| comment_end <= target.start)
             .or_else(|| {
                 // OXC can classify the first comment in a leading group as trailing.
-                self.coverage_targets
+                self.coverage_facts
+                    .targets
                     .range(comment_end..)
                     .next()
                     .filter(|(start, _)| {
@@ -2565,20 +2812,11 @@ impl Analysis {
 
     fn coverage_expression_target(&self, target: Span) -> Option<&CoverageExpressionTarget> {
         // A statement and its expression remain separate visitors, even without a semicolon.
-        self.coverage_targets
+        self.coverage_facts
+            .targets
             .get(&target.start)
             .filter(|candidate| candidate.is_expression && candidate.span == target)
-            .and_then(|_| self.coverage_expression_targets.get(&target.start))
-    }
-
-    fn record_hoistable_declaration(&mut self, declaration: &VariableDeclaration<'_>) {
-        for declarator in &declaration.declarations {
-            if let Some(value) = &declarator.init
-                && counter_needs_hoisting(value)
-            {
-                self.coverage_hoisted_values.insert(value.span().start);
-            }
-        }
+            .and_then(|_| self.coverage_facts.expression_targets.get(&target.start))
     }
 
     pub fn coverage_ignored(&self, start: u32) -> bool {
@@ -2843,9 +3081,7 @@ impl Analysis {
                                 "(__seshat_active === {} ? ({alternative}) : ({chain}))",
                                 site.first_id + id_offset
                             );
-                            if chain.len() > 8 * 1024 * 1024 {
-                                return Err("experimental switching source exceeds 8 MiB; use source replacement".into());
-                            }
+                            check_switching_size(&chain)?;
                         }
                         out.push_str(&chain);
                     }
@@ -2883,21 +3119,11 @@ impl Analysis {
                         }
                     }
                 }
-                // Nested inline arms duplicate text; fail explicitly before growth is unbounded.
-                if out.len() > 8 * 1024 * 1024 {
-                    return Err(
-                        "experimental switching source exceeds 8 MiB; use source replacement"
-                            .into(),
-                    );
-                }
+                check_switching_size(&out)?;
                 cursor = c.span.end;
             }
             out.push_str(&source[cursor as usize..end as usize]);
-            if out.len() > 8 * 1024 * 1024 {
-                return Err(
-                    "experimental switching source exceeds 8 MiB; use source replacement".into(),
-                );
-            }
+            check_switching_size(&out)?;
             Ok(out)
         }
         let mut alternatives = vec![Value::Null; id_offset];
