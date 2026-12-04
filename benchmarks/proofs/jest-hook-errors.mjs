@@ -1,6 +1,5 @@
 // Exercise the private adapters with simulated Jest events and malformed sidecars.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   mkdirSync,
   mkdtempSync,
@@ -11,6 +10,7 @@ import {
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sha256 } from "./proof-support.mjs";
 
 const require = createRequire(import.meta.url);
 const Reporter = require("../../crates/seshat/adapters/jest-reporter.cjs");
@@ -78,7 +78,7 @@ try {
     }
     await environment.handleTestEvent({ name: "test_done", test }, state);
     await environment.handleTestEvent({ name: "run_finish" }, state);
-    const key = createHash("sha256").update(file).digest("hex");
+    const key = sha256(file);
     const sidecar = `${process.env.SESHAT_RECEIPT}.events-${key}`;
     if (modifyEvent) {
       const event = JSON.parse(readFileSync(sidecar, "utf8"));
