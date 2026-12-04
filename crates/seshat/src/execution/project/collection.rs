@@ -2057,6 +2057,7 @@ impl CapturedProject {
                 browser_retry: None,
                 source_error: None,
                 evidence_error: None,
+                receipt: None,
                 details: json!({"cancelled":true}),
             });
         }
@@ -2191,6 +2192,7 @@ impl CapturedProject {
         };
         let mut job = job::run(&mut command, timeout)?;
         let mut result = json!({});
+        let mut runner_receipt = None;
         match wait_for_browser_processes(evidence, &receipt) {
             Ok(count) if count > 0 => result["detachedProcesses"] = json!(count),
             Err(error) => {
@@ -2226,7 +2228,7 @@ impl CapturedProject {
                         &job,
                         &report,
                     );
-                    result["report"] = report;
+                    runner_receipt = Some(report);
                     state
                 }
                 Err(error) => {
@@ -2246,6 +2248,7 @@ impl CapturedProject {
             browser_retry: None,
             source_error,
             evidence_error,
+            receipt: runner_receipt,
             details: result,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -2623,7 +2626,7 @@ impl CapturedProject {
                 && observed.can_continue_mutation()
                 && !self.test_selection[index].as_ref().unwrap().verifies(
                     &self.directory.0,
-                    &observed.details["report"],
+                    observed.report().unwrap_or(&Value::Null),
                     files,
                 )
             {
@@ -5347,7 +5350,7 @@ mod tests {
         let job = result.job.as_ref().unwrap();
         assert!(job.timed_out, "{}", job.json());
         assert!(job.pipe_error.is_some(), "{}", job.json());
-        assert!(result.details["report"].is_object(), "{}", result.details);
+        assert!(result.report().is_some(), "{}", result.details);
         assert_eq!(result.state, TestState::TimedOut);
         assert!(!result.can_continue_mutation());
         evidence.close().unwrap();
@@ -5467,7 +5470,7 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(result.state, TestState::Passed, "{}", result.details);
-            assert_eq!(result.details["report"]["executionId"], id);
+            assert_eq!(result.report().unwrap()["executionId"], id);
             assert_eq!(fs::read_dir(&evidence.0).unwrap().count(), 13);
         }
         evidence.close().unwrap();
@@ -6118,7 +6121,8 @@ mod tests {
             browser_retry: None,
             source_error: None,
             evidence_error: None,
-            details: json!({"report":report}),
+            receipt: Some(report),
+            details: json!({}),
         }))
     }
 

@@ -201,7 +201,8 @@ impl MutantSetup {
             browser_retry: None,
             source_error: None,
             evidence_error: None,
-            details: json!({"report":report}),
+            receipt: Some(report),
+            details: json!({}),
         };
         assert_eq!(evidence.test_timed_out(), test_timed_out);
         Self {
@@ -232,7 +233,8 @@ impl Check {
             browser_retry: None,
             source_error: None,
             evidence_error: None,
-            details: json!({"report":report}),
+            receipt: Some(report),
+            details: json!({}),
         }))
     }
 }

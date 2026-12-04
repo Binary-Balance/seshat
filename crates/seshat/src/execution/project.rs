@@ -2064,7 +2064,7 @@ mod tests {
             assert!(directory.0.join(name).exists());
         }
         assert!(!outcome.cleanup_failed());
-        assert_eq!(outcome.details["report"], details["report"]);
+        assert_eq!(outcome.receipt.as_ref(), Some(&details["report"]));
         assert_eq!(
             outcome.job.as_ref().unwrap().diagnostic.as_deref(),
             details["diagnostic"].as_str()
@@ -2086,7 +2086,7 @@ mod tests {
                     .unwrap()
                     .contains("job artifacts")
             );
-            assert_eq!(outcome.details["report"], details["report"]);
+            assert_eq!(outcome.receipt.as_ref(), Some(&details["report"]));
             assert_eq!(job.diagnostic.as_deref(), details["diagnostic"].as_str());
             assert_eq!(
                 outcome.state,

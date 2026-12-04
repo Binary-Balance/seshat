@@ -196,7 +196,10 @@ pub(crate) struct CommandEvidence {
     source_error: Option<String>,
     /// The runner's receipt could not be read or was invalid.
     evidence_error: Option<String>,
-    /// Everything else the report shows for the job, such as its receipt.
+    /// The runner's receipt, which the report shows as `report`. Proof
+    /// sessions show `null` there when no receipt was read.
+    receipt: Option<Value>,
+    /// Everything else the report shows for the job.
     details: Value,
 }
 
@@ -276,10 +279,10 @@ impl CommandEvidence {
     fn test_timed_out(&self) -> bool {
         self.state == TestState::TimedOut
             && self.job_timed_out() == Some(false)
-            && self.details["report"]["complete"] == true
-            && self.details["report"]["timeouts"]
-                .as_u64()
-                .is_some_and(|count| count > 0)
+            && self.report().is_some_and(|report| {
+                report["complete"] == true
+                    && report["timeouts"].as_u64().is_some_and(|count| count > 0)
+            })
     }
 
     fn can_continue_mutation(&self) -> bool {
@@ -294,9 +297,11 @@ impl CommandEvidence {
                 && self.source_error.is_none())
             || (self.test_timed_out()
                 && self.job.as_ref().is_some_and(|job| job.exit == Some(1))
-                && self.details["report"]["errors"] == 0
-                && self.details["report"]["passed"].as_u64().is_some()
-                && self.details["report"]["failed"].as_u64().is_some()
+                && self.report().is_some_and(|report| {
+                    report["errors"] == 0
+                        && report["passed"].as_u64().is_some()
+                        && report["failed"].as_u64().is_some()
+                })
                 && !self.cleanup_failed())
     }
 
@@ -367,6 +372,7 @@ impl CommandEvidence {
             browser_retry: None,
             source_error: None,
             evidence_error: None,
+            receipt: None,
             details: json!({"error":error}),
         }
     }
@@ -377,9 +383,7 @@ impl CommandEvidence {
 
     /// The runner's receipt, when the job produced one.
     fn report(&self) -> Option<&Value> {
-        self.details
-            .get("report")
-            .filter(|report| report.is_object())
+        self.receipt.as_ref().filter(|report| report.is_object())
     }
 
     /// A job's runs, including a browser retry.
@@ -402,6 +406,9 @@ impl CommandEvidence {
         }
         if let Some(error) = self.evidence_error {
             self.details["evidenceError"] = json!(error);
+        }
+        if let Some(receipt) = self.receipt {
+            self.details["report"] = receipt;
         }
         self.details["state"] = json!(self.state.label());
         if let Some(Value::Object(fields)) = self.job.as_ref().map(job::JobOutcome::json) {
@@ -509,6 +516,7 @@ impl Session {
                 browser_retry: None,
                 source_error: None,
                 evidence_error: None,
+                receipt: None,
                 details: json!({"cancelled":true,"exit":null,"ms":0}),
             });
         }
@@ -521,6 +529,7 @@ impl Session {
                 browser_retry: None,
                 source_error: None,
                 evidence_error: None,
+                receipt: None,
                 details: json!({"skipped":true,"ms":0}),
             });
         }
@@ -563,11 +572,11 @@ impl Session {
         };
         let timeout = Duration::from_millis(self.config["timeoutMs"].as_u64().unwrap_or(10000));
         let job = job::run(&mut command, timeout)?;
-        let mut evidence = json!({"report":null});
+        let mut report = Value::Null;
         let mut evidence_error = None;
         if !job.cancelled && (key == "test" || receipt.exists()) {
             match read_json_report(&receipt) {
-                Ok(report) => evidence["report"] = report,
+                Ok(read) => report = read,
                 Err(error) => evidence_error = Some(error),
             }
         }
@@ -580,11 +589,7 @@ impl Session {
                 TestState::ExecutionError
             }
         } else {
-            classify(
-                self.config["runner"].as_str().unwrap(),
-                &job,
-                &evidence["report"],
-            )
+            classify(self.config["runner"].as_str().unwrap(), &job, &report)
         };
         let mut outcome = CommandEvidence {
             state,
@@ -593,7 +598,8 @@ impl Session {
             browser_retry: None,
             source_error: None,
             evidence_error,
-            details: evidence,
+            receipt: Some(report),
+            details: json!({}),
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
         Ok(outcome)
@@ -793,6 +799,7 @@ impl CommandEvidence {
             .unwrap()
             .remove("sourceError")
             .and_then(|error| error.as_str().map(str::to_owned));
+        let receipt = details.as_object_mut().unwrap().remove("report");
         Self {
             state,
             job: Some(job),
@@ -800,6 +807,7 @@ impl CommandEvidence {
             browser_retry: None,
             source_error,
             evidence_error: None,
+            receipt,
             details,
         }
     }
