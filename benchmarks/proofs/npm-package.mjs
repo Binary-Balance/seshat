@@ -345,9 +345,9 @@ async function run(
       : undefined;
   const completed = await runProcess(command, args, cwd, runEnv, timeoutMs, {
     onStderr,
-    // A detached Windows child gets its own console, so a cmd.exe shim's
-    // console grandchild writes there, not to the pipe. taskkill /T needs no
-    // process group.
+    // A detached Windows child starts with no console, so the console program
+    // a cmd.exe shim starts gets a new console and writes there, not to the
+    // pipe. taskkill /T needs no process group.
     detached: process.platform !== "win32",
   }).then(
     (result) => ({ ...result, error: null }),
