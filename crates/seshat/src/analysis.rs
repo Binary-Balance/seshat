@@ -1048,7 +1048,8 @@ impl<'a> Visit<'a> for Analysis {
         self.record_statement_exclusions(node);
         self.record_optional_site(node);
         self.record_switching_references(node);
-        // Sets the owner that recursion facts record for calls in this node.
+        // Restores the owner before recursion facts record calls with it, and
+        // before record_scope makes a function the owner of its own body.
         self.cognitive.enter(node);
         self.recursion.enter(node, self.cognitive.context.owner);
         // Before record_scope reads void_functions for this same arrow function.
@@ -1061,20 +1062,7 @@ impl<'a> Visit<'a> for Analysis {
         self.record_branch_end_ranges(node);
         self.coverage_facts.record_if_arms(node);
         self.record_branch_site(node);
-        if let AstKind::ThrowStatement(statement) = node {
-            // Error identity and instanceof Error are checked in the test process.
-            if matches!(
-                &statement.argument,
-                oxc_ast::ast::Expression::NewExpression(_)
-            ) {
-                self.throws.push(statement.argument.span());
-            }
-        }
-        if let AstKind::TryStatement(statement) = node
-            && statement.handler.is_some()
-        {
-            self.caught_blocks.push(statement.block.span);
-        }
+        self.record_load_failure_sites(node);
         self.record_scope(node);
         self.cognitive_node(node);
         self.record_statement_starts(node);
@@ -1093,6 +1081,139 @@ impl<'a> Visit<'a> for Analysis {
 
 // Per-concern recording for `enter_node`, in its call order.
 impl Analysis {
+    fn record_non_runtime(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        let declaration_only = match node {
+            AstKind::VariableDeclaration(declaration) => declaration.declare,
+            AstKind::Class(class) => class.declare,
+            AstKind::Function(function) => function.body.is_none(),
+            AstKind::PropertyDefinition(property) => {
+                property.declare
+                    || property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
+            }
+            AstKind::AccessorProperty(property) => {
+                property.r#type == AccessorPropertyType::TSAbstractAccessorProperty
+            }
+            AstKind::MethodDefinition(method) => method.value.body.is_none(),
+            AstKind::TSEnumDeclaration(declaration) => declaration.declare,
+            AstKind::TSNamespaceDeclaration(declaration) => declaration.declare,
+            AstKind::TSExternalModuleDeclaration(_)
+            | AstKind::TSGlobalDeclaration(_)
+            | AstKind::TSInterfaceDeclaration(_)
+            | AstKind::TSTypeAliasDeclaration(_) => true,
+            _ => false,
+        };
+        if declaration_only {
+            self.operator_facts.non_runtime.push(span);
+        }
+    }
+
+    fn record_statement_site(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        let removable = match node {
+            AstKind::ExpressionStatement(_) => Some("expression-statement"),
+            AstKind::ReturnStatement(statement) if statement.argument.is_none() => Some("return"),
+            _ => None,
+        };
+        if let Some(original) = removable {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Statement,
+                span,
+                expression: OperatorExpression::Statement,
+                offset: span.start as usize,
+                original,
+                replacements: &[";"],
+                first_id: 0,
+            });
+        }
+    }
+
+    fn record_statement_exclusions(&mut self, node: AstKind<'_>) {
+        match node {
+            AstKind::MethodDefinition(method)
+                if method.kind == MethodDefinitionKind::Constructor =>
+            {
+                self.operator_facts
+                    .statement_excluded_functions
+                    .insert(method.value.span.start);
+            }
+            AstKind::CallExpression(call) if matches!(call.callee, Expression::Super(_)) => {
+                self.operator_facts.super_calls.push(call.span);
+            }
+            _ => {}
+        }
+    }
+
+    fn record_optional_site(&mut self, node: AstKind<'_>) {
+        if let AstKind::ChainExpression(chain) = node {
+            self.operator_facts.chains.push(chain.span);
+        }
+        let optional = match node {
+            AstKind::StaticMemberExpression(member) if member.optional => {
+                Some((member.object.span().end, "."))
+            }
+            AstKind::ComputedMemberExpression(member) if member.optional => {
+                Some((member.object.span().end, ""))
+            }
+            AstKind::CallExpression(call) if call.optional => Some((call.callee.span().end, "")),
+            _ => None,
+        };
+        if let Some((after, replacement)) = optional {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Optional,
+                // Wrapping a chain prefix would end its short-circuit boundary early.
+                span: *self
+                    .operator_facts
+                    .chains
+                    .last()
+                    .expect("optional segment belongs to a chain"),
+                expression: OperatorExpression::Optional { after },
+                offset: 0,
+                original: "?.",
+                replacements: if replacement == "." { &["."] } else { &[""] },
+                first_id: 0,
+            });
+        }
+    }
+
+    fn record_switching_references(&mut self, node: AstKind<'_>) {
+        let chain_reference = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = chain_reference
+            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
+        {
+            self.switching_chain_references.insert(chain.span.start);
+        }
+        let reference_context = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary)
+                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
+            {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = reference_context
+            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
+            && unary.operator.as_str() == "!"
+        {
+            let argument = unary.argument.get_inner_expression();
+            if argument.is_identifier_reference()
+                || argument.is_member_expression()
+                || matches!(argument, Expression::ChainExpression(_))
+            {
+                self.switching_reference_sites.insert(unary.span.start);
+            }
+        }
+    }
+
     fn record_branch_end_ranges(&mut self, node: AstKind<'_>) {
         if let AstKind::ParenthesizedExpression(expression) = node {
             self.branch_end_ranges.push(Span::new(
@@ -1263,6 +1384,133 @@ impl Analysis {
         }
     }
 
+    fn record_load_failure_sites(&mut self, node: AstKind<'_>) {
+        if let AstKind::ThrowStatement(statement) = node {
+            // Error identity and instanceof Error are checked in the test process.
+            if matches!(
+                &statement.argument,
+                oxc_ast::ast::Expression::NewExpression(_)
+            ) {
+                self.throws.push(statement.argument.span());
+            }
+        }
+        if let AstKind::TryStatement(statement) = node
+            && statement.handler.is_some()
+        {
+            self.caught_blocks.push(statement.block.span);
+        }
+    }
+
+    fn record_scope(&mut self, node: AstKind<'_>) {
+        let field = match node {
+            AstKind::PropertyDefinition(p) => p.value.as_ref().map(|value| (p.span, value)),
+            AstKind::AccessorProperty(p) => p.value.as_ref().map(|value| (p.span, value)),
+            _ => None,
+        };
+        let scope = match node {
+            AstKind::Function(f) => f.body.as_ref().map(|b| Scope {
+                // Only claim emptiness where parameter evaluation cannot hide work.
+                empty: empty_body(b) && plain_parameters(&f.params),
+                extreme_skip: self
+                    .extreme
+                    .excluded_methods
+                    .get(&f.span.start)
+                    .copied()
+                    .or(if f.generator {
+                        Some("generator")
+                    } else if empty_body(b) {
+                        Some("empty")
+                    } else {
+                        None
+                    }),
+                ..Scope::new(
+                    f.id.as_ref()
+                        .map(|id| id.name.to_string())
+                        .unwrap_or_else(|| format!("function@{}", f.span.start)),
+                    f.span,
+                    b.span,
+                )
+            }),
+            AstKind::ArrowFunctionExpression(f) => {
+                let empty = matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if empty_body(b));
+                Some(Scope {
+                    empty: empty && plain_parameters(&f.params),
+                    extreme_skip: empty.then_some("empty"),
+                    returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
+                        && !self.extreme.void_functions.contains(&f.span.start)
+                        && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
+                    ..Scope::new(format!("arrow@{}", f.span.start), f.span, f.body.span())
+                })
+            }
+            AstKind::StaticBlock(b) => {
+                Some(Scope::implicit(format!("static@{}", b.span.start), b.span))
+            }
+            _ => field.map(|(span, value)| {
+                Scope::implicit(format!("field@{}", span.start), value.span())
+            }),
+        };
+        if let Some(scope) = scope {
+            if field.is_some() {
+                // Computed keys and decorators execute in the enclosing scope.
+                self.cognitive.initializers.push(PendingInitializer {
+                    span: scope.span,
+                    scope: self.scopes.len(),
+                });
+            } else {
+                self.cognitive.context = CognitiveContext {
+                    owner: Some(self.scopes.len()),
+                    depth: 0,
+                };
+            }
+            self.scopes.push(scope);
+        }
+    }
+
+    fn record_statement_starts(&mut self, node: AstKind<'_>) {
+        if counted_statement(node) || matches!(node, AstKind::VariableDeclaration(_)) {
+            self.statement_starts.insert(node.span().start);
+        }
+        match node {
+            AstKind::VariableDeclarator(v) => {
+                self.statement_starts.insert(v.span.start);
+                if let Some(value) = &v.init {
+                    self.statement_starts.insert(value.span().start);
+                    // Source maps may omit the initializer's parentheses.
+                    self.statement_starts
+                        .insert(value.without_parentheses().span().start);
+                }
+            }
+            AstKind::FormalParameter(p) => {
+                if let Some(v) = &p.initializer {
+                    self.parameter_values.push(v.span());
+                    self.statement_starts.insert(v.span().start);
+                }
+            }
+            AstKind::AssignmentPattern(p) => {
+                self.parameter_values.push(p.right.span());
+                self.statement_starts.insert(p.right.span().start);
+            }
+            AstKind::BindingProperty(p) if p.computed => {
+                self.parameter_values.push(p.key.span());
+            }
+            AstKind::Decorator(decorator) => {
+                self.parameter_values.push(decorator.expression.span());
+            }
+            AstKind::ArrowFunctionExpression(f)
+                if !matches!(f.body, ArrowFunctionBody::FunctionBody(_)) =>
+            {
+                self.statement_starts.insert(f.body.span().start);
+                // Source-map tooling can omit parentheses around a concise return.
+                // Recognise its AST expression, not arbitrary interior coordinates.
+                if let Some(expression) = f.body.as_expression() {
+                    self.statement_starts
+                        .insert(expression.without_parentheses().span().start);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn record_coverage_statement(&mut self, node: AstKind<'_>) {
         let required_statement = match node {
             _ if counted_statement(node) => Some(CoverageStatement {
@@ -1377,249 +1625,6 @@ impl Analysis {
             replacements,
             first_id: 0,
         });
-    }
-
-    fn record_scope(&mut self, node: AstKind<'_>) {
-        let field = match node {
-            AstKind::PropertyDefinition(p) => p.value.as_ref().map(|value| (p.span, value)),
-            AstKind::AccessorProperty(p) => p.value.as_ref().map(|value| (p.span, value)),
-            _ => None,
-        };
-        let scope = match node {
-            AstKind::Function(f) => f.body.as_ref().map(|b| Scope {
-                // Only claim emptiness where parameter evaluation cannot hide work.
-                empty: empty_body(b) && plain_parameters(&f.params),
-                extreme_skip: self
-                    .extreme
-                    .excluded_methods
-                    .get(&f.span.start)
-                    .copied()
-                    .or(if f.generator {
-                        Some("generator")
-                    } else if empty_body(b) {
-                        Some("empty")
-                    } else {
-                        None
-                    }),
-                ..Scope::new(
-                    f.id.as_ref()
-                        .map(|id| id.name.to_string())
-                        .unwrap_or_else(|| format!("function@{}", f.span.start)),
-                    f.span,
-                    b.span,
-                )
-            }),
-            AstKind::ArrowFunctionExpression(f) => {
-                let empty = matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if empty_body(b));
-                Some(Scope {
-                    empty: empty && plain_parameters(&f.params),
-                    extreme_skip: empty.then_some("empty"),
-                    returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
-                        && !self.extreme.void_functions.contains(&f.span.start)
-                        && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
-                    ..Scope::new(format!("arrow@{}", f.span.start), f.span, f.body.span())
-                })
-            }
-            AstKind::StaticBlock(b) => {
-                Some(Scope::implicit(format!("static@{}", b.span.start), b.span))
-            }
-            _ => field.map(|(span, value)| {
-                Scope::implicit(format!("field@{}", span.start), value.span())
-            }),
-        };
-        if let Some(scope) = scope {
-            if field.is_some() {
-                // Computed keys and decorators execute in the enclosing scope.
-                self.cognitive.initializers.push(PendingInitializer {
-                    span: scope.span,
-                    scope: self.scopes.len(),
-                });
-            } else {
-                self.cognitive.context = CognitiveContext {
-                    owner: Some(self.scopes.len()),
-                    depth: 0,
-                };
-            }
-            self.scopes.push(scope);
-        }
-    }
-
-    fn record_statement_starts(&mut self, node: AstKind<'_>) {
-        if counted_statement(node) || matches!(node, AstKind::VariableDeclaration(_)) {
-            self.statement_starts.insert(node.span().start);
-        }
-        match node {
-            AstKind::VariableDeclarator(v) => {
-                self.statement_starts.insert(v.span.start);
-                if let Some(value) = &v.init {
-                    self.statement_starts.insert(value.span().start);
-                    // Source maps may omit the initializer's parentheses.
-                    self.statement_starts
-                        .insert(value.without_parentheses().span().start);
-                }
-            }
-            AstKind::FormalParameter(p) => {
-                if let Some(v) = &p.initializer {
-                    self.parameter_values.push(v.span());
-                    self.statement_starts.insert(v.span().start);
-                }
-            }
-            AstKind::AssignmentPattern(p) => {
-                self.parameter_values.push(p.right.span());
-                self.statement_starts.insert(p.right.span().start);
-            }
-            AstKind::BindingProperty(p) if p.computed => {
-                self.parameter_values.push(p.key.span());
-            }
-            AstKind::Decorator(decorator) => {
-                self.parameter_values.push(decorator.expression.span());
-            }
-            AstKind::ArrowFunctionExpression(f)
-                if !matches!(f.body, ArrowFunctionBody::FunctionBody(_)) =>
-            {
-                self.statement_starts.insert(f.body.span().start);
-                // Source-map tooling can omit parentheses around a concise return.
-                // Recognise its AST expression, not arbitrary interior coordinates.
-                if let Some(expression) = f.body.as_expression() {
-                    self.statement_starts
-                        .insert(expression.without_parentheses().span().start);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn record_non_runtime(&mut self, node: AstKind<'_>) {
-        let span = node.span();
-        let declaration_only = match node {
-            AstKind::VariableDeclaration(declaration) => declaration.declare,
-            AstKind::Class(class) => class.declare,
-            AstKind::Function(function) => function.body.is_none(),
-            AstKind::PropertyDefinition(property) => {
-                property.declare
-                    || property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
-            }
-            AstKind::AccessorProperty(property) => {
-                property.r#type == AccessorPropertyType::TSAbstractAccessorProperty
-            }
-            AstKind::MethodDefinition(method) => method.value.body.is_none(),
-            AstKind::TSEnumDeclaration(declaration) => declaration.declare,
-            AstKind::TSNamespaceDeclaration(declaration) => declaration.declare,
-            AstKind::TSExternalModuleDeclaration(_)
-            | AstKind::TSGlobalDeclaration(_)
-            | AstKind::TSInterfaceDeclaration(_)
-            | AstKind::TSTypeAliasDeclaration(_) => true,
-            _ => false,
-        };
-        if declaration_only {
-            self.operator_facts.non_runtime.push(span);
-        }
-    }
-
-    fn record_statement_site(&mut self, node: AstKind<'_>) {
-        let span = node.span();
-        let removable = match node {
-            AstKind::ExpressionStatement(_) => Some("expression-statement"),
-            AstKind::ReturnStatement(statement) if statement.argument.is_none() => Some("return"),
-            _ => None,
-        };
-        if let Some(original) = removable {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Statement,
-                span,
-                expression: OperatorExpression::Statement,
-                offset: span.start as usize,
-                original,
-                replacements: &[";"],
-                first_id: 0,
-            });
-        }
-    }
-
-    fn record_statement_exclusions(&mut self, node: AstKind<'_>) {
-        match node {
-            AstKind::MethodDefinition(method)
-                if method.kind == MethodDefinitionKind::Constructor =>
-            {
-                self.operator_facts
-                    .statement_excluded_functions
-                    .insert(method.value.span.start);
-            }
-            AstKind::CallExpression(call) if matches!(call.callee, Expression::Super(_)) => {
-                self.operator_facts.super_calls.push(call.span);
-            }
-            _ => {}
-        }
-    }
-
-    fn record_optional_site(&mut self, node: AstKind<'_>) {
-        if let AstKind::ChainExpression(chain) = node {
-            self.operator_facts.chains.push(chain.span);
-        }
-        let optional = match node {
-            AstKind::StaticMemberExpression(member) if member.optional => {
-                Some((member.object.span().end, "."))
-            }
-            AstKind::ComputedMemberExpression(member) if member.optional => {
-                Some((member.object.span().end, ""))
-            }
-            AstKind::CallExpression(call) if call.optional => Some((call.callee.span().end, "")),
-            _ => None,
-        };
-        if let Some((after, replacement)) = optional {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Optional,
-                // Wrapping a chain prefix would end its short-circuit boundary early.
-                span: *self
-                    .operator_facts
-                    .chains
-                    .last()
-                    .expect("optional segment belongs to a chain"),
-                expression: OperatorExpression::Optional { after },
-                offset: 0,
-                original: "?.",
-                replacements: if replacement == "." { &["."] } else { &[""] },
-                first_id: 0,
-            });
-        }
-    }
-
-    fn record_switching_references(&mut self, node: AstKind<'_>) {
-        let chain_reference = match node {
-            AstKind::CallExpression(call) => Some(&call.callee),
-            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
-            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
-                Some(&unary.argument)
-            }
-            _ => None,
-        };
-        if let Some(expression) = chain_reference
-            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
-        {
-            self.switching_chain_references.insert(chain.span.start);
-        }
-        let reference_context = match node {
-            AstKind::CallExpression(call) => Some(&call.callee),
-            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
-            AstKind::UnaryExpression(unary)
-                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
-            {
-                Some(&unary.argument)
-            }
-            _ => None,
-        };
-        if let Some(expression) = reference_context
-            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
-            && unary.operator.as_str() == "!"
-        {
-            let argument = unary.argument.get_inner_expression();
-            if argument.is_identifier_reference()
-                || argument.is_member_expression()
-                || matches!(argument, Expression::ChainExpression(_))
-            {
-                self.switching_reference_sites.insert(unary.span.start);
-            }
-        }
     }
 }
 
