@@ -4300,7 +4300,12 @@ mod tests {
         assert_eq!(browser_support(Some(&json!({"browser":[1]}))), None);
         for (receipt, error) in [
             ("[1]", "compiler strictness receipt is not an object"),
-            (r#"{"state":"known","inferredAny":[1]}"#, ""),
+            (
+                r#"{"state":"known","compilerVersion":"6.0.3","config":null,"configSource":null,
+                    "options":null,"disabled":[],"unsupported":[],"enabledBypassOptions":[],
+                    "error":null,"inferredAny":[1]}"#,
+                "",
+            ),
         ] {
             let fixture = super::super::tests::Fixture::new();
             let typecheck = stub_typescript(&fixture.project, receipt);
@@ -4309,7 +4314,10 @@ mod tests {
             let result = captured.assess(AssessmentMode::Crap, false).unwrap();
             let setup = &result["setups"][0];
             assert_eq!(setup["inferredAny"]["state"], "unknown", "{result}");
-            if !error.is_empty() {
+            if error.is_empty() {
+                // Only the summary is dropped; the strictness settings are kept.
+                assert_eq!(setup["compilerStrictness"]["state"], "known", "{result}");
+            } else {
                 assert_eq!(setup["compilerStrictness"]["state"], "unknown");
                 assert_eq!(setup["compilerStrictness"]["error"], error);
                 // A rejected receipt still keeps the job that wrote it.
