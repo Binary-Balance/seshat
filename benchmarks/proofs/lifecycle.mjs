@@ -13,6 +13,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { alive } from "./liveness.mjs";
+import { until } from "./process.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const proofBinary =
@@ -51,14 +52,6 @@ setInterval(()=>{if(role==='leader'&&fs.existsSync(out+'.descendant')){
   if(mode==='overflow'&&!process.stdout.writableNeedDrain)process.stdout.write('x'.repeat(5*1024*1024));
 }},10);\n`,
 );
-async function until(predicate, label, timeout = 5000) {
-  const deadline = performance.now() + timeout;
-  while (performance.now() < deadline) {
-    if (predicate()) return;
-    await delay(10);
-  }
-  throw Error("Timed out waiting for " + label);
-}
 const results = {};
 const signals = (
   process.env.SESHAT_LIFECYCLE_SIGNALS ?? "SIGINT,SIGTERM"
@@ -175,7 +168,7 @@ for (const { name, phase, signal } of cases) {
     assert.equal(descendant.group, leader.group);
     const started = performance.now();
     if (signal) child.kill(signal);
-    await until(() => exit, "Seshat exit");
+    await until(() => exit, "Seshat exit", 5000);
     await delay(100);
     const result = {
       exit,
@@ -270,7 +263,7 @@ for (const { name, phase, signal } of cases) {
     if (alive(child.pid)) {
       child.kill("SIGTERM");
       try {
-        await until(() => exit, "cleanup exit");
+        await until(() => exit, "cleanup exit", 5000);
       } catch {
         child.kill("SIGKILL");
       }
@@ -297,6 +290,7 @@ for (const { name, phase, signal } of cases) {
       await until(
         () => !alive(leader.pid) && (!descendant || !alive(descendant.pid)),
         "fixture group cleanup",
+        5000,
       );
     }
     await sentinelDone;

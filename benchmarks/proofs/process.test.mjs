@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { rustFreeEnvironment } from "./process.mjs";
+import { nodeCommand, runProcess, rustFreeEnvironment } from "./process.mjs";
+
+const node = (source, ...options) =>
+  runProcess(nodeCommand, ["-e", source], process.cwd(), {}, ...options);
+
+test("a character split across output chunks stays intact", async () => {
+  const result = await node(
+    "process.stdout.write(Buffer.from([0xf0, 0x9f])); setTimeout(() => process.stdout.write(Buffer.from([0x8e, 0xb8])), 100);",
+    5000,
+  );
+  assert.equal(result.stdout, "🎸");
+});
 
 for (const key of ["PATH", "Path", "pAtH"]) {
   test(`Rust-free Windows proof preserves Node with ${key}`, () => {
