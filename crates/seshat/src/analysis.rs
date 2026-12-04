@@ -619,6 +619,16 @@ impl RecursionFacts {
     }
 }
 
+// Where operator sites sit, and the syntax that makes them ineligible.
+#[derive(Default)]
+struct OperatorFacts {
+    non_runtime: Vec<Span>,
+    string_operands: Vec<Span>,
+    statement_excluded_functions: BTreeSet<u32>,
+    super_calls: Vec<Span>,
+    chains: Vec<Span>,
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -628,14 +638,10 @@ pub struct Analysis {
     pub operator_sites: BTreeMap<&'static str, OperatorSiteCounts>,
     pub equivalences: Vec<EquivalentDeclaration>,
     equivalence_error: Option<String>,
-    non_runtime: Vec<Span>,
-    string_operands: Vec<Span>,
+    operator_facts: OperatorFacts,
     expression_statements: BTreeSet<u32>,
     switching_reference_sites: BTreeSet<u32>,
     switching_chain_references: BTreeSet<u32>,
-    chains: Vec<Span>,
-    statement_excluded_functions: BTreeSet<u32>,
-    super_calls: Vec<Span>,
     decisions: Vec<Span>,
     pub parameter_values: Vec<Span>,
     pub statement_starts: std::collections::BTreeSet<u32>,
@@ -741,127 +747,17 @@ impl<'a> Visit<'a> for Analysis {
     }
 
     fn visit_ts_type(&mut self, annotation: &TSType<'a>) {
-        self.non_runtime.push(annotation.span());
+        self.operator_facts.non_runtime.push(annotation.span());
         walk::walk_ts_type(self, annotation);
     }
 
     fn enter_node(&mut self, node: AstKind<'a>) {
         self.cognitive.stack.push(self.cognitive.context);
-        let span = node.span();
-        let declaration_only = match node {
-            AstKind::VariableDeclaration(declaration) => declaration.declare,
-            AstKind::Class(class) => class.declare,
-            AstKind::Function(function) => function.body.is_none(),
-            AstKind::PropertyDefinition(property) => {
-                property.declare
-                    || property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
-            }
-            AstKind::AccessorProperty(property) => {
-                property.r#type == AccessorPropertyType::TSAbstractAccessorProperty
-            }
-            AstKind::MethodDefinition(method) => method.value.body.is_none(),
-            AstKind::TSEnumDeclaration(declaration) => declaration.declare,
-            AstKind::TSNamespaceDeclaration(declaration) => declaration.declare,
-            AstKind::TSExternalModuleDeclaration(_)
-            | AstKind::TSGlobalDeclaration(_)
-            | AstKind::TSInterfaceDeclaration(_)
-            | AstKind::TSTypeAliasDeclaration(_) => true,
-            _ => false,
-        };
-        if declaration_only {
-            self.non_runtime.push(span);
-        }
-        let removable = match node {
-            AstKind::ExpressionStatement(_) => Some("expression-statement"),
-            AstKind::ReturnStatement(statement) if statement.argument.is_none() => Some("return"),
-            _ => None,
-        };
-        if let Some(original) = removable {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Statement,
-                span,
-                expression: OperatorExpression::Statement,
-                offset: span.start as usize,
-                original,
-                replacements: &[";"],
-                first_id: 0,
-            });
-        }
-        match node {
-            AstKind::MethodDefinition(method)
-                if method.kind == MethodDefinitionKind::Constructor =>
-            {
-                self.statement_excluded_functions
-                    .insert(method.value.span.start);
-            }
-            AstKind::CallExpression(call) if matches!(call.callee, Expression::Super(_)) => {
-                self.super_calls.push(call.span);
-            }
-            _ => {}
-        }
-        if let AstKind::ChainExpression(chain) = node {
-            self.chains.push(chain.span);
-        }
-        let optional = match node {
-            AstKind::StaticMemberExpression(member) if member.optional => {
-                Some((member.object.span().end, "."))
-            }
-            AstKind::ComputedMemberExpression(member) if member.optional => {
-                Some((member.object.span().end, ""))
-            }
-            AstKind::CallExpression(call) if call.optional => Some((call.callee.span().end, "")),
-            _ => None,
-        };
-        if let Some((after, replacement)) = optional {
-            self.operators.push(OperatorSite {
-                kind: MutationOperator::Optional,
-                // Wrapping a chain prefix would end its short-circuit boundary early.
-                span: *self
-                    .chains
-                    .last()
-                    .expect("optional segment belongs to a chain"),
-                expression: OperatorExpression::Optional { after },
-                offset: 0,
-                original: "?.",
-                replacements: if replacement == "." { &["."] } else { &[""] },
-                first_id: 0,
-            });
-        }
-        let chain_reference = match node {
-            AstKind::CallExpression(call) => Some(&call.callee),
-            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
-            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
-                Some(&unary.argument)
-            }
-            _ => None,
-        };
-        if let Some(expression) = chain_reference
-            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
-        {
-            self.switching_chain_references.insert(chain.span.start);
-        }
-        let reference_context = match node {
-            AstKind::CallExpression(call) => Some(&call.callee),
-            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
-            AstKind::UnaryExpression(unary)
-                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
-            {
-                Some(&unary.argument)
-            }
-            _ => None,
-        };
-        if let Some(expression) = reference_context
-            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
-            && unary.operator.as_str() == "!"
-        {
-            let argument = unary.argument.get_inner_expression();
-            if argument.is_identifier_reference()
-                || argument.is_member_expression()
-                || matches!(argument, Expression::ChainExpression(_))
-            {
-                self.switching_reference_sites.insert(unary.span.start);
-            }
-        }
+        self.record_non_runtime(node);
+        self.record_statement_site(node);
+        self.record_statement_exclusions(node);
+        self.record_optional_site(node);
+        self.record_switching_references(node);
         // Sets the owner that recursion facts record for calls in this node.
         self.cognitive.enter(node);
         self.recursion.enter(node, self.cognitive.context.owner);
@@ -1350,7 +1246,7 @@ impl Analysis {
         let (span, left, right, original) = match node {
             AstKind::BinaryExpression(b) => {
                 if has_string_operand(b) {
-                    self.string_operands.push(b.span);
+                    self.operator_facts.string_operands.push(b.span);
                 }
                 (b.span, b.left.span(), b.right.span(), b.operator.as_str())
             }
@@ -1497,6 +1393,139 @@ impl Analysis {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn record_non_runtime(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        let declaration_only = match node {
+            AstKind::VariableDeclaration(declaration) => declaration.declare,
+            AstKind::Class(class) => class.declare,
+            AstKind::Function(function) => function.body.is_none(),
+            AstKind::PropertyDefinition(property) => {
+                property.declare
+                    || property.r#type == PropertyDefinitionType::TSAbstractPropertyDefinition
+            }
+            AstKind::AccessorProperty(property) => {
+                property.r#type == AccessorPropertyType::TSAbstractAccessorProperty
+            }
+            AstKind::MethodDefinition(method) => method.value.body.is_none(),
+            AstKind::TSEnumDeclaration(declaration) => declaration.declare,
+            AstKind::TSNamespaceDeclaration(declaration) => declaration.declare,
+            AstKind::TSExternalModuleDeclaration(_)
+            | AstKind::TSGlobalDeclaration(_)
+            | AstKind::TSInterfaceDeclaration(_)
+            | AstKind::TSTypeAliasDeclaration(_) => true,
+            _ => false,
+        };
+        if declaration_only {
+            self.operator_facts.non_runtime.push(span);
+        }
+    }
+
+    fn record_statement_site(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        let removable = match node {
+            AstKind::ExpressionStatement(_) => Some("expression-statement"),
+            AstKind::ReturnStatement(statement) if statement.argument.is_none() => Some("return"),
+            _ => None,
+        };
+        if let Some(original) = removable {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Statement,
+                span,
+                expression: OperatorExpression::Statement,
+                offset: span.start as usize,
+                original,
+                replacements: &[";"],
+                first_id: 0,
+            });
+        }
+    }
+
+    fn record_statement_exclusions(&mut self, node: AstKind<'_>) {
+        match node {
+            AstKind::MethodDefinition(method)
+                if method.kind == MethodDefinitionKind::Constructor =>
+            {
+                self.operator_facts
+                    .statement_excluded_functions
+                    .insert(method.value.span.start);
+            }
+            AstKind::CallExpression(call) if matches!(call.callee, Expression::Super(_)) => {
+                self.operator_facts.super_calls.push(call.span);
+            }
+            _ => {}
+        }
+    }
+
+    fn record_optional_site(&mut self, node: AstKind<'_>) {
+        if let AstKind::ChainExpression(chain) = node {
+            self.operator_facts.chains.push(chain.span);
+        }
+        let optional = match node {
+            AstKind::StaticMemberExpression(member) if member.optional => {
+                Some((member.object.span().end, "."))
+            }
+            AstKind::ComputedMemberExpression(member) if member.optional => {
+                Some((member.object.span().end, ""))
+            }
+            AstKind::CallExpression(call) if call.optional => Some((call.callee.span().end, "")),
+            _ => None,
+        };
+        if let Some((after, replacement)) = optional {
+            self.operators.push(OperatorSite {
+                kind: MutationOperator::Optional,
+                // Wrapping a chain prefix would end its short-circuit boundary early.
+                span: *self
+                    .operator_facts
+                    .chains
+                    .last()
+                    .expect("optional segment belongs to a chain"),
+                expression: OperatorExpression::Optional { after },
+                offset: 0,
+                original: "?.",
+                replacements: if replacement == "." { &["."] } else { &[""] },
+                first_id: 0,
+            });
+        }
+    }
+
+    fn record_switching_references(&mut self, node: AstKind<'_>) {
+        let chain_reference = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = chain_reference
+            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
+        {
+            self.switching_chain_references.insert(chain.span.start);
+        }
+        let reference_context = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary)
+                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
+            {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = reference_context
+            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
+            && unary.operator.as_str() == "!"
+        {
+            let argument = unary.argument.get_inner_expression();
+            if argument.is_identifier_reference()
+                || argument.is_member_expression()
+                || matches!(argument, Expression::ChainExpression(_))
+            {
+                self.switching_reference_sites.insert(unary.span.start);
+            }
         }
     }
 }
@@ -2477,11 +2506,12 @@ impl Analysis {
         operators.retain(|site| {
             let eligible = !source_type.is_typescript_definition()
                 && !result
+                    .operator_facts
                     .non_runtime
                     .iter()
                     .any(|range| range.start <= site.span.start && site.span.end <= range.end)
                 && !(site.kind == MutationOperator::Arithmetic
-                    && result.string_operands.contains(&site.span))
+                    && result.operator_facts.string_operands.contains(&site.span))
                 && (site.kind != MutationOperator::Statement
                     || (result
                         .statement_owner(site.span.start)
@@ -2489,10 +2519,11 @@ impl Analysis {
                             let scope = &result.scopes[owner];
                             !scope.implicit
                                 && !result
+                                    .operator_facts
                                     .statement_excluded_functions
                                     .contains(&scope.span.start)
                         })
-                        && !result.super_calls.iter().any(|call| {
+                        && !result.operator_facts.super_calls.iter().any(|call| {
                             site.span.start <= call.start && call.end <= site.span.end
                         })));
             if enabled.contains(&site.kind) {
