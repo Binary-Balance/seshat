@@ -180,8 +180,14 @@ pub struct Session {
 
 struct CommandEvidence {
     state: TestState,
-    /// Absent when the job runner was never called for this evidence.
+    /// Absent when no job outcome was produced.
     job: Option<job::JobOutcome>,
+    /// The browser page never ran a test file, so the job tested nothing.
+    browser_never_connected: bool,
+    /// The first run, when this job ran again because of that.
+    browser_retry: Option<Box<CommandEvidence>>,
+    /// The captured sources changed while the job ran.
+    source_error: Option<String>,
     /// Everything else the report shows for the job, such as its receipt.
     details: Value,
 }
@@ -276,7 +282,7 @@ impl CommandEvidence {
             || (((self.state == TestState::ExecutionError && self.job_timed_out() == Some(false))
                 || (self.state == TestState::TimedOut && self.job_timed_out() == Some(true)))
                 && self.job.as_ref().is_some_and(job::JobOutcome::is_clean)
-                && self.details["sourceError"].is_null())
+                && self.source_error.is_none())
             || (self.test_timed_out()
                 && self.job.as_ref().is_some_and(|job| job.exit == Some(1))
                 && self.details["report"]["errors"] == 0
@@ -292,7 +298,7 @@ impl CommandEvidence {
     fn assessment_state(&self, count_timeouts_as_killed: bool, at_mutant_limit: bool) -> TestState {
         let job_deadline = self.state == TestState::TimedOut
             && self.job_timed_out() == Some(true)
-            && self.details["browserConnected"] != false
+            && !self.browser_never_connected
             && at_mutant_limit;
         if count_timeouts_as_killed
             && (self.test_timed_out() || job_deadline)
@@ -348,13 +354,30 @@ impl CommandEvidence {
         Self {
             state: TestState::ExecutionError,
             job: None,
+            browser_never_connected: false,
+            browser_retry: None,
+            source_error: None,
             details: json!({"error":error}),
         }
+    }
+
+    /// A job's runs, including a browser retry.
+    fn attempts(&self) -> usize {
+        1 + usize::from(self.browser_retry.is_some())
     }
 
     fn into_json(mut self) -> Value {
         if self.test_timed_out() {
             self.details["testTimedOut"] = json!(true);
+        }
+        if self.browser_never_connected {
+            self.details["browserConnected"] = json!(false);
+        }
+        if let Some(first) = self.browser_retry {
+            self.details["browserRetry"] = first.into_json();
+        }
+        if let Some(error) = self.source_error {
+            self.details["sourceError"] = json!(error);
         }
         self.details["state"] = json!(self.state.label());
         if let Some(Value::Object(fields)) = self.job.as_ref().map(job::JobOutcome::json) {
@@ -458,6 +481,9 @@ impl Session {
             return Ok(CommandEvidence {
                 state: TestState::Cancelled,
                 job: None,
+                browser_never_connected: false,
+                browser_retry: None,
+                source_error: None,
                 details: json!({"cancelled":true,"exit":null,"ms":0}),
             });
         }
@@ -466,6 +492,9 @@ impl Session {
             return Ok(CommandEvidence {
                 state: TestState::Passed,
                 job: None,
+                browser_never_connected: false,
+                browser_retry: None,
+                source_error: None,
                 details: json!({"skipped":true,"ms":0}),
             });
         }
@@ -537,6 +566,9 @@ impl Session {
         let mut outcome = CommandEvidence {
             state,
             job: Some(job),
+            browser_never_connected: false,
+            browser_retry: None,
+            source_error: None,
             details: evidence,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -732,9 +764,17 @@ impl CommandEvidence {
     /// Test evidence written in the report's shape, with its job fields split out.
     fn from_json(state: TestState, mut details: Value) -> Self {
         let job = job::JobOutcome::take_from(&mut details);
+        let source_error = details
+            .as_object_mut()
+            .unwrap()
+            .remove("sourceError")
+            .and_then(|error| error.as_str().map(str::to_owned));
         Self {
             state,
             job: Some(job),
+            browser_never_connected: false,
+            browser_retry: None,
+            source_error,
             details,
         }
     }

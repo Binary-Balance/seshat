@@ -477,7 +477,7 @@ fn browser_setup(browser: &Value) -> Result<(), String> {
     Ok(())
 }
 
-// A job's runs, including a browser retry.
+// A serialised job's runs, including a browser retry.
 fn attempts(job: &Value) -> usize {
     1 + usize::from(job["browserRetry"].is_object())
 }
@@ -1074,7 +1074,7 @@ impl CapturedProject {
         // retry once Vitest fixes the bug (#299).
         let stopped =
             matches!(kind, JobKind::Mutant(_, stopped) if stopped.load(Ordering::Relaxed));
-        if first.details["browserConnected"] != false
+        if !first.browser_never_connected
             || !first.can_continue_mutation()
             || stopped
             || cancellation_signal() != 0
@@ -1082,7 +1082,7 @@ impl CapturedProject {
             return Ok(first);
         }
         let mut retried = self.run_attempt(setup, args, evidence, &format!("{id}-retry"), kind)?;
-        retried.details["browserRetry"] = first.into_json();
+        retried.browser_retry = Some(Box::new(first));
         Ok(retried)
     }
 
@@ -1098,6 +1098,9 @@ impl CapturedProject {
             return Ok(CommandEvidence {
                 state: TestState::Cancelled,
                 job: None,
+                browser_never_connected: false,
+                browser_retry: None,
+                source_error: None,
                 details: json!({"cancelled":true}),
             });
         }
@@ -1243,9 +1246,8 @@ impl CapturedProject {
             job.cleanup_error.get_or_insert(error);
         }
         // The Vitest reporter removes this once the page queues a test file.
-        if fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok() {
-            result["browserConnected"] = json!(false);
-        }
+        let browser_never_connected =
+            fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok();
         let mut state = if matches!(kind, JobKind::Typecheck) {
             // A compiler's exit code is validation evidence, never a mutant kill.
             job_failure(&job).unwrap_or(if job.exit == Some(0) {
@@ -1275,13 +1277,16 @@ impl CapturedProject {
                 }
             }
         };
-        if let Err(error) = self.unchanged() {
+        let source_error = self.unchanged().err();
+        if source_error.is_some() {
             state = TestState::ExecutionError;
-            result["sourceError"] = json!(error);
         }
         let mut outcome = CommandEvidence {
             state,
             job: Some(job),
+            browser_never_connected,
+            browser_retry: None,
+            source_error,
             details: result,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -1654,7 +1659,7 @@ impl CapturedProject {
             let mut observed = self
                 .run_job(setup, args, evidence, &id, JobKind::Mutant(limit, stopped))
                 .unwrap_or_else(CommandEvidence::error);
-            jobs += attempts(&observed.details);
+            jobs += observed.attempts();
             if let selection::Selection::Files { files, .. } = &selections[index]
                 && observed.state != TestState::ExecutionError
                 && observed.job_timed_out() == Some(false)
@@ -1677,7 +1682,7 @@ impl CapturedProject {
                         JobKind::Mutant(limit, stopped),
                     )
                     .unwrap_or_else(CommandEvidence::error);
-                jobs += attempts(&observed.details);
+                jobs += observed.attempts();
             }
             states.push(
                 observed.assessment_state(self.config.count_timeouts_as_killed, at_mutant_limit),
