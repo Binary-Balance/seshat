@@ -2212,15 +2212,16 @@ impl CapturedProject {
                 Ok(report)
             }) {
                 Ok(report) => {
-                    result["report"] = report;
-                    classify(
+                    let state = classify(
                         match setup.runner {
                             Runner::Node => "node",
                             _ => "observed",
                         },
                         &job,
-                        &result["report"],
-                    )
+                        &report,
+                    );
+                    result["report"] = report;
+                    state
                 }
                 Err(error) => {
                     evidence_error = Some(error);

@@ -223,16 +223,17 @@ fn observe_node_loads(
         .map(|(source_path, source)| {
             let source_path = stable_path(source_path)?;
             let analysis = Analysis::inspect(&source_path, source)?;
-            Ok::<_, String>(json!({
-                "source":source_path,
-                "sites":analysis.load_failure_sites(source),
-            }))
+            Ok::<_, String>((source_path, analysis.load_failure_sites(source)))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let context = if let [source_context] = source_contexts.as_slice() {
-        json!({"version":1,"executionId":id,"source":source_context["source"],"sites":source_context["sites"]})
+    let context = if let [(source, sites)] = source_contexts.as_slice() {
+        json!({"version":1,"executionId":id,"source":source,"sites":sites})
     } else {
-        json!({"version":1,"executionId":id,"sources":source_contexts})
+        let sources: Vec<_> = source_contexts
+            .iter()
+            .map(|(source, sites)| json!({"source":source,"sites":sites}))
+            .collect();
+        json!({"version":1,"executionId":id,"sources":sources})
     };
     for (path, bytes) in [
         (
