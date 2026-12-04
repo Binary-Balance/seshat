@@ -25,7 +25,8 @@ Changes since [Seshat 0.20.0](0.20.0.md).
 - A malformed browser entry or compiler findings receipt yields `unknown`
   instead of a panic, and `mutation.error` keeps the first run error.
 - A compiler findings receipt with an unknown field, without `state` or
-  `unsupported`, or with a field of the wrong type is rejected as a whole:
+  `unsupported`, or with a wrongly typed strictness or inferred-any summary
+  field is rejected as a whole:
   compiler strictness and inferred any are `unknown` with an
   `invalid compiler strictness receipt` error. Such a receipt was copied
   into the report before. The bundled helper always writes a valid receipt.
