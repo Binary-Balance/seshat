@@ -4,9 +4,10 @@ use crate::{
     assessment::Verdict,
     coverage::{CoverageStatus, FunctionCoverage},
     execution::{
-        self, Assessment, AssessmentMode, CapturedProject, Diagnostics, MutantOutcome, MutantSetup,
-        MutationReport, PseudoTestingReport, Ranking, RunnerVersion, Scope, SetupCheck,
-        SourceAttribution, Thresholds, UnresolvedBreakdown,
+        self, Assessment, AssessmentMode, CapturedProject, CompilerStrictness, Diagnostics,
+        FindingState, InferredAnySummary, MutantOutcome, MutantSetup, MutationReport,
+        PseudoTestingReport, Ranking, RunnerVersion, Scope, SetupCheck, SourceAttribution,
+        Thresholds, UnresolvedBreakdown,
     },
 };
 mod type_safety;
@@ -727,36 +728,38 @@ fn write_setup(output: &mut String, setup: &SetupCheck) {
             json!(setup.mutant_timeout_ms)
         );
     }
-    // The compiler findings helper's receipt and summary, as received.
-    let strictness = &setup.compiler_strictness;
+    // The compiler findings helper's settings and summary. A row without
+    // them shows as unknown.
+    let absent = (CompilerStrictness::default(), InferredAnySummary::default());
+    let strictness = setup.compiler_strictness.as_ref().unwrap_or(&absent.0);
     let _ = writeln!(
         output,
         "  Compiler strictness: {}, TypeScript {}, config {}",
-        text(&strictness["state"]),
-        strictness["compilerVersion"],
-        strictness["config"]
+        strictness.state.label(),
+        json!(strictness.compiler_version),
+        json!(strictness.config)
     );
-    if strictness["state"] == "known" {
+    if strictness.state == FindingState::Known {
         let _ = writeln!(
             output,
             "  Disabled settings: {}; enabled bypasses: {}; unsupported settings: {}",
-            strictness["disabled"], strictness["enabledBypassOptions"], strictness["unsupported"]
+            json!(strictness.disabled),
+            json!(strictness.enabled_bypass_options),
+            json!(strictness.unsupported)
         );
     }
-    if let Some(error) = strictness["error"].as_str() {
+    if let Some(error) = &strictness.error {
         let _ = writeln!(output, "  Compiler strictness error: {error:?}");
     }
-    let inferred = &setup.inferred_any;
-    let timing = inferred["ms"]
-        .as_f64()
+    let inferred = setup.inferred_any.as_ref().unwrap_or(&absent.1);
+    let timing = inferred
+        .ms
+        .as_ref()
+        .and_then(serde_json::Number::as_f64)
         .map(|ms| format!(", checker time {ms:.1}ms"))
         .unwrap_or_default();
-    let _ = writeln!(
-        output,
-        "  Inferred any: {}{timing}",
-        text(&inferred["state"]),
-    );
-    if let Some(error) = inferred["error"].as_str() {
+    let _ = writeln!(output, "  Inferred any: {}{timing}", inferred.state.label());
+    if let Some(error) = &inferred.error {
         let _ = writeln!(output, "  Inferred any error: {error:?}");
     }
     for (phase, check) in [("baseline", &setup.baseline), ("coverage", &setup.coverage)] {
@@ -1513,10 +1516,11 @@ mod tests {
         let mut result = CoverageResult::example(vec![f]);
         result.type_safety.unowned.ts_nocheck = 1;
         let mut setup = SetupCheck::example("unit");
-        setup.compiler_strictness = json!({"state":"unknown",
-            "compilerVersion":null,"config":null,"error":"missing config\u{001b}[2J"});
-        setup.inferred_any =
-            json!({"state":"unknown","error":"unresolved type\u{001b}[2J","ms":null});
+        setup.compiler_strictness = Some(CompilerStrictness::unknown("missing config\u{001b}[2J"));
+        setup.inferred_any = Some(InferredAnySummary {
+            error: Some("unresolved type\u{001b}[2J".into()),
+            ..InferredAnySummary::default()
+        });
         let output = rendered(
             Assessment::example(
                 AssessmentMode::Crap,

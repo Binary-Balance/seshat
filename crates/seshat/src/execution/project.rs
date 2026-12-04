@@ -2,8 +2,9 @@
 mod collection;
 pub(crate) use collection::SUPPORTED_VERSIONS;
 pub use collection::{
-    Assessment, Diagnostics, MutantOutcome, MutantSetup, MutationReport, PseudoTestingReport,
-    RunnerVersion, SetupCheck, SourceAttribution, UnresolvedBreakdown,
+    Assessment, CompilerStrictness, Diagnostics, FindingState, InferredAnySummary, MutantOutcome,
+    MutantSetup, MutationReport, PseudoTestingReport, RunnerVersion, SetupCheck, SourceAttribution,
+    UnresolvedBreakdown,
 };
 #[cfg(test)]
 pub use collection::{Check, OperatorCount, SetupSelection};

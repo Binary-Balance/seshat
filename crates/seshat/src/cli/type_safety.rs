@@ -1,4 +1,4 @@
-use super::{Amount, Assessment, QualityCheck, State, Thresholds, json};
+use super::{Amount, Assessment, FindingState, QualityCheck, State, Thresholds, json};
 use crate::coverage::{InferredAny, InferredAnyFindings};
 
 fn findings(rows: &Option<Vec<InferredAny>>) -> &[InferredAny] {
@@ -67,11 +67,11 @@ fn escape_total(result: Option<&Assessment>) -> Result<Option<u64>, String> {
 fn inferred_total(result: &Assessment, index: usize) -> Result<Option<u64>, String> {
     let setup = &result.setups()[index];
     let name = json!(setup.name);
-    // The compiler helper's summary, as received.
-    if setup.inferred_any["state"] != "known" {
+    let summary = setup.inferred_any.as_ref();
+    if summary.is_none_or(|summary| summary.state != FindingState::Known) {
         return Err(format!(
             "inferred any unavailable for setup {name}: {}",
-            setup.inferred_any["error"]
+            json!(summary.and_then(|summary| summary.error.as_ref()))
         ));
     }
     let mut total = 0;
@@ -144,7 +144,8 @@ mod tests {
         analysis::TypeSafety,
         coverage::{CoverageResult, CoverageStatus, FunctionCoverage},
         execution::{
-            AssessmentMode, MutationReport, PseudoTestingReport, SetupCheck, SourceAttribution,
+            AssessmentMode, InferredAnySummary, MutationReport, PseudoTestingReport, SetupCheck,
+            SourceAttribution,
         },
     };
 
@@ -212,7 +213,10 @@ mod tests {
             .into_iter()
             .map(|name| {
                 let mut setup = SetupCheck::example(name);
-                setup.inferred_any = json!({"state":"known"});
+                setup.inferred_any = Some(InferredAnySummary {
+                    state: FindingState::Known,
+                    ..InferredAnySummary::default()
+                });
                 setup
             })
             .collect()
@@ -271,7 +275,10 @@ mod tests {
     fn unknown_compiler_blocks_only_requested_inferred_checks_and_preserves_evidence() {
         let result = || {
             let mut setups = setups();
-            setups[1].inferred_any = json!({"state":"unknown","error":"compiler unavailable"});
+            setups[1].inferred_any = Some(InferredAnySummary {
+                error: Some("compiler unavailable".into()),
+                ..InferredAnySummary::default()
+            });
             assess(sources(), setups)
         };
         for limits in [
@@ -351,7 +358,10 @@ mod tests {
         let mut empty = CoverageResult::example(Vec::new());
         empty.type_safety.inferred_any = Some(vec![inferred("one", Some(0))]);
         let mut setup = SetupCheck::example("one");
-        setup.inferred_any = json!({"state":"known"});
+        setup.inferred_any = Some(InferredAnySummary {
+            state: FindingState::Known,
+            ..InferredAnySummary::default()
+        });
         let result = assess(
             vec![SourceAttribution {
                 path: "empty.ts".into(),

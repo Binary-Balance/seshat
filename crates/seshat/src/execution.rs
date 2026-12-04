@@ -9,9 +9,9 @@ use files::RegularFile;
 use percent_encoding::{AsciiSet, CONTROLS, percent_encode};
 pub(crate) use project::SUPPORTED_VERSIONS;
 pub use project::{
-    Assessment, AssessmentMode, CapturedProject, Diagnostics, MutantOutcome, MutantSetup,
-    MutationReport, PseudoTestingReport, Ranking, RunnerVersion, Scope, SetupCheck,
-    SourceAttribution, Thresholds, UnresolvedBreakdown,
+    Assessment, AssessmentMode, CapturedProject, CompilerStrictness, Diagnostics, FindingState,
+    InferredAnySummary, MutantOutcome, MutantSetup, MutationReport, PseudoTestingReport, Ranking,
+    RunnerVersion, Scope, SetupCheck, SourceAttribution, Thresholds, UnresolvedBreakdown,
 };
 #[cfg(test)]
 pub use project::{Check, OperatorCount, SetupSelection};
