@@ -12,7 +12,18 @@ use std::{
     process::ExitCode,
 };
 
-fn run(args: &[String]) -> Result<Value, String> {
+/// A proof command's result. An assessment stays typed until the
+/// cancellation signal is read, so the signal is read once for both
+/// its scores and the report's `cancelled`.
+enum Proof {
+    Report(Value),
+    Assessment {
+        assessment: Box<execution::Assessment>,
+        collect: bool,
+    },
+}
+
+fn run(args: &[String]) -> Result<Proof, String> {
     let mode = args
         .first()
         .ok_or("expected inspect, score, prepare, replace, execute, capture, collect or check")?;
@@ -33,9 +44,17 @@ fn run(args: &[String]) -> Result<Value, String> {
             },
         )?;
         return if mode == "capture" {
-            project.inspect()
+            project.inspect().map(Proof::Report)
         } else {
-            project.collect(mode == "check")
+            let mode = if mode == "check" {
+                execution::AssessmentMode::Check
+            } else {
+                execution::AssessmentMode::Crap
+            };
+            Ok(Proof::Assessment {
+                assessment: Box::new(project.assess_with_strategy(mode, false, false)?),
+                collect: mode == execution::AssessmentMode::Crap,
+            })
         };
     }
     if mode == "execute" {
@@ -49,13 +68,14 @@ fn run(args: &[String]) -> Result<Value, String> {
         )
         .map_err(|e| e.to_string())?;
         return execution::Session::capture(config)?
-            .execute(args.get(2).ok_or("strategy missing")?);
+            .execute(args.get(2).ok_or("strategy missing")?)
+            .map(Proof::Report);
     }
     let path = args.get(1).ok_or("source missing")?;
     let source = fs::read_to_string(path).map_err(|e| e.to_string())?;
     let analysis = analysis::Analysis::inspect(path, &source)?;
-    match mode.as_str() {
-        "inspect" => Ok(analysis.json()),
+    let value = match mode.as_str() {
+        "inspect" => analysis.json(),
         "score" => {
             let reports: Vec<Value> = args[2..]
                 .iter()
@@ -65,7 +85,7 @@ fn run(args: &[String]) -> Result<Value, String> {
                         .and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
                 })
                 .collect::<Result<_, _>>()?;
-            Ok(coverage::attribute(&analysis, path, &source, &reports).json())
+            coverage::attribute(&analysis, path, &source, &reports).json()
         }
         "prepare" => {
             fs::write(
@@ -73,7 +93,7 @@ fn run(args: &[String]) -> Result<Value, String> {
                 analysis.switched(&source)?,
             )
             .map_err(|e| e.to_string())?;
-            Ok(json!({"mutants":analysis.count()}))
+            json!({"mutants":analysis.count()})
         }
         "replace" => {
             let id = args
@@ -86,13 +106,26 @@ fn run(args: &[String]) -> Result<Value, String> {
                 analysis.replace(&source, id)?,
             )
             .map_err(|e| e.to_string())?;
-            Ok(json!({"mutant":id}))
+            json!({"mutant":id})
         }
-        _ => Err("unknown proof command".into()),
-    }
+        _ => return Err("unknown proof command".into()),
+    };
+    Ok(Proof::Report(value))
 }
-fn finish(mut value: Value) -> (Value, u8) {
-    let signal = execution::cancellation_signal();
+
+// `collect` assesses without mutation, under its own phase name.
+fn collected(mut assessment: execution::Assessment, collect: bool, signal: usize) -> Value {
+    if signal != 0 {
+        assessment.cancel();
+    }
+    let mut value = assessment.json();
+    if collect {
+        value["phase"] = json!("collect");
+    }
+    value
+}
+
+fn finish(mut value: Value, signal: usize) -> (Value, u8) {
     if signal != 0 {
         value["complete"] = json!(false);
         value["cancelled"] = json!(true);
@@ -124,16 +157,24 @@ fn exit_status(signal: usize, complete: bool) -> u8 {
 }
 
 pub fn proof_main() -> ExitCode {
-    let value = env::args_os()
+    let proof = env::args_os()
         .skip(1)
         .map(|arg| {
             arg.into_string()
                 .map_err(|_| "arguments must be UTF-8".to_string())
         })
         .collect::<Result<Vec<_>, _>>()
-        .and_then(|args| run(&args))
-        .unwrap_or_else(|error| json!({"complete":false,"error":error}));
-    let (value, status) = finish(value);
+        .and_then(|args| run(&args));
+    let signal = execution::cancellation_signal();
+    let value = match proof {
+        Ok(Proof::Report(value)) => value,
+        Ok(Proof::Assessment {
+            assessment,
+            collect,
+        }) => collected(*assessment, collect, signal),
+        Err(error) => json!({"complete":false,"error":error}),
+    };
+    let (value, status) = finish(value, signal);
     write_output(&format!("{value}\n"), status)
 }
 
@@ -144,5 +185,38 @@ fn write_output(output: &str, status: u8) -> ExitCode {
             let _ = writeln!(io::stderr().lock(), "seshat: write report: {error}");
             2.into()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use execution::{Assessment, AssessmentMode, MutationReport, PseudoTestingReport};
+
+    fn complete_check() -> Assessment {
+        Assessment::example(AssessmentMode::Check, Vec::new(), Vec::new()).with_phases(
+            PseudoTestingReport::example(MutationReport::example(Vec::new(), true, None)),
+            MutationReport::example(Vec::new(), true, Some(100.0)),
+        )
+    }
+
+    #[test]
+    fn one_signal_decides_cancellation_and_withheld_scores() {
+        let (value, status) = finish(collected(complete_check(), false, 2), 2);
+        // Windows console control events exit 2 instead.
+        assert_eq!(status, if cfg!(unix) { 130 } else { 2 });
+        assert_eq!(value["cancelled"], true);
+        assert_eq!(value["signal"], 2);
+        assert_eq!(value["complete"], false);
+        assert_eq!(value["mutation"]["complete"], false);
+        assert!(value["mutation"]["score"].is_null());
+        assert_eq!(value["pseudoTesting"]["complete"], false);
+        let (value, status) = finish(collected(complete_check(), false, 0), 0);
+        assert_eq!(status, 0);
+        assert!(value.get("cancelled").is_none());
+        assert_eq!(value["mutation"]["score"], 100.0);
+        assert_eq!(value["phase"], "check");
+        let (value, _) = finish(collected(complete_check(), true, 0), 0);
+        assert_eq!(value["phase"], "collect");
     }
 }

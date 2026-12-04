@@ -3238,23 +3238,6 @@ impl CapturedProject {
         self.summarize_mutation(context, plan, preparation, schedule, workers, started)
     }
 
-    pub fn collect(self, mutate: bool) -> Result<Value, String> {
-        let mode = if mutate {
-            AssessmentMode::Check
-        } else {
-            AssessmentMode::Crap
-        };
-        let mut assessment = self.assess_with_strategy(mode, false, false)?;
-        if cancellation_signal() != 0 {
-            assessment.cancel();
-        }
-        let mut result = assessment.json();
-        if !mutate {
-            result["phase"] = json!("collect");
-        }
-        Ok(result)
-    }
-
     #[cfg(test)]
     pub fn assess(self, mode: AssessmentMode, show_progress: bool) -> Result<Value, String> {
         self.assess_with_strategy(mode, show_progress, false)
