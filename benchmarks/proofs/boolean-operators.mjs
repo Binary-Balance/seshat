@@ -1,37 +1,28 @@
 // Fixed boolean semantics and matched CLI cost on disposable fixtures.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import ts from "../node_modules/typescript/lib/typescript.js";
+import {
+  assertScratchEmpty,
+  cliBinary as binary,
+  proofBinary as proof,
+  repo,
+  sha256,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const suffix = process.platform === "win32" ? ".exe" : "";
-const binary = resolve(
-  process.env.SESHAT_CLI_BINARY ??
-    join(repo, "crates/seshat/target/release/seshat" + suffix),
-);
-const proof = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    join(repo, "crates/seshat/target/release/seshat-proofs" + suffix),
-);
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/boolean-"));
+const work = workDirectory("boolean");
 const project = join(work, "input");
 const scratch = join(work, "scratch");
 mkdirSync(project);
 mkdirSync(scratch);
-const digest = (value) => createHash("sha256").update(value).digest("hex");
 function invoke(executable, args, status = 0) {
   const child = spawnSync(executable, args, {
     encoding: "utf8",
@@ -308,7 +299,7 @@ for (const [name, source, expected, mutants] of cases) {
     source,
     name + ": source preservation",
   );
-  semantics.push({ name, sites: sites.length, sourceSha256: digest(source) });
+  semantics.push({ name, sites: sites.length, sourceSha256: sha256(source) });
 }
 const unsupported = [
   [
@@ -425,7 +416,7 @@ const config = {
       timeoutMs: 10000,
       typecheck: [
         process.execPath,
-        join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+        typescriptCompiler,
         "--ignoreConfig",
         "--strict",
         "--noEmit",
@@ -511,7 +502,7 @@ function assess(name, operators, switching = false, workers = 1, status = 0) {
       1,
     );
   }
-  assert.deepEqual(readdirSync(scratch), []);
+  assertScratchEmpty(scratch);
   for (const [path, source] of Object.entries(originals))
     assert.equal(readFileSync(join(project, path), "utf8"), source);
   reports.push({
@@ -604,7 +595,7 @@ config.setups[0].test = [
 `,
 ];
 assess("job-timeout", ["boolean"], false, 1, 2);
-const timeoutCommandSha256 = digest(JSON.stringify(config.setups[0].test));
+const timeoutCommandSha256 = sha256(JSON.stringify(config.setups[0].test));
 config.setups[0].test = originalTestCommand;
 config.setups[0].timeoutMs = 10000;
 const originalBoolean = originals["boolean.ts"];
@@ -635,10 +626,10 @@ const rejectedRun = invoke(
 assert.equal(rejectedRun.complete, false);
 assert.equal(rejectedRun.result.mutation.score, null);
 assert.match(rejectedRun.result.mutation.error, /switching/i);
-assert.deepEqual(readdirSync(scratch), []);
+assertScratchEmpty(scratch);
 for (const [path, source] of Object.entries(originals))
   assert.equal(readFileSync(join(project, path), "utf8"), source);
-const rejectedFixtureSha256 = digest(originals["boolean.ts"]);
+const rejectedFixtureSha256 = sha256(originals["boolean.ts"]);
 originals["boolean.ts"] = originalBoolean;
 writeFileSync(join(project, "boolean.ts"), originalBoolean);
 const output = resolve(
@@ -652,14 +643,14 @@ const evidence = {
     typescript: ts.version,
   },
   binaries: {
-    cliSha256: digest(readFileSync(binary)),
-    proofSha256: digest(readFileSync(proof)),
+    cliSha256: sha256(readFileSync(binary)),
+    proofSha256: sha256(readFileSync(proof)),
   },
   semantics,
   semanticMutants,
   switchingExclusions: unsupported.map(([name]) => name),
   fixtureHashes: Object.fromEntries(
-    Object.entries(originals).map(([path, source]) => [path, digest(source)]),
+    Object.entries(originals).map(([path, source]) => [path, sha256(source)]),
   ),
   equivalentMutants: {
     boolean: { count: 1, planned: 4 },
@@ -675,21 +666,9 @@ const evidence = {
   samples,
   reports,
 };
-mkdirSync(dirname(output), { recursive: true });
-writeFileSync(
-  output,
-  JSON.stringify(
-    evidence,
-    (_, value) =>
-      typeof value === "string"
-        ? value
-            .replaceAll(work, "<work>")
-            .replaceAll(repo, "<repo>")
-            .replaceAll(process.execPath, "<node>")
-            .replaceAll(work.replaceAll("\\", "/"), "<work>")
-            .replaceAll(repo.replaceAll("\\", "/"), "<repo>")
-        : value,
-    2,
-  ) + "\n",
-);
+writeEvidence(output, evidence, [
+  [work, "<work>"],
+  [repo, "<repo>"],
+  [process.execPath, "<node>"],
+]);
 console.log("Boolean operator proof passed. Results: " + output);
