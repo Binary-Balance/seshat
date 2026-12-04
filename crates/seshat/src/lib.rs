@@ -100,13 +100,6 @@ fn finish(mut value: Value) -> (Value, u8) {
         if let Some(score) = value.get_mut("score") {
             *score = Value::Null;
         }
-        if let Some(mutation) = value.get_mut("mutation") {
-            mutation["complete"] = json!(false);
-            mutation["score"] = Value::Null;
-        }
-        if let Some(pseudo_testing) = value.get_mut("pseudoTesting") {
-            pseudo_testing["complete"] = json!(false);
-        }
     }
     let status = if signal != 0 {
         #[cfg(unix)]

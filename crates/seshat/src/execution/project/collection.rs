@@ -717,6 +717,70 @@ struct MutationAssessment {
     jobs: u64,
 }
 
+/// What `check`, `crap` or `mutate` found: the report's `result`.
+pub struct Assessment {
+    mode: AssessmentMode,
+    complete: bool,
+    jobs_attempted: u64,
+    sources: Vec<SourceAttribution>,
+    setups: Vec<SetupCheck>,
+    timings: PhaseTimings,
+    diagnostics: Value,
+    execution_ms: f64,
+    cleanup_error: Option<String>,
+    /// Absent for `crap`.
+    phases: Option<MutationAssessment>,
+}
+
+/// The report's `phaseTimings`. A phase that did not run has no time.
+struct PhaseTimings {
+    analysis_ms: f64,
+    preparation_ms: f64,
+    compiler_strictness_ms: Option<f64>,
+    typecheck_ms: Option<f64>,
+    baseline_ms: Option<f64>,
+    coverage_ms: Option<f64>,
+    attribution_ms: f64,
+    cleanup_ms: f64,
+}
+
+impl Assessment {
+    /// Cancellation leaves every phase incomplete, so no score is reported.
+    pub fn cancel(&mut self) {
+        self.complete = false;
+        if let Some(phases) = &mut self.phases {
+            phases.mutation.complete = false;
+            phases.pseudo_testing.extreme.complete = false;
+        }
+    }
+
+    pub fn json(self) -> Value {
+        let timings = &self.timings;
+        let mut result = json!({"phase":match self.mode {
+                AssessmentMode::Check => "check",
+                AssessmentMode::Crap => "crap",
+                AssessmentMode::Mutate => "mutate",
+            },
+            "complete":self.complete,"jobsAttempted":self.jobs_attempted,
+            "sources":self.sources.iter().map(SourceAttribution::json).collect::<Vec<_>>(),
+            "setups":self.setups.into_iter().map(SetupCheck::json).collect::<Vec<_>>(),
+            "phaseTimings":{"analysisMs":timings.analysis_ms,"preparationMs":timings.preparation_ms,
+                "compilerStrictnessMs":timings.compiler_strictness_ms,
+                "typecheckMs":timings.typecheck_ms,"baselineMs":timings.baseline_ms,
+                "coverageMs":timings.coverage_ms,"attributionMs":timings.attribution_ms,
+                "cleanupMs":timings.cleanup_ms},
+            "diagnostics":self.diagnostics,"executionMs":self.execution_ms});
+        if let Some(error) = self.cleanup_error {
+            result["cleanupError"] = json!(error);
+        }
+        if let Some(phases) = self.phases {
+            result["mutation"] = phases.mutation.json();
+            result["pseudoTesting"] = phases.pseudo_testing.json();
+        }
+        result
+    }
+}
+
 enum MutationKind<'a> {
     Operators { switching: bool },
     Extreme { sources: &'a [SourceAttribution] },
@@ -2812,22 +2876,26 @@ impl CapturedProject {
     }
 
     pub fn collect(self, mutate: bool) -> Result<Value, String> {
-        let mut result = self.assess(
-            if mutate {
-                AssessmentMode::Check
-            } else {
-                AssessmentMode::Crap
-            },
-            false,
-        )?;
+        let mode = if mutate {
+            AssessmentMode::Check
+        } else {
+            AssessmentMode::Crap
+        };
+        let mut assessment = self.assess_with_strategy(mode, false, false)?;
+        if cancellation_signal() != 0 {
+            assessment.cancel();
+        }
+        let mut result = assessment.json();
         if !mutate {
             result["phase"] = json!("collect");
         }
         Ok(result)
     }
 
+    #[cfg(test)]
     pub fn assess(self, mode: AssessmentMode, show_progress: bool) -> Result<Value, String> {
         self.assess_with_strategy(mode, show_progress, false)
+            .map(Assessment::json)
     }
 
     fn check_originals(
@@ -3263,7 +3331,7 @@ impl CapturedProject {
         mode: AssessmentMode,
         show_progress: bool,
         switching: bool,
-    ) -> Result<Value, String> {
+    ) -> Result<Assessment, String> {
         let mutate = mode != AssessmentMode::Crap;
         self.config.validate_mode(mode)?;
         // Switching writes every mutant into one prepared source, so a
@@ -3298,13 +3366,12 @@ impl CapturedProject {
                 )
             })
             .collect();
-        let mut timings = json!({"analysisMs":started.elapsed().as_secs_f64()*1000.0,
-            "preparationMs":null,"compilerStrictnessMs":null,"typecheckMs":null,"baselineMs":null,"coverageMs":null,"attributionMs":null,"cleanupMs":null});
+        let analysis_ms = started.elapsed().as_secs_f64() * 1000.0;
         let mut complete = facts.iter().all(Result::is_ok);
         progress.phase(format_args!("preparing runner evidence"));
         let preparation_started = Instant::now();
         let evidence = self.prepare_evidence()?;
-        timings["preparationMs"] = json!(preparation_started.elapsed().as_secs_f64() * 1000.0);
+        let preparation_ms = preparation_started.elapsed().as_secs_f64() * 1000.0;
         let mut checks = self.check_originals(&evidence.0, mutate, complete, &progress);
         let total = |ms: fn(&SetupTimings) -> Option<f64>| {
             checks
@@ -3313,13 +3380,19 @@ impl CapturedProject {
                 .filter_map(|setup| ms(&setup.timings))
                 .reduce(|sum, ms| sum + ms)
         };
-        timings["compilerStrictnessMs"] = json!(total(|timings| timings.compiler_strictness_ms));
-        timings["typecheckMs"] = json!(total(|timings| timings.typecheck_ms));
-        timings["baselineMs"] = json!(total(|timings| timings.baseline_ms));
-        timings["coverageMs"] = json!(total(|timings| timings.coverage_ms));
+        let mut timings = PhaseTimings {
+            analysis_ms,
+            preparation_ms,
+            compiler_strictness_ms: total(|timings| timings.compiler_strictness_ms),
+            typecheck_ms: total(|timings| timings.typecheck_ms),
+            baseline_ms: total(|timings| timings.baseline_ms),
+            coverage_ms: total(|timings| timings.coverage_ms),
+            attribution_ms: 0.0,
+            cleanup_ms: 0.0,
+        };
         let mut attribution = self.attribute_sources(&facts, &checks, &progress);
         complete = attribution.complete;
-        timings["attributionMs"] = json!(attribution.ms);
+        timings.attribution_ms = attribution.ms;
         let mut commands_run = checks.jobs;
         let mut phases = if mutate {
             let phases = self.assess_mutations(
@@ -3338,33 +3411,34 @@ impl CapturedProject {
         };
         let workers_used = phases.as_ref().map(|phases| phases.mutation.workers_used);
         let diagnostics = self.diagnostics(&checks.setups, workers_used);
-        let mut result = json!({"phase":match mode { AssessmentMode::Check=>"check",AssessmentMode::Crap=>"crap",AssessmentMode::Mutate=>"mutate" },"complete":complete,"jobsAttempted":commands_run,
-            "sources":attribution.sources.iter().map(SourceAttribution::json).collect::<Vec<_>>(),
-            "setups":checks.setups.into_iter().map(SetupCheck::json).collect::<Vec<_>>(),"phaseTimings":timings,
-            "diagnostics":diagnostics,"executionMs":started.elapsed().as_secs_f64()*1000.0});
+        let execution_ms = started.elapsed().as_secs_f64() * 1000.0;
         progress.phase(format_args!("cleanup"));
         let cleanup_started = Instant::now();
+        let mut cleanup_error = None;
         for directory in [evidence, self.directory] {
             if let Err(error) = directory.close() {
-                result["complete"] = json!(false);
-                result["cleanupError"] = json!(error);
+                complete = false;
+                cleanup_error = Some(error);
                 if let Some(phases) = &mut phases {
                     phases.mutation.complete = false;
                     phases.pseudo_testing.extreme.complete = false;
                 }
             }
         }
-        result["phaseTimings"]["cleanupMs"] =
-            json!(cleanup_started.elapsed().as_secs_f64() * 1000.0);
-        if let Some(phases) = phases {
-            result["mutation"] = phases.mutation.json();
-            result["pseudoTesting"] = phases.pseudo_testing.json();
-        }
-        progress.phase(format_args!(
-            "assessment finished: complete={}",
-            result["complete"]
-        ));
-        Ok(result)
+        timings.cleanup_ms = cleanup_started.elapsed().as_secs_f64() * 1000.0;
+        progress.phase(format_args!("assessment finished: complete={complete}"));
+        Ok(Assessment {
+            mode,
+            complete,
+            jobs_attempted: commands_run,
+            sources: attribution.sources,
+            setups: checks.setups,
+            timings,
+            diagnostics,
+            execution_ms,
+            cleanup_error,
+            phases,
+        })
     }
 }
 
@@ -3869,6 +3943,7 @@ mod tests {
                 ];
                 let result = captured
                     .assess_with_strategy(AssessmentMode::Mutate, false, switching)
+                    .map(Assessment::json)
                     .unwrap();
                 let context = format!("{switching} {behaviour}: {result}");
                 let mutation = &result["mutation"];
@@ -3956,10 +4031,13 @@ mod tests {
             ];
             let mut switched = fixture.capture().unwrap();
             switched.config.setups = captured.config.setups.clone();
-            let error = switched.assess_with_strategy(AssessmentMode::Mutate, false, true);
+            let error = switched
+                .assess_with_strategy(AssessmentMode::Mutate, false, true)
+                .map(Assessment::json);
             assert_eq!(error.is_err(), checked, "{error:?}");
             let result = captured
                 .assess_with_strategy(AssessmentMode::Mutate, false, false)
+                .map(Assessment::json)
                 .unwrap();
             let mutation = &result["mutation"];
             let [survivor, rejected] = [&mutation["outcomes"][0], &mutation["outcomes"][1]];
@@ -4056,6 +4134,7 @@ mod tests {
         ];
         let result = captured
             .assess_with_strategy(AssessmentMode::Mutate, false, false)
+            .map(Assessment::json)
             .unwrap();
         let rejected = &result["mutation"]["outcomes"][1];
         assert_eq!(rejected["verdict"], "execution-error", "{result}");
@@ -4314,6 +4393,7 @@ mod tests {
                 captured.config.setups = vec![first, second];
                 let result = captured
                     .assess_with_strategy(AssessmentMode::Mutate, false, switching)
+                    .map(Assessment::json)
                     .unwrap();
                 let mutation = &result["mutation"];
                 assert_eq!(mutation["planned"], 2);
@@ -4703,6 +4783,7 @@ mod tests {
             captured.config.setups = vec![first, second];
             let result = captured
                 .assess_with_strategy(AssessmentMode::Mutate, false, switching)
+                .map(Assessment::json)
                 .unwrap();
             assert_eq!(result["complete"], false, "{result}");
             let mutation = &result["mutation"];

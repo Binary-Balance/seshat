@@ -1112,11 +1112,15 @@ pub fn main() -> ExitCode {
                         array(&scope["files"]).len()
                     ),
                 );
-                project.assess_with_strategy(
+                let mut assessment = project.assess_with_strategy(
                     options.mode,
                     options.progress,
                     options.experimental_switching,
-                )
+                )?;
+                if execution::cancellation_signal() != 0 {
+                    assessment.cancel();
+                }
+                Ok(assessment.json())
             })()
             .unwrap_or_else(|error: String| json!({"complete":false,"error":error}));
             let (mut value, status) = report(
