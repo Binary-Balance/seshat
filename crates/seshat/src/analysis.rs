@@ -932,6 +932,43 @@ impl CoverageFacts {
     }
 }
 
+// Decision points, counted against their owning scope's complexity once all
+// scopes exist.
+#[derive(Default)]
+struct ComplexityFacts {
+    decisions: Vec<Span>,
+}
+
+impl ComplexityFacts {
+    fn record(&mut self, node: AstKind<'_>) {
+        let decision = match node {
+            AstKind::IfStatement(_)
+            | AstKind::ForStatement(_)
+            | AstKind::ForInStatement(_)
+            | AstKind::ForOfStatement(_)
+            | AstKind::WhileStatement(_)
+            | AstKind::DoWhileStatement(_)
+            | AstKind::CatchClause(_)
+            | AstKind::ConditionalExpression(_)
+            | AstKind::LogicalExpression(_)
+            | AstKind::AssignmentPattern(_) => true,
+            AstKind::FormalParameter(p) => p.initializer.is_some(),
+            AstKind::SwitchCase(c) => c.test.is_some(),
+            AstKind::AssignmentExpression(a) => {
+                matches!(a.operator.as_str(), "&&=" | "||=" | "??=")
+            }
+            AstKind::StaticMemberExpression(m) => m.optional,
+            AstKind::ComputedMemberExpression(m) => m.optional,
+            AstKind::PrivateFieldExpression(m) => m.optional,
+            AstKind::CallExpression(c) => c.optional,
+            _ => false,
+        };
+        if decision {
+            self.decisions.push(node.span());
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -945,7 +982,6 @@ pub struct Analysis {
     expression_statements: BTreeSet<u32>,
     switching_reference_sites: BTreeSet<u32>,
     switching_chain_references: BTreeSet<u32>,
-    decisions: Vec<Span>,
     pub parameter_values: Vec<Span>,
     pub statement_starts: std::collections::BTreeSet<u32>,
     throws: Vec<Span>,
@@ -956,6 +992,7 @@ pub struct Analysis {
     suppressions: Vec<Value>,
     type_safety_facts: TypeSafetyFacts,
     coverage_facts: CoverageFacts,
+    complexity_facts: ComplexityFacts,
     coverage_suppressions: Vec<Value>,
     pub coverage_ignored_file: bool,
     coverage_ignored_ranges: Vec<Span>,
@@ -1074,7 +1111,7 @@ impl<'a> Visit<'a> for Analysis {
         self.cognitive_node(node);
         self.record_statement_starts(node);
         self.record_coverage_statement(node);
-        self.record_decision(node);
+        self.complexity_facts.record(node);
         self.record_operator_site(node);
     }
 
@@ -1554,34 +1591,6 @@ impl Analysis {
         if let Some(statement) = required_statement {
             self.coverage_facts.next_targets.insert(node.span());
             self.coverage_statements.push(statement);
-        }
-    }
-
-    fn record_decision(&mut self, node: AstKind<'_>) {
-        let decision = match node {
-            AstKind::IfStatement(_)
-            | AstKind::ForStatement(_)
-            | AstKind::ForInStatement(_)
-            | AstKind::ForOfStatement(_)
-            | AstKind::WhileStatement(_)
-            | AstKind::DoWhileStatement(_)
-            | AstKind::CatchClause(_)
-            | AstKind::ConditionalExpression(_)
-            | AstKind::LogicalExpression(_)
-            | AstKind::AssignmentPattern(_) => true,
-            AstKind::FormalParameter(p) => p.initializer.is_some(),
-            AstKind::SwitchCase(c) => c.test.is_some(),
-            AstKind::AssignmentExpression(a) => {
-                matches!(a.operator.as_str(), "&&=" | "||=" | "??=")
-            }
-            AstKind::StaticMemberExpression(m) => m.optional,
-            AstKind::ComputedMemberExpression(m) => m.optional,
-            AstKind::PrivateFieldExpression(m) => m.optional,
-            AstKind::CallExpression(c) => c.optional,
-            _ => false,
-        };
-        if decision {
-            self.decisions.push(node.span());
         }
     }
 
@@ -2340,8 +2349,7 @@ impl Analysis {
         }
         result.cognitive_recursion();
         result.branch_end_ranges.sort_by_key(|range| range.start);
-        let decisions = std::mem::take(&mut result.decisions);
-        for span in decisions {
+        for span in std::mem::take(&mut result.complexity_facts.decisions) {
             if let Some(i) = result.owner(span.start) {
                 result.scopes[i].complexity += 1;
             }
