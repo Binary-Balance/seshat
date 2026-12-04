@@ -57,6 +57,34 @@ impl Verdict {
             Self::Unassessed => "unassessed",
         }
     }
+
+    // Only a clean survivor or kill says anything about the declaration.
+    pub fn declaration_status(self) -> DeclarationStatus {
+        match self {
+            Self::Equivalent => DeclarationStatus::Equivalent,
+            Self::Killed => DeclarationStatus::Stale,
+            _ => DeclarationStatus::Unresolved,
+        }
+    }
+}
+
+// What a declared mutant's verdict says about the project's declaration
+// that it cannot change behaviour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeclarationStatus {
+    Unresolved,
+    Equivalent,
+    Stale,
+}
+
+impl DeclarationStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Unresolved => "unresolved",
+            Self::Equivalent => "equivalent",
+            Self::Stale => "stale",
+        }
+    }
 }
 
 pub struct MutationAssessment {
