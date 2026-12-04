@@ -45,6 +45,8 @@ pub struct FunctionCoverage {
     branch_total: usize,
     branch_coverage: Option<f64>,
     crap: Option<f64>,
+    // Set only when mutation runs; absent otherwise.
+    pub pseudo_test: Option<assessment::PseudoTest>,
 }
 
 impl FunctionCoverage {
@@ -54,7 +56,7 @@ impl FunctionCoverage {
         } else {
             "statement"
         });
-        json!({"name":self.name,"start":self.start,"complexity":self.complexity,
+        let mut row = json!({"name":self.name,"start":self.start,"complexity":self.complexity,
             "cognitiveComplexity":self.cognitive_complexity,"status":self.status.label(),
             "typeSafety":self.type_safety,
             "coverageSuppressions":self.coverage_suppressions,
@@ -62,7 +64,20 @@ impl FunctionCoverage {
             "branchCovered":self.branch_covered,"branchTotal":self.branch_total,
             "branchCoverage":self.branch_coverage,
             "coverageBasis":basis,
-            "crap":self.crap})
+            "crap":self.crap});
+        if let Some(test) = self.pseudo_test {
+            row["pseudoTested"] = json!(match test {
+                assessment::PseudoTest::PseudoTested => Some(true),
+                assessment::PseudoTest::Checked => Some(false),
+                _ => None,
+            });
+            row["pseudoTestStatus"] = json!(test.label());
+            row["pseudoTestReason"] = json!(match test {
+                assessment::PseudoTest::NotApplicable(reason) => Some(reason),
+                _ => None,
+            });
+        }
+        row
     }
 }
 
@@ -719,6 +734,7 @@ fn function_row(
         branch_total,
         branch_coverage,
         crap,
+        pseudo_test: None,
     }
 }
 
