@@ -2,7 +2,7 @@ name: Windows x64 package proof
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .github/workflows/windows-package.yml
       - .github/actions/**
       - .node-version
@@ -52,54 +52,7 @@ on:
       - docs/windows-package.md
   push:
     branches: [main]
-    paths:
-      - .github/workflows/windows-package.yml
-      - .github/actions/**
-      - .node-version
-      - rust-toolchain.toml
-      - crates/seshat/Cargo.toml
-      - crates/seshat/Cargo.lock
-      - crates/seshat/src/**
-      - crates/seshat/adapters/**
-      - crates/seshat/tests/**
-      - benchmarks/proofs/runner-compatibility.mjs
-      - benchmarks/proofs/execute-cancellation.mjs
-      - benchmarks/proofs/node-load-failure.mjs
-      - packages/**
-      - examples/**
-      - benchmarks/proofs/npm-package.mjs
-      - benchmarks/proofs/hanging-test.mjs
-      - benchmarks/proofs/release-targets.mjs
-      - benchmarks/proofs/release-consumer-summary.mjs
-      - benchmarks/proofs/cli.mjs
-      - benchmarks/proofs/operators.mjs
-      - benchmarks/proofs/boolean-operators.mjs
-      - benchmarks/proofs/statement-operators.mjs
-      - benchmarks/proofs/optional-operators.mjs
-      - benchmarks/proofs/parallel.mjs
-      - benchmarks/proofs/process.mjs
-      - benchmarks/proofs/liveness.mjs
-      - benchmarks/proofs/collect-node.mjs
-      - benchmarks/proofs/repeat-proof.mjs
-      - benchmarks/proofs/jest-expo-check.mjs
-      - benchmarks/proofs/jest-check.mjs
-      - benchmarks/proofs/jest-hook-errors.mjs
-      - benchmarks/proofs/jest-node-selection.mjs
-      - benchmarks/proofs/jest-file-coverage.test.mjs
-      - benchmarks/proofs/node-file-coverage*.mjs
-      - benchmarks/proofs/coverage-observer*.cjs
-      - benchmarks/proofs/vitest-*.mjs
-      - benchmarks/proofs/fixtures/**
-      - benchmarks/package.json
-      - benchmarks/package-lock.json
-      - benchmarks/proofs/package.json
-      - benchmarks/proofs/package-lock.json
-      - benchmarks/proofs/windows-package-*.mjs
-      - benchmarks/proofs/preflight-probes.mjs
-      - benchmarks/proofs/windows-runtime-cli.mjs
-      - benchmarks/proofs/windows-without-rust.ps1
-      - packaging/**
-      - docs/windows-package.md
+    paths: *paths
   workflow_dispatch:
 
 # Supersede older PR checks; keep each push and manual evidence run.

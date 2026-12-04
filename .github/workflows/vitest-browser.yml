@@ -6,7 +6,7 @@ name: Vitest browser proof
 # Vitest 5, because the browser adapter relies on an undocumented Vitest global.
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .github/workflows/vitest-browser.yml
       - .github/actions/**
       - .node-version
@@ -17,15 +17,7 @@ on:
       - crates/seshat/**
   push:
     branches: [main]
-    paths:
-      - .github/workflows/vitest-browser.yml
-      - .github/actions/**
-      - .node-version
-      - rust-toolchain.toml
-      - benchmarks/proofs/vitest-browser-*.mjs
-      - benchmarks/proofs/process.mjs
-      - benchmarks/proofs/fixtures/vitest-browser/**
-      - crates/seshat/**
+    paths: *paths
   schedule:
     - cron: '41 4 * * 1'
   workflow_dispatch:

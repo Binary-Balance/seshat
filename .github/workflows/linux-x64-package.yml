@@ -2,7 +2,7 @@ name: Linux x64 package proof
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .github/workflows/linux-x64-package.yml
       - .github/actions/**
       - .node-version
@@ -20,22 +20,7 @@ on:
       - docs/linux-x64-package.md
   push:
     branches: [main]
-    paths:
-      - .github/workflows/linux-x64-package.yml
-      - .github/actions/**
-      - .node-version
-      - .gitignore
-      - .prettierignore
-      - check.mjs
-      - tools/lint/**
-      - benchmarks/run.mjs
-      - rust-toolchain.toml
-      - crates/seshat/**
-      - benchmarks/proofs/**
-      - packages/**
-      - examples/**
-      - packaging/**
-      - docs/linux-x64-package.md
+    paths: *paths
   workflow_dispatch:
 
 # Supersede older PR checks; keep each push and manual evidence run.
