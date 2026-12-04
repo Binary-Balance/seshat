@@ -1,20 +1,22 @@
 // Syntax facts for one source file, gathered in a single traversal: function
 // scopes and complexity, type-safety escapes, coverage targets and hints, and
 // mutation operator sites.
-use oxc_allocator::{Allocator, Vec as ArenaVec};
-use oxc_ast::{
-    AstKind,
-    ast::{
-        AccessorPropertyType, ArrowFunctionBody, BinaryExpression, ClassType, Comment, Declaration,
-        ExportDefaultDeclarationKind, Expression, FormalParameters, FunctionBody, FunctionType,
-        JSXAttributeItem, JSXAttributeValue, JSXChild, MethodDefinitionKind, Program,
-        PropertyDefinitionType, PropertyKind, Statement, TSType, TSTypeName, VariableDeclaration,
-        VariableDeclarationKind,
-    },
-};
-use oxc_ast_visit::{Visit, walk};
-use oxc_parser::Parser;
-use oxc_span::{GetSpan, SourceType, Span};
+
+mod complexity;
+mod coverage_hints;
+mod inspection;
+mod mutation;
+mod switching;
+mod type_safety;
+
+use complexity::{CognitiveTraversal, ComplexityFacts, RecursionFacts};
+use coverage_hints::CoverageFacts;
+use inspection::ExtremeFacts;
+use mutation::OperatorFacts;
+use type_safety::{TypeSafety, TypeSafetyFacts};
+
+use oxc_ast::{AstKind, ast::Expression};
+use oxc_span::Span;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -279,3 +281,6 @@ impl Analysis {
             "mutants": self.operators.iter().flat_map(|c| c.replacements.iter().enumerate().map(move |(i, op)| json!({"id":c.first_id+i,"kind":c.kind,"offset":c.offset,"original":c.original,"replacement":op}))).collect::<Vec<_>>()})
     }
 }
+
+#[cfg(test)]
+mod tests;

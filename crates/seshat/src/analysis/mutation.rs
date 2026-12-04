@@ -1,3 +1,19 @@
+// Mutation operator sites, their source edits and equivalence declarations.
+use super::{
+    Analysis, EquivalentDeclaration, MutationOperator, OperatorExpression, OperatorSite,
+    OperatorSiteCounts, Scope, javascript_whitespace,
+};
+use oxc_ast::{
+    AstKind,
+    ast::{
+        AccessorPropertyType, BinaryExpression, Comment, Expression, MethodDefinitionKind,
+        PropertyDefinitionType,
+    },
+};
+use oxc_span::{GetSpan, SourceType, Span};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
 const EQUIVALENT_SYNTAX: &str = "expected /* seshat-equivalent ORIGINAL -> REPLACEMENT: reason */";
 
 // None for ordinary comments; otherwise the declared original, replacement and reason.
@@ -31,7 +47,7 @@ fn equivalent_declaration(content: &str) -> Option<Result<(&str, &str, &str), &'
 
 // Each declaration binds to the token after it. Adjacent declarations share
 // that token, which is the only way to declare several replacements at a site.
-fn equivalent_declarations(
+pub(super) fn equivalent_declarations(
     source: &str,
     comments: &[Comment],
     sites: &[OperatorSite],
@@ -109,8 +125,8 @@ fn equivalent_declarations(
 
 // Where operator sites sit, and the syntax that makes them ineligible.
 #[derive(Default)]
-struct OperatorFacts {
-    non_runtime: Vec<Span>,
+pub(super) struct OperatorFacts {
+    pub(super) non_runtime: Vec<Span>,
     string_operands: Vec<Span>,
     statement_excluded_functions: BTreeSet<u32>,
     super_calls: Vec<Span>,
@@ -135,7 +151,8 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
     string(left) || string(&b.right)
 }
 
-    fn record_non_runtime(&mut self, node: AstKind<'_>) {
+impl Analysis {
+    pub(super) fn record_non_runtime(&mut self, node: AstKind<'_>) {
         let span = node.span();
         let declaration_only = match node {
             AstKind::VariableDeclaration(declaration) => declaration.declare,
@@ -162,7 +179,7 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         }
     }
 
-    fn record_statement_site(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_statement_site(&mut self, node: AstKind<'_>) {
         let span = node.span();
         let removable = match node {
             AstKind::ExpressionStatement(_) => Some("expression-statement"),
@@ -182,7 +199,7 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         }
     }
 
-    fn record_statement_exclusions(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_statement_exclusions(&mut self, node: AstKind<'_>) {
         match node {
             AstKind::MethodDefinition(method)
                 if method.kind == MethodDefinitionKind::Constructor =>
@@ -198,7 +215,7 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         }
     }
 
-    fn record_optional_site(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_optional_site(&mut self, node: AstKind<'_>) {
         if let AstKind::ChainExpression(chain) = node {
             self.operator_facts.chains.push(chain.span);
         }
@@ -230,7 +247,7 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         }
     }
 
-    fn record_operator_site(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_operator_site(&mut self, node: AstKind<'_>) {
         let (span, left, right, original) = match node {
             AstKind::BinaryExpression(b) => {
                 if has_string_operand(b) {
@@ -276,7 +293,11 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
             first_id: 0,
         });
     }
-    fn retain_eligible_operators(&mut self, source_type: SourceType, enabled: &[MutationOperator]) {
+    pub(super) fn retain_eligible_operators(
+        &mut self,
+        source_type: SourceType,
+        enabled: &[MutationOperator],
+    ) {
         let mut operators = std::mem::take(&mut self.operators);
         operators.retain(|site| {
             let eligible =
@@ -321,7 +342,7 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         self.operators = operators;
     }
 
-    fn number_operators(
+    pub(super) fn number_operators(
         &mut self,
         source: &str,
         enabled: &[MutationOperator],
@@ -394,7 +415,7 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         self.operators.iter().map(|c| c.replacements.len()).sum()
     }
 
-    fn statement_separator(&self, site: u32, rendered_start: u32) -> &'static str {
+    pub(super) fn statement_separator(&self, site: u32, rendered_start: u32) -> &'static str {
         // Parentheses must not join preceding statements or split recursive operands.
         if site > rendered_start && self.expression_statements.contains(&site) {
             ";"
@@ -500,4 +521,4 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
             "{}"
         }
     }
-
+}

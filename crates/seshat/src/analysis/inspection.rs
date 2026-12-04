@@ -1,3 +1,26 @@
+// The syntax-tree traversal, function scopes and the inspection entry points.
+use super::complexity::{CognitiveContext, PendingInitializer};
+use super::coverage_hints::{
+    CoverageExpressionTarget, CoverageTarget, coverage_hint, coverage_runtime_expression,
+};
+use super::mutation::equivalent_declarations;
+use super::{
+    Analysis, MutationOperator, OperatorExpression, OperatorSite, Scope, counted_statement,
+    default_mutation_operators, lexical_boundary, supports_line_positions,
+};
+use oxc_allocator::{Allocator, Vec as ArenaVec};
+use oxc_ast::{
+    AstKind,
+    ast::{
+        ArrowFunctionBody, Expression, FormalParameters, FunctionBody, MethodDefinitionKind,
+        PropertyKind, Statement, TSType,
+    },
+};
+use oxc_ast_visit::{Visit, walk};
+use oxc_parser::Parser;
+use oxc_span::{GetSpan, SourceType, Span};
+use std::collections::{BTreeMap, BTreeSet};
+
 fn empty_body(body: &FunctionBody<'_>) -> bool {
     body.statements.is_empty() && body.directives.is_empty()
 }
@@ -5,7 +28,7 @@ fn empty_body(body: &FunctionBody<'_>) -> bool {
 // Facts that decide a function's extreme mutation: whether it is skipped,
 // and whether its replacement body must still return a value.
 #[derive(Default)]
-struct ExtremeFacts {
+pub(super) struct ExtremeFacts {
     void_functions: BTreeSet<u32>,
     excluded_methods: BTreeMap<u32, &'static str>,
     return_values: Vec<Span>,
@@ -176,7 +199,7 @@ impl<'a> Visit<'a> for Analysis {
     }
 }
 
-// Per-concern recording for `enter_node`, in its call order.
+// This file's share of the recording for `enter_node`, in its call order.
 impl Analysis {
     fn record_load_failure_sites(&mut self, node: AstKind<'_>) {
         if let AstKind::ThrowStatement(statement) = node {
@@ -304,8 +327,9 @@ impl Analysis {
             _ => {}
         }
     }
-
 }
+
+impl Analysis {
     pub fn load_failure_sites(&self, source: &str) -> Vec<[usize; 4]> {
         // The bounded observer verifies LF/CRLF positions; reject other JS line separators.
         if !supports_line_positions(source) {
@@ -444,4 +468,4 @@ impl Analysis {
             None => Ok(analysis),
         }
     }
-
+}

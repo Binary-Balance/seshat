@@ -1,22 +1,31 @@
+// Cyclomatic and cognitive complexity, including direct recursion.
+use super::{Analysis, lexical_boundary};
+use oxc_ast::{
+    AstKind,
+    ast::{Expression, FunctionType, Statement, VariableDeclarationKind},
+};
+use oxc_span::{GetSpan, Span};
+use std::collections::{BTreeMap, BTreeSet};
+
 // The scope that owns cognitive complexity at a node, and its nesting depth.
 #[derive(Clone, Copy, Default)]
-struct CognitiveContext {
-    owner: Option<usize>,
-    depth: u32,
+pub(super) struct CognitiveContext {
+    pub(super) owner: Option<usize>,
+    pub(super) depth: u32,
 }
 
 // A field initializer's scope, which takes ownership when its value is entered.
-struct PendingInitializer {
-    span: Span,
-    scope: usize,
+pub(super) struct PendingInitializer {
+    pub(super) span: Span,
+    pub(super) scope: usize,
 }
 
 #[derive(Default)]
-struct CognitiveTraversal {
-    context: CognitiveContext,
-    stack: Vec<CognitiveContext>,
+pub(super) struct CognitiveTraversal {
+    pub(super) context: CognitiveContext,
+    pub(super) stack: Vec<CognitiveContext>,
     parameter_decorators: BTreeMap<u32, CognitiveContext>,
-    initializers: Vec<PendingInitializer>,
+    pub(super) initializers: Vec<PendingInitializer>,
     bodies: BTreeSet<Span>,
     else_ifs: BTreeSet<u32>,
     logical_children: BTreeSet<u32>,
@@ -25,7 +34,7 @@ struct CognitiveTraversal {
 impl CognitiveTraversal {
     // Switches context where a parent node arranged it: decorators and field
     // initializers run outside the code around them, and bodies nest.
-    fn enter(&mut self, node: AstKind<'_>) {
+    pub(super) fn enter(&mut self, node: AstKind<'_>) {
         let span = node.span();
         if let AstKind::Decorator(decorator) = node
             && let Some(context) = self.parameter_decorators.remove(&decorator.span.start)
@@ -78,8 +87,8 @@ struct Call {
 
 // Syntax-only facts for finding direct recursion; see `cognitive_recursion`.
 #[derive(Default)]
-struct RecursionFacts {
-    lexical_scopes: Vec<Span>,
+pub(super) struct RecursionFacts {
+    pub(super) lexical_scopes: Vec<Span>,
     bindings: BTreeMap<String, usize>,
     functions: Vec<NamedFunction>,
     calls: Vec<Call>,
@@ -89,7 +98,7 @@ struct RecursionFacts {
 }
 
 impl RecursionFacts {
-    fn enter(&mut self, node: AstKind<'_>, owner: Option<usize>) {
+    pub(super) fn enter(&mut self, node: AstKind<'_>, owner: Option<usize>) {
         let span = node.span();
         match node {
             AstKind::BindingIdentifier(id) => {
@@ -172,12 +181,12 @@ impl RecursionFacts {
 // Decision points, counted against their owning scope's complexity once all
 // scopes exist.
 #[derive(Default)]
-struct ComplexityFacts {
-    decisions: Vec<Span>,
+pub(super) struct ComplexityFacts {
+    pub(super) decisions: Vec<Span>,
 }
 
 impl ComplexityFacts {
-    fn record(&mut self, node: AstKind<'_>) {
+    pub(super) fn record(&mut self, node: AstKind<'_>) {
         let decision = match node {
             AstKind::IfStatement(_)
             | AstKind::ForStatement(_)
@@ -206,7 +215,8 @@ impl ComplexityFacts {
     }
 }
 
-    fn cognitive_node(&mut self, node: AstKind<'_>) {
+impl Analysis {
+    pub(super) fn cognitive_node(&mut self, node: AstKind<'_>) {
         let Some(owner) = self.cognitive.context.owner else {
             return;
         };
@@ -297,7 +307,7 @@ impl ComplexityFacts {
         self.cognitive.bodies.extend(bodies);
     }
 
-    fn cognitive_recursion(&mut self) {
+    pub(super) fn cognitive_recursion(&mut self) {
         if self.recursion.dynamic_bindings {
             return;
         }
@@ -344,4 +354,4 @@ impl ComplexityFacts {
             }
         }
     }
-
+}

@@ -1,3 +1,8 @@
+// The experimental switching transform: all mutants in one prepared source.
+use super::{Analysis, MutationOperator, OperatorExpression};
+use oxc_ast::{AstKind, ast::Expression};
+use serde_json::{Value, json};
+
 // Nested inline arms duplicate text; fail explicitly before growth is unbounded.
 fn check_switching_size(rendered: &str) -> Result<(), String> {
     if rendered.len() > 8 * 1024 * 1024 {
@@ -6,7 +11,8 @@ fn check_switching_size(rendered: &str) -> Result<(), String> {
     Ok(())
 }
 
-    fn record_switching_references(&mut self, node: AstKind<'_>) {
+impl Analysis {
+    pub(super) fn record_switching_references(&mut self, node: AstKind<'_>) {
         let chain_reference = match node {
             AstKind::CallExpression(call) => Some(&call.callee),
             AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
@@ -207,4 +213,4 @@ fn check_switching_size(rendered: &str) -> Result<(), String> {
             + helper
             + &render(self, source, start, source.len() as u32, id_offset, 0)?)
     }
-
+}

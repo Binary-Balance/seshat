@@ -1,3 +1,19 @@
+// Where Istanbul places counters, and how coverage hints apply to them.
+use super::{
+    Analysis, BranchSite, CoverageStatement, CoverageStatementKind, IgnoredOutcome,
+    counted_statement, initialized_function, javascript_whitespace,
+};
+use oxc_ast::{
+    AstKind,
+    ast::{
+        ClassType, Comment, Declaration, Expression, JSXAttributeItem, JSXAttributeValue, JSXChild,
+        PropertyKind, Statement, VariableDeclaration,
+    },
+};
+use oxc_span::{GetSpan, Span};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
+
 fn counter_needs_hoisting(expression: &Expression<'_>) -> bool {
     matches!(
         expression.without_parentheses(),
@@ -7,7 +23,7 @@ fn counter_needs_hoisting(expression: &Expression<'_>) -> bool {
     )
 }
 
-fn coverage_hint(content: &str) -> Option<(&str, &str)> {
+pub(super) fn coverage_hint(content: &str) -> Option<(&str, &str)> {
     let (provider, rest) = content
         .trim_start_matches(javascript_whitespace)
         .split_once(javascript_whitespace)?;
@@ -27,18 +43,20 @@ fn coverage_hint(content: &str) -> Option<(&str, &str)> {
     })
 }
 
-struct CoverageExpressionTarget {
-    source: Span,
-    runtime: Span,
+pub(super) struct CoverageExpressionTarget {
+    pub(super) source: Span,
+    pub(super) runtime: Span,
 }
 
-struct CoverageTarget {
-    span: Span,
-    is_expression: bool,
+pub(super) struct CoverageTarget {
+    pub(super) span: Span,
+    pub(super) is_expression: bool,
 }
 
 // Postfix TypeScript wrappers erase without adding runtime operations.
-fn coverage_runtime_expression<'e, 'a>(mut expression: &'e Expression<'a>) -> &'e Expression<'a> {
+pub(super) fn coverage_runtime_expression<'e, 'a>(
+    mut expression: &'e Expression<'a>,
+) -> &'e Expression<'a> {
     loop {
         expression = match expression {
             Expression::ParenthesizedExpression(node) => &node.expression,
@@ -58,18 +76,18 @@ struct IfArms {
 
 // Where Istanbul places counters, so coverage hints can find their targets.
 #[derive(Default)]
-struct CoverageFacts {
-    targets: BTreeMap<u32, CoverageTarget>,
+pub(super) struct CoverageFacts {
+    pub(super) targets: BTreeMap<u32, CoverageTarget>,
     next_targets: BTreeSet<Span>,
     method_functions: BTreeSet<u32>,
     hoisted_values: BTreeSet<u32>,
-    expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
+    pub(super) expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
     declarations: BTreeSet<u32>,
     if_arms: BTreeMap<u32, IfArms>,
 }
 
 impl CoverageFacts {
-    fn record_method_functions(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_method_functions(&mut self, node: AstKind<'_>) {
         // OXC exposes method bodies as Function nodes; Istanbul visits their method wrapper.
         match node {
             AstKind::MethodDefinition(method) => {
@@ -86,7 +104,7 @@ impl CoverageFacts {
         }
     }
 
-    fn record_hoistable_declarations(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_hoistable_declarations(&mut self, node: AstKind<'_>) {
         let statements = match node {
             AstKind::Program(program) => program.body.as_slice(),
             AstKind::BlockStatement(block) => block.body.as_slice(),
@@ -124,7 +142,7 @@ impl CoverageFacts {
         }
     }
 
-    fn record_targets(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_targets(&mut self, node: AstKind<'_>) {
         let coverage_target = match node {
             AstKind::Function(_)
             | AstKind::ArrowFunctionExpression(_)
@@ -175,7 +193,7 @@ impl CoverageFacts {
         }
     }
 
-    fn record_if_arms(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_if_arms(&mut self, node: AstKind<'_>) {
         if let AstKind::IfStatement(statement) = node {
             self.if_arms.insert(
                 statement.span.start,
@@ -198,7 +216,8 @@ impl CoverageFacts {
     }
 }
 
-    fn record_branch_end_ranges(&mut self, node: AstKind<'_>) {
+impl Analysis {
+    pub(super) fn record_branch_end_ranges(&mut self, node: AstKind<'_>) {
         if let AstKind::ParenthesizedExpression(expression) = node {
             self.branch_end_ranges.push(Span::new(
                 expression.expression.without_parentheses().span().end,
@@ -292,7 +311,7 @@ impl CoverageFacts {
         }
     }
 
-    fn record_branch_site(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_branch_site(&mut self, node: AstKind<'_>) {
         let branch = match node {
             AstKind::IfStatement(statement) => Some(BranchSite {
                 kind: "if",
@@ -368,7 +387,7 @@ impl CoverageFacts {
         }
     }
 
-    fn record_coverage_statement(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_coverage_statement(&mut self, node: AstKind<'_>) {
         let required_statement = match node {
             _ if counted_statement(node) => Some(CoverageStatement {
                 span: node.span(),
@@ -408,7 +427,7 @@ impl CoverageFacts {
     }
 
     // Only the last Istanbul hint on a target takes effect; `last_hints` records it.
-    fn apply_coverage_hint(
+    pub(super) fn apply_coverage_hint(
         &mut self,
         source: &str,
         comments: &[Comment],
@@ -626,7 +645,7 @@ impl CoverageFacts {
         json!({"count":self.coverage_suppressions.len(),"hints":self.coverage_suppressions})
     }
 
-    fn coverage_comment_target(
+    pub(super) fn coverage_comment_target(
         &self,
         source: &str,
         comments: &[Comment],
@@ -665,7 +684,7 @@ impl CoverageFacts {
             })
     }
 
-    fn coverage_runtime_target(&self, target: Span) -> Span {
+    pub(super) fn coverage_runtime_target(&self, target: Span) -> Span {
         self.coverage_expression_target(target)
             .map_or(target, |expression| expression.runtime)
     }
@@ -716,4 +735,4 @@ impl CoverageFacts {
             index,
         })
     }
-
+}

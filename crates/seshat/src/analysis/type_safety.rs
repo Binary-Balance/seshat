@@ -1,3 +1,15 @@
+// Type-safety escapes and TypeScript suppression directives.
+use super::{Analysis, initialized_function, javascript_whitespace};
+use oxc_ast::{
+    AstKind,
+    ast::{
+        Comment, Declaration, ExportDefaultDeclarationKind, Expression, Program, TSType, TSTypeName,
+    },
+};
+use oxc_span::{GetSpan, Span};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
 #[derive(Debug, Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TypeSafety {
@@ -10,7 +22,7 @@ pub struct TypeSafety {
     ts_nocheck: u32,
 }
 
-enum Escape {
+pub(super) enum Escape {
     Any,
     Assertion,
     DoubleAssertion,
@@ -48,21 +60,21 @@ fn asserted(expression: &Expression<'_>) -> bool {
     }
 }
 
-struct EscapeSite {
-    span: Span,
-    escape: Escape,
+pub(super) struct EscapeSite {
+    pub(super) span: Span,
+    pub(super) escape: Escape,
 }
 
 // Escapes are counted against their owning scope once all scopes exist.
 #[derive(Default)]
-struct TypeSafetyFacts {
-    escapes: Vec<EscapeSite>,
+pub(super) struct TypeSafetyFacts {
+    pub(super) escapes: Vec<EscapeSite>,
     // A leading directive on a declaration applies to the function it initializes.
     suppression_targets: BTreeMap<u32, u32>,
 }
 
 impl TypeSafetyFacts {
-    fn record_suppression_target(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_suppression_target(&mut self, node: AstKind<'_>) {
         let suppression_target = match node {
             AstKind::ExportDeclaration(export) => match &export.declaration {
                 Declaration::FunctionDeclaration(function) => Some(function.span.start),
@@ -102,7 +114,7 @@ impl TypeSafetyFacts {
         }
     }
 
-    fn record_escapes(&mut self, node: AstKind<'_>) {
+    pub(super) fn record_escapes(&mut self, node: AstKind<'_>) {
         let assertion = match node {
             AstKind::TSAnyKeyword(_) => {
                 self.escapes.push(EscapeSite {
@@ -142,7 +154,8 @@ impl TypeSafetyFacts {
     }
 }
 
-    fn record_typescript_directive(
+impl Analysis {
+    pub(super) fn record_typescript_directive(
         &mut self,
         source: &str,
         program: &Program<'_>,
@@ -217,7 +230,7 @@ impl TypeSafetyFacts {
         }
     }
 
-    fn count_escape(&mut self, owner: Option<usize>, escape: Escape) {
+    pub(super) fn count_escape(&mut self, owner: Option<usize>, escape: Escape) {
         if let Some(index) = owner {
             self.scopes[index].type_safety.count(escape);
         } else {
@@ -228,4 +241,4 @@ impl TypeSafetyFacts {
     pub fn type_safety(&self) -> Value {
         json!({"unowned":self.unowned_type_safety,"suppressions":self.suppressions})
     }
-
+}

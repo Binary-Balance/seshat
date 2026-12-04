@@ -1,3 +1,9 @@
+use super::coverage_hints::coverage_hint;
+use super::*;
+use oxc_allocator::Allocator;
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+
 #[test]
 fn load_evidence_requires_direct_uncaught_error_construction() {
     let source = "const emoji='🎸';\r\nif (true) throw new Error('module');\r\nfunction f(){throw new Error('function');}\ntry {throw new Error('caught');} catch {}\nthrow 'primitive';\nthrow new TypeError('unsupported');";
