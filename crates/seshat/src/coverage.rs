@@ -1,5 +1,8 @@
 use crate::{
-    analysis::{Analysis, Scope, supports_line_positions},
+    analysis::{
+        Analysis, EquivalentDeclaration, Scope, TypeSafety, coverage_suppression_report,
+        file_type_safety, supports_line_positions,
+    },
     assessment,
 };
 use serde_json::{Value, json};
@@ -35,8 +38,9 @@ pub struct FunctionCoverage {
     complexity: u32,
     cognitive_complexity: u32,
     pub status: CoverageStatus,
-    // Analysis findings, which collection extends with per-setup inferred any.
-    pub type_safety: Value,
+    pub type_safety: TypeSafety,
+    /// Set by collection, per setup.
+    pub inferred_any: Option<Vec<InferredAny>>,
     coverage_suppressions: u32,
     covered: usize,
     total: usize,
@@ -58,7 +62,7 @@ impl FunctionCoverage {
         });
         let mut row = json!({"name":self.name,"start":self.start,"complexity":self.complexity,
             "cognitiveComplexity":self.cognitive_complexity,"status":self.status.label(),
-            "typeSafety":self.type_safety,
+            "typeSafety":with_inferred_any(json!(self.type_safety), &self.inferred_any),
             "coverageSuppressions":self.coverage_suppressions,
             "covered":self.covered,"total":self.total,"coverage":self.coverage,
             "branchCovered":self.branch_covered,"branchTotal":self.branch_total,
@@ -81,22 +85,74 @@ impl FunctionCoverage {
     }
 }
 
+/// One setup's inferred-any findings for a function, or outside function rows.
+#[derive(Clone)]
+pub struct InferredAny {
+    pub setup: String,
+    pub findings: InferredAnyFindings,
+}
+
+#[derive(Clone)]
+pub enum InferredAnyFindings {
+    /// The checker's locations of inferred `any`.
+    Known(Vec<Value>),
+    /// The compiler helper's state for the source instead, such as `not-in-program`.
+    Unavailable(String),
+}
+
+impl InferredAny {
+    pub fn state(&self) -> &str {
+        match &self.findings {
+            InferredAnyFindings::Known(_) => "known",
+            InferredAnyFindings::Unavailable(state) => state,
+        }
+    }
+
+    pub fn count(&self) -> Option<usize> {
+        match &self.findings {
+            InferredAnyFindings::Known(locations) => Some(locations.len()),
+            InferredAnyFindings::Unavailable(_) => None,
+        }
+    }
+
+    pub fn json(&self) -> Value {
+        let locations = match &self.findings {
+            InferredAnyFindings::Known(locations) => Some(locations),
+            InferredAnyFindings::Unavailable(_) => None,
+        };
+        json!({"setup":self.setup,"state":self.state(),"count":self.count(),"locations":locations})
+    }
+}
+
+// Analysis's findings, with each setup's inferred any once collection adds it.
+fn with_inferred_any(mut findings: Value, inferred_any: &Option<Vec<InferredAny>>) -> Value {
+    if let Some(rows) = inferred_any {
+        findings["inferredAny"] = rows.iter().map(InferredAny::json).collect();
+    }
+    findings
+}
+
+/// A source's type-safety findings outside function rows.
+pub struct SourceTypeSafety {
+    pub unowned: TypeSafety,
+    suppressions: Vec<Value>,
+    /// Set by collection, per setup.
+    pub inferred_any: Option<Vec<InferredAny>>,
+}
+
 // One source's attributed coverage. `json` is its only report form.
 pub struct CoverageResult {
     pub complete: bool,
     pub functions: Vec<FunctionCoverage>,
     pub problems: Vec<String>,
-    // Analysis output, which collection extends after attribution.
-    pub type_safety: Value,
-    coverage_suppressions: Value,
-    equivalent_declarations: Vec<DeclarationRow>,
+    pub type_safety: SourceTypeSafety,
+    pub coverage_suppressions: Vec<Value>,
+    pub equivalent_declarations: Vec<DeclarationRow>,
 }
 
 // One equivalence declaration, whose status mutation may resolve.
-struct DeclarationRow {
-    // Analysis's report row, with its status before mutation.
-    row: Value,
-    local_id: Option<usize>,
+pub struct DeclarationRow {
+    pub declaration: EquivalentDeclaration,
     resolved: Option<assessment::DeclarationStatus>,
 }
 
@@ -104,7 +160,7 @@ impl CoverageResult {
     /// Records what operator mutant `local_id`'s verdict says about its declaration.
     pub fn resolve_declaration(&mut self, local_id: usize, status: assessment::DeclarationStatus) {
         for declaration in &mut self.equivalent_declarations {
-            if declaration.local_id == Some(local_id) {
+            if declaration.declaration.local_id == Some(local_id) {
                 declaration.resolved = Some(status);
             }
         }
@@ -114,19 +170,18 @@ impl CoverageResult {
         let declarations: Vec<_> = self
             .equivalent_declarations
             .iter()
-            .map(|declaration| {
-                let mut row = declaration.row.clone();
-                if let Some(status) = declaration.resolved {
-                    row["status"] = json!(status.label());
-                }
-                row
-            })
+            .map(|row| row.declaration.json(row.resolved))
             .collect();
+        let type_safety = &self.type_safety;
+        let file = with_inferred_any(
+            file_type_safety(&type_safety.unowned, &type_safety.suppressions),
+            &type_safety.inferred_any,
+        );
         json!({"complete":self.complete,
             "functions":self.functions.iter().map(FunctionCoverage::json).collect::<Vec<_>>(),
             "problems":self.problems,
-            "typeSafety":self.type_safety,
-            "coverageSuppressions":self.coverage_suppressions,
+            "typeSafety":file,
+            "coverageSuppressions":coverage_suppression_report(&self.coverage_suppressions),
             "equivalentDeclarations":declarations})
     }
 }
@@ -753,7 +808,8 @@ fn function_row(
         complexity: scope.complexity,
         cognitive_complexity: scope.cognitive_complexity,
         status,
-        type_safety: json!(scope.type_safety),
+        type_safety: scope.type_safety,
+        inferred_any: None,
         coverage_suppressions: scope.coverage_suppressions,
         covered,
         total,
@@ -850,24 +906,21 @@ pub fn attribute<'a>(
         complete,
         functions: rows,
         problems: attribution.problems,
-        type_safety: analysis.type_safety(),
-        coverage_suppressions: analysis.coverage_suppressions(),
-        equivalent_declarations: declaration_rows(analysis),
+        type_safety: SourceTypeSafety {
+            unowned: analysis.unowned_type_safety,
+            suppressions: analysis.suppressions.clone(),
+            inferred_any: None,
+        },
+        coverage_suppressions: analysis.coverage_suppressions.clone(),
+        equivalent_declarations: analysis
+            .equivalences
+            .iter()
+            .map(|declaration| DeclarationRow {
+                declaration: declaration.clone(),
+                resolved: None,
+            })
+            .collect(),
     }
-}
-
-fn declaration_rows(analysis: &Analysis) -> Vec<DeclarationRow> {
-    let Value::Array(rows) = analysis.equivalent_declarations_json() else {
-        unreachable!("analysis reports declarations as an array");
-    };
-    rows.into_iter()
-        .zip(&analysis.equivalences)
-        .map(|(row, declaration)| DeclarationRow {
-            row,
-            local_id: declaration.local_id,
-            resolved: None,
-        })
-        .collect()
 }
 
 #[cfg(test)]

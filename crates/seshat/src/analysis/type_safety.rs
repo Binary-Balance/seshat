@@ -10,16 +10,21 @@ use oxc_span::{GetSpan, Span};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-#[derive(Debug, Default, serde::Serialize)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TypeSafety {
-    explicit_any: u32,
-    type_assertions: u32,
-    double_assertions: u32,
-    non_null_assertions: u32,
-    ts_ignore: u32,
-    ts_expect_error: u32,
-    ts_nocheck: u32,
+    pub explicit_any: u32,
+    pub type_assertions: u32,
+    pub double_assertions: u32,
+    pub non_null_assertions: u32,
+    pub ts_ignore: u32,
+    pub ts_expect_error: u32,
+    pub ts_nocheck: u32,
+}
+
+/// A file's findings outside function rows, as reports show them.
+pub fn file_type_safety(unowned: &TypeSafety, suppressions: &[Value]) -> Value {
+    json!({"unowned":unowned,"suppressions":suppressions})
 }
 
 pub(super) enum Escape {
@@ -239,6 +244,6 @@ impl Analysis {
     }
 
     pub fn type_safety(&self) -> Value {
-        json!({"unowned":self.unowned_type_safety,"suppressions":self.suppressions})
+        file_type_safety(&self.unowned_type_safety, &self.suppressions)
     }
 }

@@ -1539,7 +1539,7 @@ export const exported = (value: number = "wrong"): number => value;
             suppression["owner"], analysis.scopes[owner].span.start,
             "{suppression}, target {target}"
         );
-        let counts = serde_json::to_value(&analysis.scopes[owner].type_safety).unwrap();
+        let counts = serde_json::to_value(analysis.scopes[owner].type_safety).unwrap();
         assert_eq!(
             counts[if suppression["kind"] == "@ts-ignore" {
                 "tsIgnore"

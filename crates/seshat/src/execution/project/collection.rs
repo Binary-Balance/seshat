@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     assessment::{self, PseudoTest, TestState, Verdict},
-    coverage,
+    coverage::{self, InferredAny, InferredAnyFindings},
     execution::{
         CommandEvidence, cancellation_signal, classify, job, job_failure, module_file_url,
         module_path, observe_node_loads,
@@ -1427,15 +1427,20 @@ fn attribute_inferred_any(
             }
         }
         for (rows, locations) in rows.iter_mut().zip(locations) {
-            rows.push(json!({"setup":setup.name,"state":state,
-                "count":(state == "known").then_some(locations.len()),
-                "locations":(state == "known").then_some(locations)}));
+            rows.push(InferredAny {
+                setup: setup.name.clone(),
+                findings: if state == "known" {
+                    InferredAnyFindings::Known(locations)
+                } else {
+                    InferredAnyFindings::Unavailable(state.into())
+                },
+            });
         }
     }
-    for (function, findings) in measured.functions.iter_mut().zip(&rows) {
-        function.type_safety["inferredAny"] = json!(findings);
+    measured.type_safety.inferred_any = rows.pop();
+    for (function, findings) in measured.functions.iter_mut().zip(rows) {
+        function.inferred_any = Some(findings);
     }
-    measured.type_safety["inferredAny"] = json!(rows.last().unwrap());
 }
 
 fn direct_runner_args<'a>(runner: &Runner, args: &'a [String]) -> Option<&'a [String]> {
@@ -3476,9 +3481,10 @@ mod tests {
         for findings in measured
             .functions
             .iter()
-            .map(|function| &function.type_safety["inferredAny"])
-            .chain(std::iter::once(&measured.type_safety["inferredAny"]))
+            .map(|function| &function.inferred_any)
+            .chain(std::iter::once(&measured.type_safety.inferred_any))
         {
+            let findings: Vec<_> = findings.iter().flatten().map(InferredAny::json).collect();
             assert_eq!(findings[0]["count"], 1);
             assert_eq!(findings[0]["locations"].as_array().unwrap().len(), 1);
             assert_eq!(findings[1]["count"], 0);

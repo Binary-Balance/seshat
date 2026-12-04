@@ -11,9 +11,11 @@ mod type_safety;
 
 use complexity::{CognitiveTraversal, ComplexityFacts, RecursionFacts};
 use coverage_hints::CoverageFacts;
+pub use coverage_hints::coverage_suppression_report;
 use inspection::ExtremeFacts;
 use mutation::OperatorFacts;
-use type_safety::{TypeSafety, TypeSafetyFacts};
+use type_safety::TypeSafetyFacts;
+pub use type_safety::{TypeSafety, file_type_safety};
 
 use oxc_ast::{AstKind, ast::Expression};
 use oxc_span::Span;
@@ -158,6 +160,7 @@ pub struct OperatorSiteCounts {
 
 // A project's statement that one operator mutant cannot change behaviour.
 // Seshat checks where it points, not whether the claim is true.
+#[derive(Clone)]
 pub struct EquivalentDeclaration {
     pub start: u32,
     pub end: u32,
@@ -188,12 +191,12 @@ pub struct Analysis {
     caught_blocks: Vec<Span>,
     switching_start: Option<u32>,
     extreme: ExtremeFacts,
-    unowned_type_safety: TypeSafety,
-    suppressions: Vec<Value>,
+    pub unowned_type_safety: TypeSafety,
+    pub suppressions: Vec<Value>,
     type_safety_facts: TypeSafetyFacts,
     coverage_facts: CoverageFacts,
     complexity_facts: ComplexityFacts,
-    coverage_suppressions: Vec<Value>,
+    pub coverage_suppressions: Vec<Value>,
     pub coverage_ignored_file: bool,
     coverage_ignored_ranges: Vec<Span>,
     coverage_ignored_outcomes: BTreeSet<IgnoredOutcome>,
