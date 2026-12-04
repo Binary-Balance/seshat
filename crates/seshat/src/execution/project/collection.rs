@@ -117,7 +117,7 @@ struct MutantExecution {
 // their baselines instead of copying the project and checking it again.
 struct Workers {
     copies: Vec<(CapturedProject, OwnedDirectory)>,
-    baselines: Vec<Value>,
+    baselines: Vec<WorkerCheck>,
     ready: bool,
     error: Option<String>,
     preparation_ms: f64,
@@ -155,9 +155,46 @@ impl MutationPlan {
     }
 }
 
+/// A check of a copy's unchanged or prepared sources before its mutants run:
+/// a row of the report's `workerBaselines` or `preparedBaselines`.
+struct WorkerCheck {
+    setup: String,
+    /// Absent for the primary copy's prepared baseline.
+    worker: Option<usize>,
+    phase: WorkerPhase,
+    evidence: CommandEvidence,
+}
+
+enum WorkerPhase {
+    /// The setup's tests on the copy's unchanged sources. Its time helps set
+    /// the setup's mutant limit.
+    Baseline,
+    /// The setup's typecheck on the copy's unchanged sources, so a mutant's
+    /// typecheck failure counts as the mutant's.
+    Typecheck,
+    /// The setup's tests on sources prepared for switching.
+    PreparedBaseline,
+}
+
+impl WorkerCheck {
+    fn json(self) -> Value {
+        let mut row = self.evidence.into_json();
+        row["name"] = json!(self.setup);
+        if let Some(worker) = self.worker {
+            row["worker"] = json!(worker);
+        }
+        match self.phase {
+            WorkerPhase::Baseline => {}
+            WorkerPhase::Typecheck => row["phase"] = json!("typecheck"),
+            WorkerPhase::PreparedBaseline => row["phase"] = json!("prepared-baseline"),
+        }
+        row
+    }
+}
+
 struct MutationPreparation {
-    worker_baselines: Vec<Value>,
-    prepared_baselines: Vec<Value>,
+    worker_baselines: Vec<WorkerCheck>,
+    prepared_baselines: Vec<WorkerCheck>,
     prepared_baseline_jobs: usize,
     prepared_baseline_ms: Option<f64>,
     switch_preparation_ms: Option<f64>,
@@ -186,8 +223,85 @@ struct CompilerFindings {
     lifecycle_error: Option<String>,
 }
 
+/// One setup's checks of the unchanged sources: a row of the report's `setups`.
+struct SetupCheck {
+    name: String,
+    /// The compiler findings helper's receipt, with its job.
+    compiler_strictness: Value,
+    /// The helper's inferred-any summary, without its per-source findings.
+    inferred_any: Value,
+    typecheck: Check,
+    baseline: Check,
+    coverage: Check,
+    selection: Value,
+    timings: SetupTimings,
+    mutant_timeout_ms: Option<u64>,
+    uncapped_mutant_timeout_ms: Option<u64>,
+}
+
+enum Check {
+    NotRun,
+    /// The compiler findings helper already ran every check this typecheck would.
+    Reused,
+    Ran(CommandEvidence),
+}
+
+#[derive(Default)]
+struct SetupTimings {
+    compiler_strictness_ms: Option<f64>,
+    typecheck_ms: Option<f64>,
+    baseline_ms: Option<f64>,
+    coverage_ms: Option<f64>,
+}
+
+impl SetupCheck {
+    fn not_run(name: &str, mutate: bool) -> Self {
+        Self {
+            name: name.into(),
+            compiler_strictness: Value::Null,
+            inferred_any: Value::Null,
+            typecheck: Check::NotRun,
+            baseline: Check::NotRun,
+            coverage: Check::NotRun,
+            selection: json!({"state":if mutate { "not-run" } else { "not-requested" }}),
+            timings: SetupTimings::default(),
+            mutant_timeout_ms: None,
+            uncapped_mutant_timeout_ms: None,
+        }
+    }
+
+    fn json(self) -> Value {
+        let timings = &self.timings;
+        json!({"name":self.name,"compilerStrictness":self.compiler_strictness,
+            "inferredAny":self.inferred_any,"typecheck":self.typecheck.json(),
+            "baseline":self.baseline.json(),"coverage":self.coverage.json(),
+            "selection":self.selection,"timings":{"compilerStrictnessMs":timings.compiler_strictness_ms,
+                "typecheckMs":timings.typecheck_ms,"baselineMs":timings.baseline_ms,
+                "coverageMs":timings.coverage_ms},
+            "mutantTimeoutMs":self.mutant_timeout_ms,
+            "uncappedMutantTimeoutMs":self.uncapped_mutant_timeout_ms})
+    }
+}
+
+impl Check {
+    fn evidence(&self) -> Option<&CommandEvidence> {
+        match self {
+            Check::Ran(evidence) => Some(evidence),
+            Check::NotRun | Check::Reused => None,
+        }
+    }
+
+    fn json(self) -> Value {
+        match self {
+            Check::NotRun => json!({"state":"not-run"}),
+            Check::Reused => json!({"state":"passed","reusedFrom":"compilerStrictness"}),
+            Check::Ran(evidence) => evidence.into_json(),
+        }
+    }
+}
+
 struct OriginalChecks {
-    setups: Vec<Value>,
+    setups: Vec<SetupCheck>,
     baselines: Vec<TestState>,
     reports: Vec<Value>,
     inferred_sources: Vec<Value>,
@@ -477,11 +591,6 @@ fn browser_setup(browser: &Value) -> Result<(), String> {
     Ok(())
 }
 
-// A serialised job's runs, including a browser retry.
-fn attempts(job: &Value) -> usize {
-    1 + usize::from(job["browserRetry"].is_object())
-}
-
 fn per_second(count: usize, wall_ms: f64) -> Value {
     if wall_ms.is_finite() && wall_ms > 0.0 {
         json!(count as f64 / (wall_ms / 1000.0))
@@ -628,14 +737,6 @@ fn locked_version(
     (versions.len() == 1).then(|| versions.into_iter().next().unwrap().to_string())
 }
 
-fn receipt_report(setup: &Value) -> Option<&Value> {
-    ["baseline", "coverage"].iter().find_map(|key| {
-        setup[*key]["report"]
-            .as_object()
-            .map(|_| &setup[*key]["report"])
-    })
-}
-
 fn actual_version<'a>(report: Option<&'a Value>, runner: Runner, package: &str) -> Option<&'a str> {
     let report = report?;
     if matches!(runner, Runner::Jest) && report["environment"]["name"] == package {
@@ -773,7 +874,7 @@ fn attribute_inferred_any(
     analysis: &Analysis,
     source: &str,
     path: &str,
-    setups: &[Value],
+    setups: &[SetupCheck],
     findings: &[Value],
     measured: &mut coverage::CoverageResult,
 ) {
@@ -782,13 +883,9 @@ fn attribute_inferred_any(
         let finding = findings
             .as_array()
             .and_then(|sources| sources.iter().find(|source| source["path"] == path));
-        let mut state = if setup["inferredAny"]["state"] == "known" {
-            finding
-                .and_then(|source| source["state"].as_str())
-                .unwrap_or("unknown")
-        } else {
-            "unknown"
-        };
+        let mut state = finding
+            .and_then(|source| source["state"].as_str())
+            .unwrap_or("unknown");
         let mut locations = vec![Vec::new(); rows.len()];
         if state == "known" {
             let valid = finding
@@ -824,7 +921,7 @@ fn attribute_inferred_any(
             }
         }
         for (rows, locations) in rows.iter_mut().zip(locations) {
-            rows.push(json!({"setup":setup["name"],"state":state,
+            rows.push(json!({"setup":setup.name,"state":state,
                 "count":(state == "known").then_some(locations.len()),
                 "locations":(state == "known").then_some(locations)}));
         }
@@ -899,17 +996,13 @@ fn runner_concurrency(
 }
 
 impl CapturedProject {
-    fn diagnostics(&self, setups: &[Value], mutation: Option<&Value>) -> Value {
+    fn diagnostics(&self, setups: &[SetupCheck], mutation: Option<&Value>) -> Value {
         let mut runner_versions = Vec::new();
         let mut concurrency = Vec::new();
         for (config, result) in self.config.setups.iter().zip(setups) {
-            let report = receipt_report(result);
-            let test_report = result["baseline"]["report"]
-                .as_object()
-                .map(|_| &result["baseline"]["report"]);
-            let coverage_report = result["coverage"]["report"]
-                .as_object()
-                .map(|_| &result["coverage"]["report"]);
+            let test_report = result.baseline.evidence().and_then(CommandEvidence::report);
+            let coverage_report = result.coverage.evidence().and_then(CommandEvidence::report);
+            let report = test_report.or(coverage_report);
             let package = nearest_json(&self.directory.0, &config.cwd, "package.json");
             let lock = nearest_json(&self.directory.0, &config.cwd, "package-lock.json");
             let node = report.and_then(|value| value["node"].as_str());
@@ -1439,7 +1532,7 @@ impl CapturedProject {
         label: &str,
         worker: Option<usize>,
         progress: &Progress,
-    ) -> (Vec<Value>, bool) {
+    ) -> (Vec<WorkerCheck>, bool) {
         let mut rows = Vec::new();
         let mut ready = true;
         for (index, setup) in self.config.setups.iter().enumerate() {
@@ -1456,13 +1549,12 @@ impl CapturedProject {
                 .run_job(setup, &setup.test, evidence, &id, JobKind::Test)
                 .unwrap_or_else(CommandEvidence::error);
             ready &= checked.state == TestState::Passed;
-            let mut row = checked.into_json();
-            row["name"] = json!(setup.name);
-            row["phase"] = json!("prepared-baseline");
-            if let Some(worker) = worker {
-                row["worker"] = json!(worker);
-            }
-            rows.push(row);
+            rows.push(WorkerCheck {
+                setup: setup.name.clone(),
+                worker,
+                phase: WorkerPhase::PreparedBaseline,
+                evidence: checked,
+            });
             if !ready {
                 break;
             }
@@ -1771,24 +1863,26 @@ impl CapturedProject {
                     .typecheck
                     .as_ref()
                     .filter(|_| setup.typecheck_mutants)
-                    .map(|args| (args, JobKind::Typecheck, Some("typecheck")));
-                for (args, kind, phase) in
-                    typecheck
-                        .into_iter()
-                        .chain([(&setup.test, JobKind::Test, None)])
-                {
-                    let job_id = phase.map_or(id.clone(), |phase| format!("{id}-{phase}"));
+                    .map(|args| (args, JobKind::Typecheck, WorkerPhase::Typecheck));
+                for (args, kind, phase) in typecheck.into_iter().chain([(
+                    &setup.test,
+                    JobKind::Test,
+                    WorkerPhase::Baseline,
+                )]) {
+                    let job_id = match phase {
+                        WorkerPhase::Typecheck => format!("{id}-typecheck"),
+                        _ => id.clone(),
+                    };
                     let checked = worker
                         .run_job(setup, args, &receipts.0, &job_id, kind)
                         .unwrap_or_else(CommandEvidence::error);
                     workers.ready &= checked.state == TestState::Passed;
-                    let mut row = checked.into_json();
-                    row["worker"] = json!(worker_id);
-                    row["name"] = json!(setup.name);
-                    if let Some(phase) = phase {
-                        row["phase"] = json!(phase);
-                    }
-                    workers.baselines.push(row);
+                    workers.baselines.push(WorkerCheck {
+                        setup: setup.name.clone(),
+                        worker: Some(worker_id),
+                        phase,
+                        evidence: checked,
+                    });
                     if !workers.ready {
                         break;
                     }
@@ -1969,7 +2063,7 @@ impl CapturedProject {
                 let (rows, ready) =
                     self.run_prepared_baselines(evidence, "primary", None, progress);
                 worker_ready &= ready;
-                prepared_baseline_jobs = rows.iter().map(attempts).sum();
+                prepared_baseline_jobs = rows.iter().map(|row| row.evidence.attempts()).sum();
                 prepared_baselines = rows;
                 prepared_baseline_ms =
                     Some(prepared_baseline_started.elapsed().as_secs_f64() * 1000.0);
@@ -2242,13 +2336,17 @@ impl CapturedProject {
             "score":if complete {assessed.score} else {None},"outcomes":outcomes,
             "jobsAttempted":jobs_attempted,"executionMs":started.elapsed().as_secs_f64()*1000.0,
             "workersRequested":self.config.workers,"workersUsed":workers_used,
-            "workerBaselineJobs":worker_baselines.iter().map(attempts).sum::<usize>(),"workerBaselines":worker_baselines,
+            "workerBaselineJobs":worker_baselines.iter().map(|row| row.evidence.attempts()).sum::<usize>(),
+            "workerBaselines":worker_baselines.into_iter().map(WorkerCheck::json).collect::<Vec<_>>(),
             "workerPreparationMs":preparation_ms,"mutationWallMs":scheduling_ms,
             "workerCleanupMs":cleanup_ms,"completed":completed,"notRun":plan.len()-completed,"unresolved":plan.len()-resolved,
             "diagnostics":diagnostics,
             "error":run_error,"restorationError":restoration_error});
         if switching {
-            result["preparedBaselines"] = json!(prepared_baselines);
+            result["preparedBaselines"] = prepared_baselines
+                .into_iter()
+                .map(WorkerCheck::json)
+                .collect();
             result["preparedBaselineJobs"] = json!(prepared_baseline_jobs);
             result["switchPreparationMs"] = json!(switch_preparation_ms);
             result["preparedBaselineMs"] = json!(prepared_baseline_ms);
@@ -2340,12 +2438,8 @@ impl CapturedProject {
         mut complete: bool,
         progress: &Progress,
     ) -> OriginalChecks {
-        let mut setups: Vec<_> = self.config.setups.iter().map(|setup| json!({"name":setup.name,"typecheck":{"state":"not-run"},"baseline":{"state":"not-run"},"coverage":{"state":"not-run"},"mutantTimeoutMs":null,"uncappedMutantTimeoutMs":null})).collect();
-        for setup in &mut setups {
-            setup["timings"] = json!({"compilerStrictnessMs":null,"typecheckMs":null,"baselineMs":null,"coverageMs":null});
-            setup["selection"] = json!({"state":if mutate { "not-run" } else { "not-requested" }});
-        }
-        let mut baselines = vec![TestState::NotRun; setups.len()];
+        let mut setups = Vec::new();
+        let mut baselines = vec![TestState::NotRun; self.config.setups.len()];
         let mut reports = Vec::new();
         let mut inferred_sources = Vec::new();
         let mut helper_typechecks = Vec::new();
@@ -2377,20 +2471,26 @@ impl CapturedProject {
                 .unwrap_or_else(
                     || json!({"state":"unknown","error":strictness["error"],"ms":null}),
                 );
-            inferred_sources.push(
-                inferred
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("sources")
-                    .unwrap_or(Value::Null),
-            );
-            setups[index]["inferredAny"] = inferred;
-            setups[index]["compilerStrictness"] = strictness;
+            let sources = inferred
+                .as_object_mut()
+                .unwrap()
+                .remove("sources")
+                .unwrap_or(Value::Null);
+            // Per-source findings count only when the helper's summary is known.
+            inferred_sources.push(if inferred["state"] == "known" {
+                sources
+            } else {
+                Value::Null
+            });
+            let mut row = SetupCheck::not_run(&setup.name, mutate);
+            row.inferred_any = inferred;
+            row.compiler_strictness = strictness;
             if attempted {
                 commands_run += 1;
-                setups[index]["timings"]["compilerStrictnessMs"] =
-                    json!(phase_started.elapsed().as_secs_f64() * 1000.0);
+                row.timings.compiler_strictness_ms =
+                    Some(phase_started.elapsed().as_secs_f64() * 1000.0);
             }
+            setups.push(row);
         }
         for (index, setup) in self.config.setups.iter().enumerate() {
             if cancellation_signal() != 0 {
@@ -2401,8 +2501,7 @@ impl CapturedProject {
             }
             if helper_typechecks[index] {
                 // The compiler findings helper already ran every check this tsc command would.
-                setups[index]["typecheck"] =
-                    json!({"state":"passed","reusedFrom":"compilerStrictness"});
+                setups[index].typecheck = Check::Reused;
             } else if let Some(args) = &setup.typecheck {
                 progress.phase(format_args!("typecheck {:?}", setup.name));
                 let phase_started = Instant::now();
@@ -2415,9 +2514,9 @@ impl CapturedProject {
                     .run_job(setup, args, evidence, &id, JobKind::Typecheck)
                     .unwrap_or_else(CommandEvidence::error);
                 complete = checked.state == TestState::Passed;
-                setups[index]["typecheck"] = checked.into_json();
-                setups[index]["timings"]["typecheckMs"] =
-                    json!(phase_started.elapsed().as_secs_f64() * 1000.0);
+                setups[index].typecheck = Check::Ran(checked);
+                setups[index].timings.typecheck_ms =
+                    Some(phase_started.elapsed().as_secs_f64() * 1000.0);
                 if !complete {
                     break;
                 }
@@ -2432,17 +2531,17 @@ impl CapturedProject {
             progress.phase(format_args!("baseline {:?}", setup.name));
             let phase_started = Instant::now();
             let baseline = run().unwrap_or_else(CommandEvidence::error);
-            setups[index]["timings"]["baselineMs"] =
-                json!(phase_started.elapsed().as_secs_f64() * 1000.0);
+            setups[index].timings.baseline_ms =
+                Some(phase_started.elapsed().as_secs_f64() * 1000.0);
             baselines[index] = baseline.state;
-            setups[index]["baseline"] = baseline.into_json();
-            commands_run += attempts(&setups[index]["baseline"]) as u64;
-            if setups[index]["baseline"]["state"] != "passed" {
+            commands_run += baseline.attempts() as u64;
+            setups[index].baseline = Check::Ran(baseline);
+            if baselines[index] != TestState::Passed {
                 complete = false;
                 break;
             }
             let collect =
-                || -> Result<(Value, Value), String> {
+                || -> Result<(CommandEvidence, Value), String> {
                     let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd))
                         .map_err(|e| e.to_string())?;
                     let path = cwd.join(&setup.coverage.report);
@@ -2460,58 +2559,60 @@ impl CapturedProject {
                         "{}-{index}-coverage",
                         evidence.file_name().unwrap().to_str().unwrap()
                     );
-                    let mut result = self
-                        .run_job(
-                            setup,
-                            &setup.coverage.command,
-                            evidence,
-                            &id,
-                            JobKind::Coverage(&path),
-                        )?
-                        .into_json();
-                    if result["state"] != "passed" {
+                    let mut result = self.run_job(
+                        setup,
+                        &setup.coverage.command,
+                        evidence,
+                        &id,
+                        JobKind::Coverage(&path),
+                    )?;
+                    if result.state != TestState::Passed {
                         return Ok((result, Value::Null));
                     }
                     match validate_coverage_report(&self.directory.0, &path) {
                         Ok(report) => Ok((result, report)),
                         Err(error) => {
-                            result["state"] = json!("execution-error");
-                            result["coverageError"] = json!(error);
+                            result.state = TestState::ExecutionError;
+                            result.details["coverageError"] = json!(error);
                             Ok((result, Value::Null))
                         }
                     }
                 };
             progress.phase(format_args!("coverage {:?}", setup.name));
             let phase_started = Instant::now();
-            match collect() {
+            let coverage = match collect() {
                 Ok((result, report)) => {
-                    complete = result["state"] == "passed";
+                    complete = result.state == TestState::Passed;
                     if complete && mutate {
+                        let baseline = setups[index].baseline.evidence();
                         self.test_selection[index] = selection::SetupEvidence::collect(
                             self,
                             setup,
-                            &setups[index]["baseline"]["report"],
-                            &result["report"],
+                            baseline
+                                .and_then(CommandEvidence::report)
+                                .unwrap_or(&Value::Null),
+                            result.report().unwrap_or(&Value::Null),
                             &report,
                         );
-                        setups[index]["selection"] = match &self.test_selection[index] {
+                        setups[index].selection = match &self.test_selection[index] {
                             Ok(_) => json!({"state":"available"}),
                             Err(fallback) => fallback.json(),
                         };
                     }
-                    setups[index]["coverage"] = result;
                     if complete {
                         reports.push(report);
                     }
+                    result
                 }
                 Err(error) => {
                     complete = false;
-                    setups[index]["coverage"] = json!({"state":"execution-error","error":error});
+                    CommandEvidence::error(error)
                 }
-            }
-            commands_run += attempts(&setups[index]["coverage"]) as u64;
-            setups[index]["timings"]["coverageMs"] =
-                json!(phase_started.elapsed().as_secs_f64() * 1000.0);
+            };
+            commands_run += coverage.attempts() as u64;
+            setups[index].coverage = Check::Ran(coverage);
+            setups[index].timings.coverage_ms =
+                Some(phase_started.elapsed().as_secs_f64() * 1000.0);
         }
         OriginalChecks {
             setups,
@@ -2637,11 +2738,12 @@ impl CapturedProject {
                     .baselines
                     .iter()
                     // Worker typechecks share this list; only test runs are baselines.
-                    .filter(|baseline| {
-                        baseline["name"] == setup.name && baseline["phase"].is_null()
+                    .filter(|check| {
+                        check.setup == setup.name && matches!(check.phase, WorkerPhase::Baseline)
                     })
-                    .chain([&row["baseline"]])
-                    .filter_map(|baseline| baseline["ms"].as_f64())
+                    .map(|check| &check.evidence)
+                    .chain(row.baseline.evidence())
+                    .filter_map(CommandEvidence::ms)
                     .fold(0.0, f64::max);
                 ((slowest * setup.mutant_timeout_factor).ceil() as u64)
                     .max(setup.mutant_timeout_min_ms)
@@ -2749,7 +2851,7 @@ impl CapturedProject {
                 .iter()
                 .any(|job| job["jobsAttempted"].as_u64().is_some_and(|count| count > 0))
             {
-                setup["mutantTimeoutMs"] = json!(mutant_timeouts[index].min(config.timeout_ms));
+                setup.mutant_timeout_ms = Some(mutant_timeouts[index].min(config.timeout_ms));
             }
             // Tell opted-in users which timeoutMs would let these deadlines count.
             if self.config.count_timeouts_as_killed
@@ -2758,7 +2860,7 @@ impl CapturedProject {
                     .iter()
                     .any(|job| job["timedOut"] == true && job["browserConnected"] != false)
             {
-                setup["uncappedMutantTimeoutMs"] = json!(mutant_timeouts[index]);
+                setup.uncapped_mutant_timeout_ms = Some(mutant_timeouts[index]);
             }
         }
         MutationAssessment {
@@ -2817,19 +2919,17 @@ impl CapturedProject {
         let evidence = self.prepare_evidence()?;
         timings["preparationMs"] = json!(preparation_started.elapsed().as_secs_f64() * 1000.0);
         let mut checks = self.check_originals(&evidence.0, mutate, complete, &progress);
-        for key in [
-            "compilerStrictnessMs",
-            "typecheckMs",
-            "baselineMs",
-            "coverageMs",
-        ] {
-            let measured = checks
+        let total = |ms: fn(&SetupTimings) -> Option<f64>| {
+            checks
                 .setups
                 .iter()
-                .filter_map(|setup| setup["timings"][key].as_f64())
-                .reduce(|sum, ms| sum + ms);
-            timings[key] = json!(measured);
-        }
+                .filter_map(|setup| ms(&setup.timings))
+                .reduce(|sum, ms| sum + ms)
+        };
+        timings["compilerStrictnessMs"] = json!(total(|timings| timings.compiler_strictness_ms));
+        timings["typecheckMs"] = json!(total(|timings| timings.typecheck_ms));
+        timings["baselineMs"] = json!(total(|timings| timings.baseline_ms));
+        timings["coverageMs"] = json!(total(|timings| timings.coverage_ms));
         let mut attribution = self.attribute_sources(&facts, &checks, &progress);
         complete = attribution.complete;
         timings["attributionMs"] = json!(attribution.ms);
@@ -2853,7 +2953,7 @@ impl CapturedProject {
         let diagnostics = self.diagnostics(&checks.setups, mutation);
         let mut result = json!({"phase":match mode { AssessmentMode::Check=>"check",AssessmentMode::Crap=>"crap",AssessmentMode::Mutate=>"mutate" },"complete":complete,"jobsAttempted":commands_run,
             "sources":attribution.sources.iter().map(SourceAttribution::json).collect::<Vec<_>>(),
-            "setups":checks.setups,"phaseTimings":timings,
+            "setups":checks.setups.into_iter().map(SetupCheck::json).collect::<Vec<_>>(),"phaseTimings":timings,
             "diagnostics":diagnostics,"executionMs":started.elapsed().as_secs_f64()*1000.0});
         if let Some(phases) = phases {
             result["mutation"] = phases.mutation;
@@ -2896,13 +2996,8 @@ mod tests {
             .match_indices("value")
             .map(|(start, value)| json!({"start":start,"end":start + value.len()}))
             .collect();
-        let setups = vec![
-            json!({"name":"one","inferredAny":{"state":"known"}}),
-            json!({"name":"two","inferredAny":{"state":"known"}}),
-            json!({"name":"unknown","inferredAny":{"state":"unknown"}}),
-            json!({"name":"excluded","inferredAny":{"state":"known"}}),
-            json!({"name":"invalid","inferredAny":{"state":"known"}}),
-        ];
+        let setups = ["one", "two", "unknown", "excluded", "invalid"]
+            .map(|name| SetupCheck::not_run(name, false));
         let findings = vec![
             json!([{"path":"source.ts","state":"known","locations":locations}]),
             json!([{"path":"source.ts","state":"known","locations":[]}]),
@@ -5129,6 +5224,17 @@ mod tests {
         assert_eq!(breakdown["executionError"], 1);
     }
 
+    fn reported(report: Value) -> Check {
+        Check::Ran(CommandEvidence {
+            state: TestState::Passed,
+            job: None,
+            browser_never_connected: false,
+            browser_retry: None,
+            source_error: None,
+            details: json!({"report":report}),
+        })
+    }
+
     #[test]
     fn observer_diagnostics_use_each_setups_runner_receipt() {
         let fixture = super::super::tests::Fixture::new();
@@ -5154,7 +5260,10 @@ mod tests {
             (Some("24.21.0-rc.1"), "inactive", Some("node-version")),
             (None, "inactive", Some("node-version")),
         ] {
-            let setups = vec![json!({"baseline":{"report":{"node":node}}}); 3];
+            let setups = [(); 3].map(|()| SetupCheck {
+                baseline: reported(json!({"node":node})),
+                ..SetupCheck::not_run("", false)
+            });
             let diagnostics = captured.diagnostics(&setups, None);
             let versions = diagnostics["runnerVersions"].as_array().unwrap();
             assert_eq!(versions.len(), 3);
@@ -5173,9 +5282,12 @@ mod tests {
         }
         let diagnostics = captured.diagnostics(
             &[
-                json!({"baseline":{"state":"not-run"},"coverage":{"report":{"node":"24.21.0"}}}),
-                json!({}),
-                json!({}),
+                SetupCheck {
+                    coverage: reported(json!({"node":"24.21.0"})),
+                    ..SetupCheck::not_run("", false)
+                },
+                SetupCheck::not_run("", false),
+                SetupCheck::not_run("", false),
             ],
             None,
         );
@@ -5183,7 +5295,8 @@ mod tests {
             diagnostics["runnerVersions"][0]["importFailureObserver"]["state"],
             "active"
         );
-        let diagnostics = captured.diagnostics(&vec![json!({}); 3], None);
+        let diagnostics =
+            captured.diagnostics(&[(); 3].map(|()| SetupCheck::not_run("", false)), None);
         assert_eq!(
             diagnostics["runnerVersions"][0]["importFailureObserver"],
             json!({"state":"inactive","reason":"node-version"})

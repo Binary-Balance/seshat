@@ -361,6 +361,17 @@ impl CommandEvidence {
         }
     }
 
+    fn ms(&self) -> Option<f64> {
+        self.job.as_ref().map(|job| job.ms)
+    }
+
+    /// The runner's receipt, when the job produced one.
+    fn report(&self) -> Option<&Value> {
+        self.details
+            .get("report")
+            .filter(|report| report.is_object())
+    }
+
     /// A job's runs, including a browser retry.
     fn attempts(&self) -> usize {
         1 + usize::from(self.browser_retry.is_some())

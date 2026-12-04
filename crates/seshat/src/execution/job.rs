@@ -22,7 +22,7 @@ pub(super) struct JobOutcome {
     pub(super) timed_out: bool,
     pub(super) output_truncated: bool,
     pub(super) pipe_error: Option<String>,
-    ms: f64,
+    pub(super) ms: f64,
     /// A bounded prefix of both output streams. Passing jobs drop it.
     pub(super) diagnostic: Option<String>,
 }
