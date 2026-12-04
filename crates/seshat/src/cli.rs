@@ -42,7 +42,6 @@ Threshold failures exit 1; incomplete runs exit 2; cancellation uses the host's 
 ";
 
 struct Options {
-    command: String,
     mode: AssessmentMode,
     config: PathBuf,
     scratch: PathBuf,
@@ -78,7 +77,6 @@ fn parse(args: &[String]) -> Result<Action, String> {
         return Ok(Action::Help);
     }
     let mut options = Options {
-        command: first.clone(),
         mode,
         config: "seshat.json".into(),
         scratch: env::temp_dir(),
@@ -120,6 +118,14 @@ fn parse(args: &[String]) -> Result<Action, String> {
     Ok(Action::Run(options))
 }
 
+fn command_name(mode: AssessmentMode) -> &'static str {
+    match mode {
+        AssessmentMode::Check => "check",
+        AssessmentMode::Crap => "crap",
+        AssessmentMode::Mutate => "mutate",
+    }
+}
+
 fn progress(enabled: bool, message: &str) {
     if enabled {
         let _ = writeln!(io::stderr().lock(), "seshat: {message}");
@@ -127,41 +133,25 @@ fn progress(enabled: bool, message: &str) {
 }
 
 fn report(
-    command: Option<&str>,
+    mode: Option<AssessmentMode>,
     scope: Value,
     mut result: Value,
     wall_ms: f64,
     capture_ms: Option<f64>,
     thresholds: Option<Thresholds>,
 ) -> (Value, u8) {
-    // A partial maximum must never hide a malformed measured row.
-    if matches!(command, Some("check" | "crap"))
-        && thresholds.is_some_and(|limits| limits.max_crap.is_some())
-        && result["complete"] == true
-        && array(&result["sources"])
-            .iter()
-            .flat_map(|source| array(&source["result"]["functions"]))
-            .any(|function| function["status"] == "measured" && function["crap"].as_f64().is_none())
-    {
+    let maxima = match thresholds {
+        Some(limits) if result["complete"] == true => threshold_maxima(mode, &result, limits),
+        _ => Ok((None, None)),
+    };
+    if let Err(error) = maxima {
         result["complete"] = json!(false);
-        result["error"] = json!("measured function has a missing or invalid CRAP value");
-    }
-    if command.is_some()
-        && thresholds.is_some_and(|limits| limits.max_cognitive_complexity.is_some())
-        && result["complete"] == true
-        && array(&result["sources"])
-            .iter()
-            .flat_map(|source| array(&source["result"]["functions"]))
-            .any(|function| {
-                function["status"] != "complexity-only"
-                    && function["cognitiveComplexity"].as_u64().is_none()
-            })
-    {
-        result["complete"] = json!(false);
-        result["error"] = json!("function has a missing or invalid cognitive complexity value");
+        result["error"] = json!(error);
     }
     let (mut result, mut status) = crate::finish(result);
-    let quality = thresholds.map(|limits| quality(command, &result, limits));
+    let (crap_maximum, cognitive_maximum) = maxima.unwrap_or_default();
+    let quality =
+        thresholds.map(|limits| quality(mode, &result, limits, crap_maximum, cognitive_maximum));
     if result["complete"] == true
         && let Some(quality) = &quality
         && quality["state"] == "incomplete"
@@ -180,54 +170,80 @@ fn report(
         status = 1;
     }
     let value = json!({"schemaVersion":1,"toolVersion":env!("CARGO_PKG_VERSION"),
-        "command":command,"complete":result["complete"]==true,
+        "command":mode.map(command_name),"complete":result["complete"]==true,
         "cancelled":result["cancelled"]==true,"signal":result.get("signal"),
-        "scope":scope,"timings":{"wallMs":wall_ms,"captureMs":capture_ms,"executionMs":result.get("executionMs")},
+        "scope":scope,
+        "timings":{"wallMs":wall_ms,"captureMs":capture_ms,"executionMs":result.get("executionMs")},
         "quality":quality,"result":result});
     (value, status)
 }
 
-fn quality(command: Option<&str>, result: &Value, limits: Thresholds) -> Value {
-    let maximum = if limits.max_crap.is_some() && result["complete"] == true {
-        array(&result["sources"])
-            .iter()
-            .flat_map(|source| array(&source["result"]["functions"]))
-            .filter(|function| function["status"] == "measured")
-            .filter_map(|function| function["crap"].as_f64())
-            .reduce(f64::max)
-    } else {
-        None
-    };
-    let cognitive_maximum =
-        if limits.max_cognitive_complexity.is_some() && result["complete"] == true {
-            array(&result["sources"])
-                .iter()
-                .flat_map(|source| array(&source["result"]["functions"]))
-                .filter(|function| function["status"] != "complexity-only")
-                .filter_map(|function| function["cognitiveComplexity"].as_u64())
-                .max()
-                .map(|maximum| maximum as f64)
-        } else {
-            None
-        };
+fn function_rows(result: &Value) -> impl Iterator<Item = &Value> {
+    array(&result["sources"])
+        .iter()
+        .flat_map(|source| array(&source["result"]["functions"]))
+}
+
+// Each maximum is validated as it is computed, because a partial maximum must
+// never hide a malformed measured row. CRAP is checked first, so its error wins.
+fn threshold_maxima(
+    mode: Option<AssessmentMode>,
+    result: &Value,
+    limits: Thresholds,
+) -> Result<(Option<f64>, Option<f64>), &'static str> {
+    let mut crap_maximum = None;
+    if limits.max_crap.is_some()
+        && matches!(mode, Some(AssessmentMode::Check | AssessmentMode::Crap))
+    {
+        for function in function_rows(result).filter(|function| function["status"] == "measured") {
+            let crap = function["crap"]
+                .as_f64()
+                .ok_or("measured function has a missing or invalid CRAP value")?;
+            crap_maximum = Some(crap_maximum.map_or(crap, |maximum: f64| maximum.max(crap)));
+        }
+    }
+    let mut cognitive_maximum = None;
+    if limits.max_cognitive_complexity.is_some() && mode.is_some() {
+        for function in
+            function_rows(result).filter(|function| function["status"] != "complexity-only")
+        {
+            let complexity = function["cognitiveComplexity"]
+                .as_u64()
+                .ok_or("function has a missing or invalid cognitive complexity value")?;
+            cognitive_maximum = cognitive_maximum.max(Some(complexity));
+        }
+    }
+    Ok((
+        crap_maximum,
+        cognitive_maximum.map(|maximum| maximum as f64),
+    ))
+}
+
+fn quality(
+    mode: Option<AssessmentMode>,
+    result: &Value,
+    limits: Thresholds,
+    crap_maximum: Option<f64>,
+    cognitive_maximum: Option<f64>,
+) -> Value {
     let mut checks = Vec::new();
     for (metric, limit, requested, actual) in [
         (
             "maxCrap",
             limits.max_crap,
-            matches!(command, Some("check" | "crap")),
-            maximum,
+            matches!(mode, Some(AssessmentMode::Check | AssessmentMode::Crap)),
+            crap_maximum,
         ),
         (
             "maxCognitiveComplexity",
             limits.max_cognitive_complexity,
-            matches!(command, Some("check" | "crap" | "mutate")),
+            mode.is_some(),
             cognitive_maximum,
         ),
         (
             "minMutationScore",
             limits.min_mutation_score,
-            matches!(command, Some("check" | "mutate")),
+            matches!(mode, Some(AssessmentMode::Check | AssessmentMode::Mutate)),
             result["mutation"]["score"].as_f64(),
         ),
     ] {
@@ -255,7 +271,7 @@ fn quality(command: Option<&str>, result: &Value, limits: Thresholds) -> Value {
         };
         checks.push(json!({"metric":metric,"limit":limit,"actual":actual,"state":state}));
     }
-    if command.is_some() {
+    if mode.is_some() {
         checks.extend(type_safety::checks(result, limits));
     }
     let incomplete =
@@ -322,633 +338,606 @@ fn counted_runner_timeouts(phase: &Value) -> u64 {
         .count() as u64
 }
 
-fn readable(report: &Value) -> String {
-    let result = &report["result"];
-    let state = if report["cancelled"] == true {
-        "cancelled"
-    } else if report["complete"] == true {
-        "complete"
-    } else {
-        "incomplete"
-    };
-    let mut output = format!("Seshat {}: {state}\n", text(&report["command"]));
-    if !report["quality"].is_null() {
-        let _ = writeln!(
-            output,
-            "Quality thresholds: {}",
-            text(&report["quality"]["state"])
-        );
-        for check in array(&report["quality"]["checks"]) {
-            let setup = check
-                .get("setup")
-                .map_or(String::new(), |setup| format!(", setup {setup}"));
-            let _ = writeln!(
-                output,
-                "  {}{}: {}, limit {}, actual {}",
-                text(&check["metric"]),
-                setup,
-                text(&check["state"]),
-                check["limit"],
-                check
-                    .get("actual")
-                    .filter(|v| !v.is_null())
-                    .map_or("not evaluated".into(), Value::to_string)
-            );
-            if let Some(error) = check.get("error") {
-                let _ = writeln!(output, "    {error}");
-            }
-        }
-    }
-    if !report["scope"].is_null() {
-        let _ = writeln!(
-            output,
-            "Scope: {} source file(s), {} setup(s)",
-            array(&report["scope"]["files"]).len(),
-            array(&report["scope"]["setups"]).len()
-        );
-    }
-    let ranking = &result["historyRanking"];
-    if ranking["state"] == "ranked" {
-        let _ = writeln!(
-            output,
-            "History ranking: {} commit(s) examined",
-            ranking["commitsExamined"]
-        );
-    } else if let Some(reason) = ranking["reason"].as_str() {
-        let _ = writeln!(output, "History ranking skipped: {reason}");
-    }
-    for source in array(&result["sources"]) {
-        let _ = write!(output, "Source {:?}", text(&source["path"]));
-        if let Some(count) = source["changedCommits"].as_u64() {
-            let _ = write!(output, " ({count} changing commit(s))");
-        }
-        output.push('\n');
-        for function in array(&source["result"]["functions"]) {
-            let unmeasured = match text(&function["status"]) {
-                "suppressed" => "suppressed",
-                "partially-suppressed" => "partially suppressed",
-                "not-applicable" => "not applicable",
-                "complexity-only" => "not applicable (complexity only)",
-                _ => "unknown",
-            };
-            let statements =
-                if function["status"] == "measured" || function["coverage"].as_f64().is_some() {
-                    format!("{}/{}", function["covered"], function["total"])
-                } else {
-                    unmeasured.into()
-                };
-            let crap = function["crap"]
-                .as_f64()
-                .map(|v| format!("{v:.3}"))
-                .unwrap_or_else(|| unmeasured.into());
-            let branches = if function["coverageBasis"] == "branch"
-                || function["status"] == "partially-suppressed"
-                    && function["branchCoverage"].as_f64().is_some()
-            {
-                format!(
-                    ", branches {}/{}",
-                    function["branchCovered"], function["branchTotal"]
-                )
-            } else {
-                String::new()
-            };
-            let pseudo = function
-                .get("pseudoTestStatus")
-                .map_or(String::new(), |status| {
-                    format!(", pseudo-testing {}", text(status))
-                });
-            let _ = writeln!(
-                output,
-                "  {:?}: complexity {}, cognitive complexity {}, statements {statements}{branches}, CRAP {crap}{pseudo}",
-                text(&function["name"]),
-                function["complexity"],
-                function["cognitiveComplexity"]
-            );
-            if let Some(escapes) = function.get("typeSafety") {
-                let _ = writeln!(
-                    output,
-                    "    Type safety: any {}, assertions {} (double {}), non-null {}, ts-ignore {}, ts-expect-error {}, ts-nocheck {}",
-                    escapes["explicitAny"],
-                    escapes["typeAssertions"],
-                    escapes["doubleAssertions"],
-                    escapes["nonNullAssertions"],
-                    escapes["tsIgnore"],
-                    escapes["tsExpectError"],
-                    escapes["tsNocheck"]
-                );
-                for inferred in array(&escapes["inferredAny"]) {
-                    let count = if inferred["state"] == "known" {
-                        inferred["count"].to_string()
-                    } else {
-                        text(&inferred["state"]).to_owned()
-                    };
-                    let _ = writeln!(
-                        output,
-                        "    Inferred any, setup {:?}: {count}",
-                        text(&inferred["setup"])
-                    );
-                }
-            }
-            if let Some(count) = function["coverageSuppressions"]
-                .as_u64()
-                .filter(|count| *count > 0)
-            {
-                let _ = writeln!(output, "    Coverage suppression hints: {count}");
-            }
-        }
-        if let Some(count) = source["result"]["coverageSuppressions"]["count"]
+// JSON text, or "unavailable" when the value is missing or null.
+fn or_unavailable(value: Option<&Value>) -> String {
+    value
+        .filter(|value| !value.is_null())
+        .map_or("unavailable".into(), Value::to_string)
+}
+
+// Timeouts counted as killed are resolved, so they leave the unresolved counts.
+fn write_unresolved(output: &mut String, label: &str, phase: &Value, counted_timeouts: u64) {
+    let breakdown = &phase["diagnostics"]["unresolvedBreakdown"];
+    let _ = writeln!(
+        output,
+        "{label}: timed-out {} (runner-reported {}), execution-error {}, cancelled {}, \
+         not-run {}, unassessed {}",
+        breakdown["timedOut"]
             .as_u64()
-            .filter(|count| *count > 0)
-        {
-            let _ = writeln!(output, "  Coverage suppression hints in file: {count}");
-        }
-        for declaration in array(&source["result"]["equivalentDeclarations"]) {
-            let _ = writeln!(
-                output,
-                "  Declared equivalent, bytes {}-{}: {:?} -> {:?}, {}; reason {:?}",
-                declaration["start"],
-                declaration["end"],
-                text(&declaration["original"]),
-                text(&declaration["replacement"]),
-                text(&declaration["status"]),
-                text(&declaration["reason"])
-            );
-        }
-        if let Some(unowned) = source["result"]["typeSafety"]["unowned"].as_object()
-            && unowned
-                .values()
-                .any(|count| count.as_u64().is_some_and(|count| count > 0))
-        {
-            let _ = writeln!(
-                output,
-                "  Type safety outside function rows: {}",
-                source["result"]["typeSafety"]["unowned"]
-            );
-        }
-        for inferred in array(&source["result"]["typeSafety"]["inferredAny"]) {
-            if inferred["count"].as_u64().is_some_and(|count| count > 0) {
-                let _ = writeln!(
-                    output,
-                    "  Inferred any outside function rows, setup {:?}: {}",
-                    text(&inferred["setup"]),
-                    inferred["count"]
-                );
-            }
-        }
-        for problem in array(&source["result"]["problems"]) {
-            // Debug formatting also escapes controls that JSON leaves raw.
-            let _ = writeln!(output, "  Coverage problem: {:?}", text(problem));
-        }
-        if let Some(error) = source.get("error").filter(|v| !v.is_null()) {
-            let _ = writeln!(output, "  Error: {error}");
-        }
-    }
-    if let Some(pseudo) = result.get("pseudoTesting") {
+            .unwrap_or(0)
+            .saturating_sub(counted_timeouts),
+        breakdown["testTimedOut"]
+            .as_u64()
+            .unwrap_or(0)
+            .saturating_sub(counted_runner_timeouts(phase)),
+        breakdown["executionError"],
+        breakdown["cancelled"],
+        breakdown["notRun"],
+        breakdown["unassessed"]
+    );
+}
+
+fn write_quality(output: &mut String, quality: &Value) {
+    let _ = writeln!(output, "Quality thresholds: {}", text(&quality["state"]));
+    for check in array(&quality["checks"]) {
+        let setup = check
+            .get("setup")
+            .map_or(String::new(), |setup| format!(", setup {setup}"));
         let _ = writeln!(
             output,
-            "Pseudo-testing: {} pseudo-tested, {} checked, {} unknown, {} planned ({})",
-            pseudo["pseudoTested"],
-            pseudo["checked"],
-            pseudo["unknown"],
-            pseudo["planned"],
-            if pseudo["complete"] == true {
-                "complete"
+            "  {}{}: {}, limit {}, actual {}",
+            text(&check["metric"]),
+            setup,
+            text(&check["state"]),
+            check["limit"],
+            check
+                .get("actual")
+                .filter(|v| !v.is_null())
+                .map_or("not evaluated".into(), Value::to_string)
+        );
+        if let Some(error) = check.get("error") {
+            let _ = writeln!(output, "    {error}");
+        }
+    }
+}
+
+fn write_function(output: &mut String, function: &Value) {
+    let unmeasured = match text(&function["status"]) {
+        "suppressed" => "suppressed",
+        "partially-suppressed" => "partially suppressed",
+        "not-applicable" => "not applicable",
+        "complexity-only" => "not applicable (complexity only)",
+        _ => "unknown",
+    };
+    let statements = if function["status"] == "measured" || function["coverage"].as_f64().is_some()
+    {
+        format!("{}/{}", function["covered"], function["total"])
+    } else {
+        unmeasured.into()
+    };
+    let crap = function["crap"]
+        .as_f64()
+        .map(|v| format!("{v:.3}"))
+        .unwrap_or_else(|| unmeasured.into());
+    let branches = if function["coverageBasis"] == "branch"
+        || function["status"] == "partially-suppressed"
+            && function["branchCoverage"].as_f64().is_some()
+    {
+        format!(
+            ", branches {}/{}",
+            function["branchCovered"], function["branchTotal"]
+        )
+    } else {
+        String::new()
+    };
+    let pseudo = function
+        .get("pseudoTestStatus")
+        .map_or(String::new(), |status| {
+            format!(", pseudo-testing {}", text(status))
+        });
+    let _ = writeln!(
+        output,
+        "  {:?}: complexity {}, cognitive complexity {}, \
+         statements {statements}{branches}, CRAP {crap}{pseudo}",
+        text(&function["name"]),
+        function["complexity"],
+        function["cognitiveComplexity"]
+    );
+    if let Some(escapes) = function.get("typeSafety") {
+        let _ = writeln!(
+            output,
+            "    Type safety: any {}, assertions {} (double {}), non-null {}, ts-ignore {}, \
+             ts-expect-error {}, ts-nocheck {}",
+            escapes["explicitAny"],
+            escapes["typeAssertions"],
+            escapes["doubleAssertions"],
+            escapes["nonNullAssertions"],
+            escapes["tsIgnore"],
+            escapes["tsExpectError"],
+            escapes["tsNocheck"]
+        );
+        for inferred in array(&escapes["inferredAny"]) {
+            let count = if inferred["state"] == "known" {
+                inferred["count"].to_string()
             } else {
-                "incomplete"
-            }
-        );
-        output.push_str(
-            "Extreme mutations use source replacement; operator mutation scores are separate.\n",
-        );
-        let counted_timeouts = pseudo["countedTimeouts"].as_u64().unwrap_or(0);
-        if counted_timeouts > 0 {
+                text(&inferred["state"]).to_owned()
+            };
             let _ = writeln!(
                 output,
-                "Extreme timeouts counted as killed: {counted_timeouts}."
-            );
-        }
-        for key in ["error", "restorationError"] {
-            if let Some(error) = pseudo.get(key).filter(|value| !value.is_null()) {
-                let _ = writeln!(output, "Extreme mutation {key}: {error}");
-            }
-        }
-        if pseudo["unresolved"].as_u64().is_some_and(|count| count > 0) {
-            let breakdown = &pseudo["diagnostics"]["unresolvedBreakdown"];
-            let _ = writeln!(
-                output,
-                "Unresolved extreme mutations: timed-out {} (runner-reported {}), execution-error {}, cancelled {}, not-run {}, unassessed {}",
-                breakdown["timedOut"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    .saturating_sub(counted_timeouts),
-                breakdown["testTimedOut"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    .saturating_sub(counted_runner_timeouts(pseudo)),
-                breakdown["executionError"],
-                breakdown["cancelled"],
-                breakdown["notRun"],
-                breakdown["unassessed"]
-            );
-            if breakdown["timedOut"]
-                .as_u64()
-                .is_some_and(|count| count > counted_timeouts)
-            {
-                output.push_str("Extreme mutation timeouts remain unresolved, so the overall mutation score is withheld.\n");
-            }
-        }
-        for row in array(&pseudo["outcomes"]) {
-            let deadlines = mutant_deadlines(row, &result["setups"]);
-            if !deadlines.is_empty() {
-                let _ = writeln!(
-                    output,
-                    "  Extreme #{} {:?} {:?}: {}{deadlines}",
-                    row["id"],
-                    text(&row["path"]),
-                    text(&row["name"]),
-                    text(&row["verdict"])
-                );
-            }
-        }
-    }
-    for setup in array(&result["setups"]) {
-        let _ = writeln!(
-            output,
-            "Setup {:?}: typecheck {}, baseline {}, coverage {}",
-            text(&setup["name"]),
-            text(&setup["typecheck"]["state"]),
-            text(&setup["baseline"]["state"]),
-            text(&setup["coverage"]["state"])
-        );
-        if setup["selection"]["state"] == "unavailable" {
-            let option = setup["selection"]["option"]
-                .as_str()
-                .map(|option| format!(", option {option:?}"))
-                .unwrap_or_default();
-            let _ = writeln!(
-                output,
-                "  Test selection unavailable: {}{option}; using the full test command.",
-                text(&setup["selection"]["reason"])
-            );
-        }
-        // Set only after a deadline, so the line never appears in advance.
-        if let Some(limit) = setup["uncappedMutantTimeoutMs"].as_u64() {
-            let _ = writeln!(
-                output,
-                "  Job deadlines not counted: timeoutMs {} is below the mutant limit {limit}; set timeoutMs to at least {limit}.",
-                setup["mutantTimeoutMs"]
-            );
-        }
-        if let Some(strictness) = setup.get("compilerStrictness") {
-            let _ = writeln!(
-                output,
-                "  Compiler strictness: {}, TypeScript {}, config {}",
-                text(&strictness["state"]),
-                strictness["compilerVersion"],
-                strictness["config"]
-            );
-            if strictness["state"] == "known" {
-                let _ = writeln!(
-                    output,
-                    "  Disabled settings: {}; enabled bypasses: {}; unsupported settings: {}",
-                    strictness["disabled"],
-                    strictness["enabledBypassOptions"],
-                    strictness["unsupported"]
-                );
-            }
-            if let Some(error) = strictness["error"].as_str() {
-                let _ = writeln!(output, "  Compiler strictness error: {error:?}");
-            }
-        }
-        if let Some(inferred) = setup.get("inferredAny") {
-            let timing = inferred["ms"]
-                .as_f64()
-                .map(|ms| format!(", checker time {ms:.1}ms"))
-                .unwrap_or_default();
-            let _ = writeln!(
-                output,
-                "  Inferred any: {}{timing}",
-                text(&inferred["state"]),
-            );
-            if let Some(error) = inferred["error"].as_str() {
-                let _ = writeln!(output, "  Inferred any error: {error:?}");
-            }
-        }
-        for phase in ["baseline", "coverage"] {
-            // adapterError is the Vitest browser setup file's own failure. Command
-            // diagnostics are cut before Vitest prints it.
-            for error in [
-                &setup[phase]["evidenceError"],
-                &setup[phase]["report"]["adapterError"],
-            ] {
-                if let Some(error) = error.as_str() {
-                    let _ = writeln!(output, "  {phase}: {error:?}");
-                }
-            }
-        }
-        for key in [
-            "compilerStrictnessMs",
-            "typecheckMs",
-            "baselineMs",
-            "coverageMs",
-        ] {
-            if let Some(ms) = setup["timings"][key].as_f64() {
-                let _ = writeln!(output, "  {key}: {ms:.1} ms");
-            }
-        }
-    }
-    if let Some(diagnostics) = result.get("diagnostics") {
-        let seshat = &diagnostics["concurrency"]["seshat"];
-        let _ = writeln!(
-            output,
-            "Seshat workers: configured {}, effective {} ({})",
-            seshat["configuredWorkers"],
-            seshat
-                .get("effectiveWorkers")
-                .filter(|value| !value.is_null())
-                .map_or("unavailable".into(), Value::to_string),
-            text(&seshat["state"])
-        );
-        for version in array(&diagnostics["runnerVersions"]) {
-            let _ = write!(
-                output,
-                "Runner {:?}: Node {:?}",
-                text(&version["setup"]),
-                version["runtime"]
-                    .get("node")
-                    .filter(|value| !value.is_null())
-                    .map_or_else(
-                        || "unavailable".to_string(),
-                        |value| value.as_str().unwrap_or("unknown").to_string(),
-                    )
-            );
-            for package in array(&version["packages"]) {
-                let _ = write!(
-                    output,
-                    ", {:?} {:?} (declared {:?}, {}, locked {:?}, {})",
-                    text(&package["name"]),
-                    package
-                        .get("actual")
-                        .filter(|value| !value.is_null())
-                        .and_then(Value::as_str)
-                        .unwrap_or("unavailable"),
-                    package
-                        .get("declared")
-                        .filter(|value| !value.is_null())
-                        .and_then(Value::as_str)
-                        .unwrap_or("unavailable"),
-                    text(&package["declaredComparison"]),
-                    package
-                        .get("locked")
-                        .filter(|value| !value.is_null())
-                        .and_then(Value::as_str)
-                        .unwrap_or("unavailable"),
-                    text(&package["lockedComparison"])
-                );
-            }
-            output.push('\n');
-            let observer = &version["importFailureObserver"];
-            if observer["state"] == "inactive" {
-                let explanation = match observer["reason"].as_str() {
-                    Some("runner") => "this observer is only used by the Node test runner".into(),
-                    _ => format!(
-                        "the observed Node version is unavailable or outside {}; ambiguous import crashes remain execution errors",
-                        execution::SUPPORTED_VERSIONS.node
-                    ),
-                };
-                let _ = writeln!(
-                    output,
-                    "Import-failure observer inactive for setup {:?} ({}): {explanation}.",
-                    text(&version["setup"]),
-                    text(&observer["reason"])
-                );
-            }
-            let browser = &version["browser"];
-            if browser["supported"] == false {
-                let mut notes = Vec::new();
-                // Vitest runs headed by default outside CI, so the same config
-                // can pass in CI and warn locally.
-                if browser["headless"] != true {
-                    notes.push("headed; set browser.headless to true");
-                }
-                if browser["defaultLaunch"] != true {
-                    notes.push("custom Playwright launch");
-                }
-                let notes = if notes.is_empty() {
-                    String::new()
-                } else {
-                    format!(" ({})", notes.join(", "))
-                };
-                let _ = writeln!(
-                    output,
-                    "Warning: setup {:?} uses Vitest browser mode with {:?} {:?}{notes}, which Seshat has not verified. Results and cleanup after killed jobs may be unreliable.",
-                    text(&version["setup"]),
-                    text(&browser["provider"]),
-                    text(&browser["name"]),
-                );
-            }
-        }
-        for runner in array(&diagnostics["concurrency"]["runners"]) {
-            let _ = writeln!(
-                output,
-                "Runner {:?} {} workers: {} ({})",
-                text(&runner["setup"]),
-                text(&runner["command"]),
-                runner
-                    .get("effectiveWorkers")
-                    .filter(|value| !value.is_null())
-                    .map_or("unavailable".into(), Value::to_string),
-                text(&runner["state"])
+                "    Inferred any, setup {:?}: {count}",
+                text(&inferred["setup"])
             );
         }
     }
-    if let Some(mutation) = result.get("mutation") {
-        let _ = writeln!(output, "Mutation strategy: {}", text(&mutation["strategy"]));
-        let score = mutation["score"]
-            .as_f64()
-            .map(|v| format!("{v:.2}%"))
-            .unwrap_or_else(|| {
-                // Complete with no score: no mutants, or every one equivalent or a compile error.
-                if mutation["complete"] == true {
-                    "not applicable"
-                } else {
-                    "withheld (incomplete)"
-                }
-                .into()
-            });
+    if let Some(count) = function["coverageSuppressions"]
+        .as_u64()
+        .filter(|count| *count > 0)
+    {
+        let _ = writeln!(output, "    Coverage suppression hints: {count}");
+    }
+}
+
+fn write_source(output: &mut String, source: &Value) {
+    let _ = write!(output, "Source {:?}", text(&source["path"]));
+    if let Some(count) = source["changedCommits"].as_u64() {
+        let _ = write!(output, " ({count} changing commit(s))");
+    }
+    output.push('\n');
+    for function in array(&source["result"]["functions"]) {
+        write_function(output, function);
+    }
+    if let Some(count) = source["result"]["coverageSuppressions"]["count"]
+        .as_u64()
+        .filter(|count| *count > 0)
+    {
+        let _ = writeln!(output, "  Coverage suppression hints in file: {count}");
+    }
+    for declaration in array(&source["result"]["equivalentDeclarations"]) {
         let _ = writeln!(
             output,
-            "Mutation: {} planned, {} killed, {} survived; score {score}",
-            mutation["planned"], mutation["killed"], mutation["survived"]
+            "  Declared equivalent, bytes {}-{}: {:?} -> {:?}, {}; reason {:?}",
+            declaration["start"],
+            declaration["end"],
+            text(&declaration["original"]),
+            text(&declaration["replacement"]),
+            text(&declaration["status"]),
+            text(&declaration["reason"])
         );
-        let counted_timeouts = mutation["countedTimeouts"].as_u64().unwrap_or(0);
-        if counted_timeouts > 0 {
-            let _ = writeln!(output, "Timeouts counted as killed: {counted_timeouts}.");
-        }
-        let compile_errors = mutation["compileErrors"].as_u64().unwrap_or(0);
-        if compile_errors > 0 {
-            let _ = writeln!(
-                output,
-                "Compile errors: {compile_errors} rejected by typecheck, excluded from the score."
-            );
-        }
-        let equivalent = mutation["equivalent"].as_u64().unwrap_or(0);
-        let stale = mutation["staleDeclarations"].as_u64().unwrap_or(0);
-        if equivalent + stale > 0 {
-            let _ = writeln!(
-                output,
-                "Declared equivalent: {equivalent} excluded from the score, {stale} stale (killed). Equivalence is declared, not proved."
-            );
-        }
-        for row in array(&mutation["perOperator"]) {
-            let equivalent = row["equivalent"]
-                .as_u64()
-                .filter(|count| *count > 0)
-                .map_or(String::new(), |count| {
-                    format!(", {count} declared equivalent")
-                });
-            let compile_errors = row["compileErrors"]
-                .as_u64()
-                .filter(|count| *count > 0)
-                .map_or(String::new(), |count| format!(", {count} compile-error"));
-            let _ = writeln!(
-                output,
-                "Operator {}: {} eligible site(s), {} excluded; {} planned, {} completed{equivalent}{compile_errors}, {} job(s)",
-                text(&row["operator"]),
-                row["eligibleSites"],
-                row["excludedSites"],
-                row["planned"],
-                row["completed"],
-                row["jobsAttempted"]
-            );
-        }
+    }
+    if let Some(unowned) = source["result"]["typeSafety"]["unowned"].as_object()
+        && unowned
+            .values()
+            .any(|count| count.as_u64().is_some_and(|count| count > 0))
+    {
         let _ = writeln!(
             output,
-            "Workers: {} requested, {} used; {} additional baseline job(s)",
-            mutation["workersRequested"], mutation["workersUsed"], mutation["workerBaselineJobs"]
+            "  Type safety outside function rows: {}",
+            source["result"]["typeSafety"]["unowned"]
         );
-        if mutation["strategy"] == "switch" {
+    }
+    for inferred in array(&source["result"]["typeSafety"]["inferredAny"]) {
+        if inferred["count"].as_u64().is_some_and(|count| count > 0) {
             let _ = writeln!(
                 output,
-                "Prepared baseline: {} job(s)",
-                mutation["preparedBaselineJobs"]
+                "  Inferred any outside function rows, setup {:?}: {}",
+                text(&inferred["setup"]),
+                inferred["count"]
             );
         }
-        if mutation.get("completed").is_some() {
-            let _ = writeln!(
-                output,
-                "Mutation work: {} completed, {} not run, {} unresolved",
-                mutation["completed"], mutation["notRun"], mutation["unresolved"]
-            );
+    }
+    for problem in array(&source["result"]["problems"]) {
+        // Debug formatting also escapes controls that JSON leaves raw.
+        let _ = writeln!(output, "  Coverage problem: {:?}", text(problem));
+    }
+    if let Some(error) = source.get("error").filter(|v| !v.is_null()) {
+        let _ = writeln!(output, "  Error: {error}");
+    }
+}
+
+fn write_pseudo_testing(output: &mut String, pseudo: &Value, setups: &Value) {
+    let _ = writeln!(
+        output,
+        "Pseudo-testing: {} pseudo-tested, {} checked, {} unknown, {} planned ({})",
+        pseudo["pseudoTested"],
+        pseudo["checked"],
+        pseudo["unknown"],
+        pseudo["planned"],
+        if pseudo["complete"] == true {
+            "complete"
+        } else {
+            "incomplete"
         }
-        let breakdown = &mutation["diagnostics"]["unresolvedBreakdown"];
-        if breakdown.is_object() {
-            let _ = writeln!(
-                output,
-                "Unresolved breakdown: timed-out {} (runner-reported {}), execution-error {}, cancelled {}, not-run {}, unassessed {}",
-                breakdown["timedOut"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    .saturating_sub(counted_timeouts),
-                breakdown["testTimedOut"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    .saturating_sub(counted_runner_timeouts(mutation)),
-                breakdown["executionError"],
-                breakdown["cancelled"],
-                breakdown["notRun"],
-                breakdown["unassessed"]
-            );
+    );
+    output.push_str(
+        "Extreme mutations use source replacement; operator mutation scores are separate.\n",
+    );
+    let counted_timeouts = pseudo["countedTimeouts"].as_u64().unwrap_or(0);
+    if counted_timeouts > 0 {
+        let _ = writeln!(
+            output,
+            "Extreme timeouts counted as killed: {counted_timeouts}."
+        );
+    }
+    for key in ["error", "restorationError"] {
+        if let Some(error) = pseudo.get(key).filter(|value| !value.is_null()) {
+            let _ = writeln!(output, "Extreme mutation {key}: {error}");
         }
-        // Another failure can take verdict precedence over a timed-out setup.
-        let timed_out = array(&mutation["outcomes"])
-            .iter()
-            .filter(|outcome| {
-                outcome["countedAsKilled"] != true
-                    && array(&outcome["setups"])
-                        .iter()
-                        .any(|setup| setup["state"] == "timed-out" || setup["timedOut"] == true)
-            })
-            .count();
-        if timed_out > 0 {
-            let noun = if timed_out == 1 { "mutant" } else { "mutants" };
-            let job_timed_out = array(&mutation["outcomes"]).iter().any(|outcome| {
-                outcome["countedAsKilled"] != true
-                    && array(&outcome["setups"]).iter().any(|setup| {
-                        setup["timedOut"] == true
-                            || setup["state"] == "timed-out" && setup["testTimedOut"] != true
-                    })
-            });
-            if job_timed_out {
-                let _ = writeln!(output, "Timeouts affected {timed_out} {noun}.");
-            } else {
-                let _ = writeln!(
-                    output,
-                    "Runner-reported test timeouts affected {timed_out} {noun}."
-                );
-            }
-            output.push_str("Timeouts remain unresolved, so the overall mutation score is withheld. Completed results are retained.\n");
-            match mutation["notRun"].as_u64() {
-                Some(0) => output.push_str("No mutants were left unrun.\n"),
-                Some(1) => output.push_str("1 mutant was not run.\n"),
-                Some(count) => {
-                    let _ = writeln!(output, "{count} mutants were not run.");
-                }
-                None => {}
-            }
-        }
-        if let Some(throughput) = mutation["diagnostics"]["throughput"].as_object() {
-            let _ = writeln!(
-                output,
-                "Mutation throughput: {} mutant/s, {} job/s; mutant worker time {} ms",
-                throughput
-                    .get("completedMutantsPerSecond")
-                    .filter(|value| !value.is_null())
-                    .map_or("unavailable".into(), Value::to_string),
-                throughput
-                    .get("jobsPerSecond")
-                    .filter(|value| !value.is_null())
-                    .map_or("unavailable".into(), Value::to_string),
-                mutation["diagnostics"]["workerTimeMs"]
-            );
-        }
-        if let Some(slowest) = mutation["diagnostics"]["slowestExecutions"].as_array()
-            && !slowest.is_empty()
+    }
+    if pseudo["unresolved"].as_u64().is_some_and(|count| count > 0) {
+        write_unresolved(
+            output,
+            "Unresolved extreme mutations",
+            pseudo,
+            counted_timeouts,
+        );
+        if pseudo["diagnostics"]["unresolvedBreakdown"]["timedOut"]
+            .as_u64()
+            .is_some_and(|count| count > counted_timeouts)
         {
-            let _ = writeln!(output, "Slowest mutant executions:");
-            for row in slowest {
-                let _ = writeln!(
-                    output,
-                    "  #{} {:?}: {} ms ({})",
-                    row["id"],
-                    text(&row["path"]),
-                    row["executionMs"],
-                    text(&row["verdict"])
-                );
-            }
+            output.push_str(
+                "Extreme mutation timeouts remain unresolved, \
+                 so the overall mutation score is withheld.\n",
+            );
         }
-        for row in array(&mutation["outcomes"]) {
+    }
+    for row in array(&pseudo["outcomes"]) {
+        let deadlines = mutant_deadlines(row, setups);
+        if !deadlines.is_empty() {
             let _ = writeln!(
                 output,
-                "  #{} {:?} byte {} {:?} -> {:?}: {}{}",
+                "  Extreme #{} {:?} {:?}: {}{deadlines}",
                 row["id"],
                 text(&row["path"]),
-                row["offset"],
-                text(&row["original"]),
-                text(&row["replacement"]),
-                text(&row["verdict"]),
-                mutant_deadlines(row, &result["setups"])
+                text(&row["name"]),
+                text(&row["verdict"])
             );
         }
-        if let Some(error) = mutation.get("error").filter(|v| !v.is_null()) {
-            let _ = writeln!(output, "Mutation error: {error}");
+    }
+}
+
+fn write_setup(output: &mut String, setup: &Value) {
+    let _ = writeln!(
+        output,
+        "Setup {:?}: typecheck {}, baseline {}, coverage {}",
+        text(&setup["name"]),
+        text(&setup["typecheck"]["state"]),
+        text(&setup["baseline"]["state"]),
+        text(&setup["coverage"]["state"])
+    );
+    if setup["selection"]["state"] == "unavailable" {
+        let option = setup["selection"]["option"]
+            .as_str()
+            .map(|option| format!(", option {option:?}"))
+            .unwrap_or_default();
+        let _ = writeln!(
+            output,
+            "  Test selection unavailable: {}{option}; using the full test command.",
+            text(&setup["selection"]["reason"])
+        );
+    }
+    // Set only after a deadline, so the line never appears in advance.
+    if let Some(limit) = setup["uncappedMutantTimeoutMs"].as_u64() {
+        let _ = writeln!(
+            output,
+            "  Job deadlines not counted: timeoutMs {} is below the mutant limit {limit}; \
+             set timeoutMs to at least {limit}.",
+            setup["mutantTimeoutMs"]
+        );
+    }
+    if let Some(strictness) = setup.get("compilerStrictness") {
+        let _ = writeln!(
+            output,
+            "  Compiler strictness: {}, TypeScript {}, config {}",
+            text(&strictness["state"]),
+            strictness["compilerVersion"],
+            strictness["config"]
+        );
+        if strictness["state"] == "known" {
+            let _ = writeln!(
+                output,
+                "  Disabled settings: {}; enabled bypasses: {}; unsupported settings: {}",
+                strictness["disabled"],
+                strictness["enabledBypassOptions"],
+                strictness["unsupported"]
+            );
+        }
+        if let Some(error) = strictness["error"].as_str() {
+            let _ = writeln!(output, "  Compiler strictness error: {error:?}");
         }
     }
-    for (key, label) in [("error", "Error"), ("cleanupError", "Cleanup error")] {
-        if let Some(error) = result.get(key).filter(|v| !v.is_null()) {
-            let _ = writeln!(output, "{label}: {error}");
+    if let Some(inferred) = setup.get("inferredAny") {
+        let timing = inferred["ms"]
+            .as_f64()
+            .map(|ms| format!(", checker time {ms:.1}ms"))
+            .unwrap_or_default();
+        let _ = writeln!(
+            output,
+            "  Inferred any: {}{timing}",
+            text(&inferred["state"]),
+        );
+        if let Some(error) = inferred["error"].as_str() {
+            let _ = writeln!(output, "  Inferred any error: {error:?}");
         }
     }
+    for phase in ["baseline", "coverage"] {
+        // adapterError is the Vitest browser setup file's own failure. Command
+        // diagnostics are cut before Vitest prints it.
+        for error in [
+            &setup[phase]["evidenceError"],
+            &setup[phase]["report"]["adapterError"],
+        ] {
+            if let Some(error) = error.as_str() {
+                let _ = writeln!(output, "  {phase}: {error:?}");
+            }
+        }
+    }
+    for key in [
+        "compilerStrictnessMs",
+        "typecheckMs",
+        "baselineMs",
+        "coverageMs",
+    ] {
+        if let Some(ms) = setup["timings"][key].as_f64() {
+            let _ = writeln!(output, "  {key}: {ms:.1} ms");
+        }
+    }
+}
+
+fn write_runner_version(output: &mut String, version: &Value) {
+    let node = match &version["runtime"]["node"] {
+        Value::Null => "unavailable",
+        node => text(node),
+    };
+    let _ = write!(
+        output,
+        "Runner {:?}: Node {node:?}",
+        text(&version["setup"])
+    );
+    for package in array(&version["packages"]) {
+        let _ = write!(
+            output,
+            ", {:?} {:?} (declared {:?}, {}, locked {:?}, {})",
+            text(&package["name"]),
+            package["actual"].as_str().unwrap_or("unavailable"),
+            package["declared"].as_str().unwrap_or("unavailable"),
+            text(&package["declaredComparison"]),
+            package["locked"].as_str().unwrap_or("unavailable"),
+            text(&package["lockedComparison"])
+        );
+    }
+    output.push('\n');
+    let observer = &version["importFailureObserver"];
+    if observer["state"] == "inactive" {
+        let explanation = match observer["reason"].as_str() {
+            Some("runner") => "this observer is only used by the Node test runner".into(),
+            _ => format!(
+                "the observed Node version is unavailable or outside {}; \
+                 ambiguous import crashes remain execution errors",
+                execution::SUPPORTED_VERSIONS.node
+            ),
+        };
+        let _ = writeln!(
+            output,
+            "Import-failure observer inactive for setup {:?} ({}): {explanation}.",
+            text(&version["setup"]),
+            text(&observer["reason"])
+        );
+    }
+    let browser = &version["browser"];
+    if browser["supported"] == false {
+        let mut notes = Vec::new();
+        // Vitest runs headed by default outside CI, so the same config
+        // can pass in CI and warn locally.
+        if browser["headless"] != true {
+            notes.push("headed; set browser.headless to true");
+        }
+        if browser["defaultLaunch"] != true {
+            notes.push("custom Playwright launch");
+        }
+        let notes = if notes.is_empty() {
+            String::new()
+        } else {
+            format!(" ({})", notes.join(", "))
+        };
+        let _ = writeln!(
+            output,
+            "Warning: setup {:?} uses Vitest browser mode with {:?} {:?}{notes}, \
+             which Seshat has not verified. \
+             Results and cleanup after killed jobs may be unreliable.",
+            text(&version["setup"]),
+            text(&browser["provider"]),
+            text(&browser["name"]),
+        );
+    }
+}
+
+fn write_diagnostics(output: &mut String, diagnostics: &Value) {
+    let seshat = &diagnostics["concurrency"]["seshat"];
+    let _ = writeln!(
+        output,
+        "Seshat workers: configured {}, effective {} ({})",
+        seshat["configuredWorkers"],
+        or_unavailable(seshat.get("effectiveWorkers")),
+        text(&seshat["state"])
+    );
+    for version in array(&diagnostics["runnerVersions"]) {
+        write_runner_version(output, version);
+    }
+    for runner in array(&diagnostics["concurrency"]["runners"]) {
+        let _ = writeln!(
+            output,
+            "Runner {:?} {} workers: {} ({})",
+            text(&runner["setup"]),
+            text(&runner["command"]),
+            or_unavailable(runner.get("effectiveWorkers")),
+            text(&runner["state"])
+        );
+    }
+}
+
+fn write_timeouts(output: &mut String, mutation: &Value) {
+    // Another failure can take verdict precedence over a timed-out setup.
+    let timed_out = array(&mutation["outcomes"])
+        .iter()
+        .filter(|outcome| {
+            outcome["countedAsKilled"] != true
+                && array(&outcome["setups"])
+                    .iter()
+                    .any(|setup| setup["state"] == "timed-out" || setup["timedOut"] == true)
+        })
+        .count();
+    if timed_out == 0 {
+        return;
+    }
+    let noun = if timed_out == 1 { "mutant" } else { "mutants" };
+    let job_timed_out = array(&mutation["outcomes"]).iter().any(|outcome| {
+        outcome["countedAsKilled"] != true
+            && array(&outcome["setups"]).iter().any(|setup| {
+                setup["timedOut"] == true
+                    || setup["state"] == "timed-out" && setup["testTimedOut"] != true
+            })
+    });
+    if job_timed_out {
+        let _ = writeln!(output, "Timeouts affected {timed_out} {noun}.");
+    } else {
+        let _ = writeln!(
+            output,
+            "Runner-reported test timeouts affected {timed_out} {noun}."
+        );
+    }
+    output.push_str(
+        "Timeouts remain unresolved, so the overall mutation score is withheld. \
+         Completed results are retained.\n",
+    );
+    match mutation["notRun"].as_u64() {
+        Some(0) => output.push_str("No mutants were left unrun.\n"),
+        Some(1) => output.push_str("1 mutant was not run.\n"),
+        Some(count) => {
+            let _ = writeln!(output, "{count} mutants were not run.");
+        }
+        None => {}
+    }
+}
+
+fn write_mutation(output: &mut String, mutation: &Value, setups: &Value) {
+    let _ = writeln!(output, "Mutation strategy: {}", text(&mutation["strategy"]));
+    let score = mutation["score"]
+        .as_f64()
+        .map(|v| format!("{v:.2}%"))
+        .unwrap_or_else(|| {
+            // Complete with no score: no mutants, or every one equivalent or a compile error.
+            if mutation["complete"] == true {
+                "not applicable"
+            } else {
+                "withheld (incomplete)"
+            }
+            .into()
+        });
+    let _ = writeln!(
+        output,
+        "Mutation: {} planned, {} killed, {} survived; score {score}",
+        mutation["planned"], mutation["killed"], mutation["survived"]
+    );
+    let counted_timeouts = mutation["countedTimeouts"].as_u64().unwrap_or(0);
+    if counted_timeouts > 0 {
+        let _ = writeln!(output, "Timeouts counted as killed: {counted_timeouts}.");
+    }
+    let compile_errors = mutation["compileErrors"].as_u64().unwrap_or(0);
+    if compile_errors > 0 {
+        let _ = writeln!(
+            output,
+            "Compile errors: {compile_errors} rejected by typecheck, excluded from the score."
+        );
+    }
+    let equivalent = mutation["equivalent"].as_u64().unwrap_or(0);
+    let stale = mutation["staleDeclarations"].as_u64().unwrap_or(0);
+    if equivalent + stale > 0 {
+        let _ = writeln!(
+            output,
+            "Declared equivalent: {equivalent} excluded from the score, {stale} stale (killed). \
+             Equivalence is declared, not proved."
+        );
+    }
+    for row in array(&mutation["perOperator"]) {
+        let equivalent = row["equivalent"]
+            .as_u64()
+            .filter(|count| *count > 0)
+            .map_or(String::new(), |count| {
+                format!(", {count} declared equivalent")
+            });
+        let compile_errors = row["compileErrors"]
+            .as_u64()
+            .filter(|count| *count > 0)
+            .map_or(String::new(), |count| format!(", {count} compile-error"));
+        let _ = writeln!(
+            output,
+            "Operator {}: {} eligible site(s), {} excluded; \
+             {} planned, {} completed{equivalent}{compile_errors}, {} job(s)",
+            text(&row["operator"]),
+            row["eligibleSites"],
+            row["excludedSites"],
+            row["planned"],
+            row["completed"],
+            row["jobsAttempted"]
+        );
+    }
+    let _ = writeln!(
+        output,
+        "Workers: {} requested, {} used; {} additional baseline job(s)",
+        mutation["workersRequested"], mutation["workersUsed"], mutation["workerBaselineJobs"]
+    );
+    if mutation["strategy"] == "switch" {
+        let _ = writeln!(
+            output,
+            "Prepared baseline: {} job(s)",
+            mutation["preparedBaselineJobs"]
+        );
+    }
+    if mutation.get("completed").is_some() {
+        let _ = writeln!(
+            output,
+            "Mutation work: {} completed, {} not run, {} unresolved",
+            mutation["completed"], mutation["notRun"], mutation["unresolved"]
+        );
+    }
+    if mutation["diagnostics"]["unresolvedBreakdown"].is_object() {
+        write_unresolved(output, "Unresolved breakdown", mutation, counted_timeouts);
+    }
+    write_timeouts(output, mutation);
+    if let Some(throughput) = mutation["diagnostics"]["throughput"].as_object() {
+        let _ = writeln!(
+            output,
+            "Mutation throughput: {} mutant/s, {} job/s; mutant worker time {} ms",
+            or_unavailable(throughput.get("completedMutantsPerSecond")),
+            or_unavailable(throughput.get("jobsPerSecond")),
+            mutation["diagnostics"]["workerTimeMs"]
+        );
+    }
+    if let Some(slowest) = mutation["diagnostics"]["slowestExecutions"].as_array()
+        && !slowest.is_empty()
+    {
+        let _ = writeln!(output, "Slowest mutant executions:");
+        for row in slowest {
+            let _ = writeln!(
+                output,
+                "  #{} {:?}: {} ms ({})",
+                row["id"],
+                text(&row["path"]),
+                row["executionMs"],
+                text(&row["verdict"])
+            );
+        }
+    }
+    for row in array(&mutation["outcomes"]) {
+        let _ = writeln!(
+            output,
+            "  #{} {:?} byte {} {:?} -> {:?}: {}{}",
+            row["id"],
+            text(&row["path"]),
+            row["offset"],
+            text(&row["original"]),
+            text(&row["replacement"]),
+            text(&row["verdict"]),
+            mutant_deadlines(row, setups)
+        );
+    }
+    if let Some(error) = mutation.get("error").filter(|v| !v.is_null()) {
+        let _ = writeln!(output, "Mutation error: {error}");
+    }
+}
+
+fn write_timings(output: &mut String, report: &Value) {
+    let result = &report["result"];
     let _ = writeln!(
         output,
         "Wall time: {:.1} ms; jobs attempted: {}",
@@ -995,6 +984,60 @@ fn readable(report: &Value) -> String {
             let _ = writeln!(output, "{label}: {ms:.1} ms");
         }
     }
+}
+
+fn readable(report: &Value) -> String {
+    let result = &report["result"];
+    let state = if report["cancelled"] == true {
+        "cancelled"
+    } else if report["complete"] == true {
+        "complete"
+    } else {
+        "incomplete"
+    };
+    let mut output = format!("Seshat {}: {state}\n", text(&report["command"]));
+    if !report["quality"].is_null() {
+        write_quality(&mut output, &report["quality"]);
+    }
+    if !report["scope"].is_null() {
+        let _ = writeln!(
+            output,
+            "Scope: {} source file(s), {} setup(s)",
+            array(&report["scope"]["files"]).len(),
+            array(&report["scope"]["setups"]).len()
+        );
+    }
+    let ranking = &result["historyRanking"];
+    if ranking["state"] == "ranked" {
+        let _ = writeln!(
+            output,
+            "History ranking: {} commit(s) examined",
+            ranking["commitsExamined"]
+        );
+    } else if let Some(reason) = ranking["reason"].as_str() {
+        let _ = writeln!(output, "History ranking skipped: {reason}");
+    }
+    for source in array(&result["sources"]) {
+        write_source(&mut output, source);
+    }
+    if let Some(pseudo) = result.get("pseudoTesting") {
+        write_pseudo_testing(&mut output, pseudo, &result["setups"]);
+    }
+    for setup in array(&result["setups"]) {
+        write_setup(&mut output, setup);
+    }
+    if let Some(diagnostics) = result.get("diagnostics") {
+        write_diagnostics(&mut output, diagnostics);
+    }
+    if let Some(mutation) = result.get("mutation") {
+        write_mutation(&mut output, mutation, &result["setups"]);
+    }
+    for (key, label) in [("error", "Error"), ("cleanupError", "Cleanup error")] {
+        if let Some(error) = result.get(key).filter(|v| !v.is_null()) {
+            let _ = writeln!(output, "{label}: {error}");
+        }
+    }
+    write_timings(&mut output, report);
     if report["complete"] != true {
         output
             .push_str("No complete assurance result. Use --json for retained execution details.\n");
@@ -1065,7 +1108,7 @@ pub fn main() -> ExitCode {
                     options.progress,
                     &format!(
                         "running {} for {} source file(s)",
-                        options.command,
+                        command_name(options.mode),
                         array(&scope["files"]).len()
                     ),
                 );
@@ -1077,7 +1120,7 @@ pub fn main() -> ExitCode {
             })()
             .unwrap_or_else(|error: String| json!({"complete":false,"error":error}));
             let (mut value, status) = report(
-                Some(&options.command),
+                Some(options.mode),
                 scope,
                 result,
                 started.elapsed().as_secs_f64() * 1000.0,
@@ -1252,7 +1295,11 @@ mod tests {
             max_cognitive_complexity: Some(value),
             ..Thresholds::default()
         };
-        for command in ["check", "crap", "mutate"] {
+        for mode in [
+            AssessmentMode::Check,
+            AssessmentMode::Crap,
+            AssessmentMode::Mutate,
+        ] {
             for (maximum, limit, expected) in [(0, 0.0, 0), (3, 3.0, 0), (3, 2.9999, 1)] {
                 let result = json!({"complete":true,"sources":[{"result":{"functions":[
                     {"status":"measured","cognitiveComplexity":0,"crap":22.5},
@@ -1261,7 +1308,7 @@ mod tests {
                     {"status":"complexity-only","cognitiveComplexity":99}
                 ]}}]});
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     result.clone(),
                     0.0,
@@ -1281,7 +1328,7 @@ mod tests {
                 let mut incomplete = result;
                 incomplete["complete"] = json!(false);
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     incomplete,
                     0.0,
@@ -1293,7 +1340,7 @@ mod tests {
                 assert!(value["quality"]["checks"][0]["actual"].is_null());
             }
             let (value, code) = report(
-                Some(command),
+                Some(mode),
                 Value::Null,
                 json!({"complete":true,"sources":[{"result":{"functions":[{"status":"complexity-only","cognitiveComplexity":99}]}}]}),
                 0.0,
@@ -1304,7 +1351,7 @@ mod tests {
             assert_eq!(value["quality"]["checks"][0]["state"], "not-applicable");
             for malformed in [Value::Null, json!("3"), json!(true), json!(-1), json!(1.5)] {
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     json!({"complete":true,"sources":[{"result":{"functions":[{"status":"unknown","cognitiveComplexity":malformed}]}}]}),
                     0.0,
@@ -1340,7 +1387,7 @@ mod tests {
                 ..Thresholds::default()
             };
             let (report, code) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 result.clone(),
                 1.0,
@@ -1368,7 +1415,7 @@ mod tests {
         let mut incomplete = result.clone();
         incomplete["complete"] = json!(false);
         let (report, code) = report(
-            Some("check"),
+            Some(AssessmentMode::Check),
             Value::Null,
             incomplete,
             1.0,
@@ -1383,7 +1430,13 @@ mod tests {
                 .all(|c| c["state"] == "incomplete" && c["actual"].is_null())
         );
         assert_eq!(
-            quality(Some("check"), &result, Thresholds::default())["state"],
+            quality(
+                Some(AssessmentMode::Check),
+                &result,
+                Thresholds::default(),
+                None,
+                None
+            )["state"],
             "not-configured"
         );
     }
@@ -1404,9 +1457,9 @@ mod tests {
             let result = json!({"complete":true,"sources":[{"result":{"functions":[
                 {"status":"measured","crap":1}, malformed
             ]}}],"mutation":{"score":100.0}});
-            for command in ["check", "crap"] {
+            for mode in [AssessmentMode::Check, AssessmentMode::Crap] {
                 let (value, status) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     result.clone(),
                     1.0,
@@ -1422,7 +1475,7 @@ mod tests {
                 assert_eq!(value["result"]["sources"], result["sources"]);
             }
             let (value, status) = report(
-                Some("mutate"),
+                Some(AssessmentMode::Mutate),
                 Value::Null,
                 result.clone(),
                 1.0,
@@ -1435,7 +1488,7 @@ mod tests {
             incomplete["complete"] = json!(false);
             incomplete["error"] = json!("earlier failure");
             let (value, status) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 incomplete,
                 1.0,
@@ -1455,9 +1508,13 @@ mod tests {
             ..Thresholds::default()
         };
         let empty = json!({"complete":true,"sources":[{"result":{"functions":[{"status":"complexity-only","crap":null}]}}],"mutation":{"planned":0,"score":null}});
-        for command in ["check", "crap", "mutate"] {
+        for mode in [
+            AssessmentMode::Check,
+            AssessmentMode::Crap,
+            AssessmentMode::Mutate,
+        ] {
             let (report, code) = report(
-                Some(command),
+                Some(mode),
                 Value::Null,
                 empty.clone(),
                 1.0,
@@ -1469,7 +1526,7 @@ mod tests {
             let checks = array(&report["quality"]["checks"]);
             assert_eq!(
                 checks[0]["state"],
-                if command == "mutate" {
+                if mode == AssessmentMode::Mutate {
                     "not-requested"
                 } else {
                     "not-applicable"
@@ -1477,7 +1534,7 @@ mod tests {
             );
             assert_eq!(
                 checks[1]["state"],
-                if command == "crap" {
+                if mode == AssessmentMode::Crap {
                     "not-requested"
                 } else {
                     "not-applicable"
@@ -1501,7 +1558,7 @@ mod tests {
             }
             let result = json!({"complete":true,"sources":[{"result":{"functions":functions}}]});
             let (value, code) = report(
-                Some("crap"),
+                Some(AssessmentMode::Crap),
                 Value::Null,
                 result,
                 1.0,
@@ -1579,7 +1636,7 @@ mod tests {
     fn readable_errors_omit_nulls_and_distinguish_cleanup() {
         for error in [Value::Null, json!("failed\u{001b}[2J\nnext")] {
             let (report, _) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 json!({
                     "complete":false, "error":error, "cleanupError":error,
@@ -1606,7 +1663,7 @@ mod tests {
     #[test]
     fn unknown_is_not_zero_and_terminal_controls_are_escaped() {
         let (report, code) = report(
-            Some("crap"),
+            Some(AssessmentMode::Crap),
             Value::Null,
             json!({"complete":false,"sources":[{"path":"evil\u{001b}[2J.ts","result":{"functions":[{"name":"f","complexity":2,"crap":null,"status":"unknown"}]}}]}),
             1.0,
@@ -1625,7 +1682,7 @@ mod tests {
     #[test]
     fn unknown_crap_retains_measured_statement_display() {
         let (report, code) = report(
-            Some("crap"),
+            Some(AssessmentMode::Crap),
             Value::Null,
             json!({"complete":false,"sources":[{"path":"a.ts","result":{"functions":[{
                 "name":"f","complexity":2,"crap":null,"status":"unknown",
@@ -1642,7 +1699,7 @@ mod tests {
     #[test]
     fn unscored_functions_and_empty_mutation_scope_are_not_failures() {
         let (report, code) = report(
-            Some("check"),
+            Some(AssessmentMode::Check),
             Value::Null,
             json!({
                 "complete":true,"sources":[{"path":"a.ts","result":{"functions":[
@@ -1669,7 +1726,7 @@ mod tests {
     #[test]
     fn declared_equivalents_stay_visible_without_inventing_a_score() {
         let (declared, code) = report(
-            Some("mutate"),
+            Some(AssessmentMode::Mutate),
             Value::Null,
             json!({"complete":true,"sources":[{"path":"a.ts","result":{"functions":[],
                 "equivalentDeclarations":[
@@ -1712,7 +1769,7 @@ mod tests {
         assert!(rendered.contains("\"<\" -> \"<=\", inactive"));
         // Every mutant declared equivalent: complete, but nothing to score.
         let (all, code) = report(
-            Some("mutate"),
+            Some(AssessmentMode::Mutate),
             Value::Null,
             json!({"complete":true,"mutation":{"complete":true,"planned":2,"killed":0,
                 "survived":0,"equivalent":2,"staleDeclarations":0,"score":null}}),
@@ -1732,7 +1789,7 @@ mod tests {
     fn counted_timeouts_can_pass_thresholds_without_claiming_a_withheld_score() {
         for (score, limit, status) in [(100.0, 100.0, 0), (50.0, 80.0, 1)] {
             let (report, code) = report(
-                Some("mutate"),
+                Some(AssessmentMode::Mutate),
                 Value::Null,
                 json!({"complete":true,"pseudoTesting":{"complete":true,"countedTimeouts":1,"unresolved":0},
                     "mutation":{"complete":true,"planned":if score == 100.0 {1} else {2},"killed":0,"survived":if score == 100.0 {0} else {1},"score":score,
@@ -1792,7 +1849,7 @@ mod tests {
                 json!({"setups":setups.iter().map(|state| json!({"state":state})).collect::<Vec<_>>()})
             }).collect();
             let (report, status) = report(
-                Some("mutate"),
+                Some(AssessmentMode::Mutate),
                 Value::Null,
                 json!({"complete":false,"mutation":{"complete":false,"score":null,
                     "notRun":not_run,"outcomes":outcomes}}),

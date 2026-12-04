@@ -143,6 +143,7 @@ pub(super) fn checks(result: &Value, limits: Thresholds) -> Vec<Value> {
 mod tests {
     use super::super::{readable, report};
     use super::*;
+    use crate::execution::AssessmentMode;
 
     fn fixture() -> Value {
         let findings = |one: Option<u64>, two: u64| {
@@ -177,7 +178,11 @@ mod tests {
     #[test]
     fn totals_include_all_rows_and_unowned_source_without_summing_setups() {
         let result = fixture();
-        for command in ["check", "crap", "mutate"] {
+        for mode in [
+            AssessmentMode::Check,
+            AssessmentMode::Crap,
+            AssessmentMode::Mutate,
+        ] {
             for (inferred, escapes, status) in [(10, 16, 0), (9, 16, 1), (10, 15, 1)] {
                 let limits = Thresholds {
                     max_inferred_any: Some(inferred),
@@ -185,7 +190,7 @@ mod tests {
                     ..Thresholds::default()
                 };
                 let (value, code) = report(
-                    Some(command),
+                    Some(mode),
                     Value::Null,
                     result.clone(),
                     0.0,
@@ -228,7 +233,7 @@ mod tests {
             },
         ] {
             let (value, code) = report(
-                Some("check"),
+                Some(AssessmentMode::Check),
                 Value::Null,
                 result.clone(),
                 0.0,
@@ -244,7 +249,7 @@ mod tests {
             ..Thresholds::default()
         };
         let (value, code) = report(
-            Some("check"),
+            Some(AssessmentMode::Check),
             Value::Null,
             result.clone(),
             0.0,
@@ -304,7 +309,14 @@ mod tests {
         ] {
             let mut result = original.clone();
             *result.pointer_mut(pointer).unwrap() = malformed;
-            let (value, code) = report(Some("crap"), Value::Null, result, 0.0, None, Some(limits));
+            let (value, code) = report(
+                Some(AssessmentMode::Crap),
+                Value::Null,
+                result,
+                0.0,
+                None,
+                Some(limits),
+            );
             assert_eq!(code, 2, "accepted {pointer}");
             assert_eq!(value["quality"]["state"], "incomplete");
             assert!(
@@ -322,7 +334,7 @@ mod tests {
             result["sources"][1]["result"]["typeSafety"]["unowned"]["explicitAny"] = malformed;
             assert_eq!(
                 report(
-                    Some("crap"),
+                    Some(AssessmentMode::Crap),
                     Value::Null,
                     result,
                     0.0,
@@ -349,7 +361,7 @@ mod tests {
             ..Thresholds::default()
         };
         let (value, code) = report(
-            Some("crap"),
+            Some(AssessmentMode::Crap),
             Value::Null,
             result.clone(),
             0.0,
@@ -364,7 +376,14 @@ mod tests {
         );
         result["complete"] = json!(false);
         result["error"] = json!("original failure");
-        let (value, code) = report(Some("crap"), Value::Null, result, 0.0, None, Some(limits));
+        let (value, code) = report(
+            Some(AssessmentMode::Crap),
+            Value::Null,
+            result,
+            0.0,
+            None,
+            Some(limits),
+        );
         assert_eq!(code, 2);
         assert_eq!(value["result"]["error"], "original failure");
         assert!(
