@@ -1,22 +1,19 @@
 // Real Node/Istanbul collection plus incomplete-evidence controls, in disposable input.
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import {
+  assertScratchEmpty,
+  proofBinary as binary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const binary =
-  process.env.SESHAT_PROOF_BINARY ??
-  join(repo, "crates/seshat/target/release/seshat-proofs");
-const work = mkdtempSync(join(repo, "work/assurance-proofs/collection-check-"));
+const work = workDirectory("collection-check");
 const project = join(work, "input project 🎸");
 const scratch = join(work, "scratch");
 mkdirSync(join(project, "src"), { recursive: true });
@@ -81,11 +78,7 @@ function collect(name, change = () => {}, command = "collect") {
     result.complete === true ? 0 : 2,
     child.stderr + child.stdout,
   );
-  assert.deepEqual(
-    readdirSync(scratch),
-    [],
-    "owned copy and receipts must be removed",
-  );
+  assertScratchEmpty(scratch, "owned copy and receipts must be removed");
   for (const [path, source] of Object.entries(originals))
     assert.equal(readFileSync(join(project, path), "utf8"), source, path);
   results[name] = result;
@@ -240,7 +233,7 @@ const noisy = collect(
         ...setup("noisy"),
         typecheck: [
           process.execPath,
-          join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+          typescriptCompiler,
           "--ignoreConfig",
           "--strict",
           "--noEmit",
@@ -299,7 +292,7 @@ assert.equal(later.setups[0].coverage.state, "passed");
 assert.equal(later.sources[0].result.functions[0].covered, 2);
 assert.equal(later.setups[1].coverage.state, "not-run");
 const output = join(work, "result.json");
-writeFileSync(output, JSON.stringify(results, null, 2) + "\n");
+writeEvidence(output, results);
 console.log(
   `Collection checks passed: ${Object.keys(results).length} scenarios, real coverage, merged setups, CRAP, failure controls, source preservation and cleanup. Results: ${output}`,
 );

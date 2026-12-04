@@ -2,19 +2,21 @@
 import assert from "node:assert/strict";
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  readdirSync,
   readlinkSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import {
+  assertScratchEmpty,
+  targetBinary,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const work = mkdtempSync(join(repo, "work/assurance-proofs/capture-check-"));
+const work = workDirectory("capture-check");
 const project = join(work, "input project 🎸");
 const scratch = join(work, "scratch");
 for (const directory of [
@@ -64,7 +66,7 @@ const configPath = join(project, "seshat.json");
 writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n");
 function capture() {
   const child = spawnSync(
-    join(repo, "crates/seshat/target/release/seshat-proofs"),
+    targetBinary("seshat-proofs"),
     ["capture", configPath, scratch],
     { encoding: "utf8", timeout: 30000 },
   );
@@ -75,7 +77,7 @@ function capture() {
     result.complete ? 0 : 2,
     child.stderr + child.stdout,
   );
-  assert.deepEqual(readdirSync(scratch), [], "owned copy must be removed");
+  assertScratchEmpty(scratch, "owned copy must be removed");
   return result;
 }
 const result = capture();
@@ -106,10 +108,7 @@ assert.ok(invalid.sources[0].analysis);
 assert.match(invalid.sources[1].error, /parse error/);
 writeFileSync(join(project, "src/compare.ts"), originals["src/compare.ts"]);
 const output = join(work, "result.json");
-writeFileSync(
-  output,
-  JSON.stringify({ result, invalid, originalsPreserved: true }, null, 2) + "\n",
-);
+writeEvidence(output, { result, invalid, originalsPreserved: true });
 console.log(
   `Capture checks passed: scope, links, deterministic output, parse failure, source preservation and cleanup. Results: ${output}`,
 );
