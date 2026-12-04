@@ -4,18 +4,19 @@ import { spawnSync } from "node:child_process";
 import {
   cpSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  readdirSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import {
+  assertScratchEmpty,
+  removeAfterSuccess,
+  repo,
+  workDirectory,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { values } = parseArgs({
   options: {
     cli: { type: "string" },
@@ -30,10 +31,7 @@ assert.ok(
   "usage: node benchmarks/proofs/node-coverage-locations.mjs --cli PATH [--dependencies DIR]",
 );
 const cli = resolve(values.cli);
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/node-coverage-locations-"),
-);
+const work = workDirectory("node-coverage-locations");
 let passed = false;
 try {
   const project = join(work, "input");
@@ -182,11 +180,7 @@ test('multiline operands and ordinary functions', () => {
       for (const problem of file.result.problems)
         console.log(`${file.path}: ${problem}`);
     }
-    assert.deepEqual(
-      readdirSync(scratch),
-      [],
-      "assessment must clean its execution copy",
-    );
+    assertScratchEmpty(scratch, "assessment must clean its execution copy");
     for (const [path, contents] of Object.entries(inputs)) {
       assert.equal(
         readFileSync(join(project, path), "utf8"),
@@ -277,5 +271,5 @@ test('multiline operands and ordinary functions', () => {
   passed = true;
 } finally {
   // A failed run keeps its work directory for diagnosis.
-  if (passed) rmSync(work, { recursive: true, force: true });
+  if (passed) removeAfterSuccess([work]);
 }

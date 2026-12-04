@@ -29,6 +29,10 @@ export const cliBinary = resolve(
 export const proofBinary = resolve(
   process.env.SESHAT_PROOF_BINARY ?? targetBinary("seshat-proofs"),
 );
+export const consoleHelperBinary = resolve(
+  process.env.SESHAT_CONSOLE_HELPER_BINARY ??
+    targetBinary("windows-console-helper"),
+);
 
 export const typescriptCompiler = join(
   repo,

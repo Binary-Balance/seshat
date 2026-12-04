@@ -1,34 +1,26 @@
 // Exercise the actual candidate binary; all application inputs are disposable.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { killTree } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  consoleHelperBinary as consoleHelper,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const executableSuffix = process.platform === "win32" ? ".exe" : "";
+// An empty variable selects the default, so this cannot use cliBinary.
 const binary = process.env.SESHAT_CLI_BINARY
   ? resolve(process.env.SESHAT_CLI_BINARY)
-  : join(repo, `crates/seshat/target/release/seshat${executableSuffix}`);
-const consoleHelper = resolve(
-  process.env.SESHAT_CONSOLE_HELPER_BINARY ??
-    join(
-      repo,
-      `crates/seshat/target/release/windows-console-helper${executableSuffix}`,
-    ),
-);
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/cli-"));
+  : targetBinary("seshat");
+const work = workDirectory("cli");
 const project = join(work, "input 🎸");
 const scratch = join(work, "scratch");
 mkdirSync(project);
@@ -53,7 +45,7 @@ const config = {
       timeoutMs: 10000,
       typecheck: [
         process.execPath,
-        join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+        typescriptCompiler,
         "--ignoreConfig",
         "--strict",
         "--noEmit",
@@ -78,7 +70,7 @@ const configure = (value = config) =>
 configure();
 const results = {};
 function unchanged() {
-  assert.deepEqual(readdirSync(scratch), [], "scratch must be cleaned");
+  assertScratchEmpty(scratch, "scratch must be cleaned");
   for (const [path, source] of Object.entries(originals))
     assert.equal(readFileSync(join(project, path), "utf8"), source);
 }
@@ -254,7 +246,7 @@ assert.deepEqual(
 );
 const proofBinary = process.env.SESHAT_PROOF_BINARY
   ? resolve(process.env.SESHAT_PROOF_BINARY)
-  : join(repo, `crates/seshat/target/release/seshat-proofs${executableSuffix}`);
+  : targetBinary("seshat-proofs");
 const legacy = spawnSync(proofBinary, ["check", configPath, scratch], {
   encoding: "utf8",
   timeout: 60000,
@@ -1068,8 +1060,7 @@ assert(
 const resultPath = process.env.SESHAT_PROOF_OUTPUT
   ? resolve(process.env.SESHAT_PROOF_OUTPUT)
   : join(work, "result.json");
-mkdirSync(dirname(resultPath), { recursive: true });
-writeFileSync(resultPath, JSON.stringify(results, null, 2) + "\n");
+writeEvidence(resultPath, results);
 console.log(
   `CLI passed: ${Object.keys(results).length} scenarios plus legacy parity. Results: ${resultPath}`,
 );

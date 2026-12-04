@@ -6,21 +6,19 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { alive } from "./liveness.mjs";
 import { until } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  proofBinary as binary,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const windows = process.platform === "win32";
-const binary = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    join(repo, "crates/seshat/target/release/seshat-proofs"),
-);
 assert.ok(existsSync(binary), "Proof executable is required: " + binary);
 const helper = process.env.SESHAT_CONSOLE_HELPER_BINARY;
 if (windows)
@@ -174,11 +172,7 @@ for (const signal of signals)
         "owned process cleanup",
         10_000,
       );
-      assert.deepEqual(
-        readdirSync(scratch),
-        [],
-        "cancelled proof left scratch files",
-      );
+      assertScratchEmpty(scratch, "cancelled proof left scratch files");
       assert.equal(readFileSync(join(input, "subject.ts"), "utf8"), source);
       assert.ok(alive(sentinel.pid), "cleanup killed an unrelated sentinel");
       assert.deepEqual(
@@ -241,5 +235,5 @@ for (const signal of signals)
   }
 results.completed = true;
 const output = process.env.SESHAT_PROOF_OUTPUT ?? join(work, "result.json");
-json(output, results);
+writeEvidence(output, results);
 console.log("Proof execute cancellation evidence: " + output);

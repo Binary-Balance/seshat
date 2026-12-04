@@ -8,16 +8,15 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir, cpus } from "node:os";
-import { resolve, join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { repo, sha256, writeEvidence } from "./proof-support.mjs";
 
 const require = createRequire(import.meta.url);
+// Resolves from benchmarks/proofs first, so this can differ from
+// typescriptCompiler.
 const compiler = process.argv[2] || require.resolve("typescript/bin/tsc");
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
 const helper = join(repo, "crates/seshat/adapters/compiler-strictness.cjs");
 const work = mkdtempSync(join(tmpdir(), "seshat-inferred-any-cost-"));
 const samples = [];
@@ -108,9 +107,7 @@ try {
     }
   }
   const report = {
-    helperSha256: createHash("sha256")
-      .update(readFileSync(helper))
-      .digest("hex"),
+    helperSha256: sha256(readFileSync(helper)),
     environment: {
       node: process.version,
       platform: process.platform,
@@ -120,10 +117,9 @@ try {
     warmups: 1,
     samples,
   };
-  mkdirSync(join(repo, "work/issue134-validation"), { recursive: true });
-  writeFileSync(
+  writeEvidence(
     join(repo, "work/issue134-validation/compiler-cost.json"),
-    JSON.stringify(report, null, 2) + "\n",
+    report,
   );
   for (const files of [10, 500])
     for (const mode of ["metadata-only", "inferred-any"]) {
