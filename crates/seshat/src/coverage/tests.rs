@@ -1,5 +1,15 @@
 use super::*;
 
+// The tests read the report form, which is what the proof and CLI output.
+fn attribute<'a>(
+    analysis: &Analysis,
+    path: &str,
+    source: &str,
+    reports: impl IntoIterator<Item = &'a Value>,
+) -> Value {
+    super::attribute(analysis, path, source, reports).json()
+}
+
 // Istanbul coverage for one file with no statements or branches.
 fn empty_file(path: &str) -> Value {
     json!({"path":path,"statementMap":{},"s":{},"branchMap":{},"b":{}})

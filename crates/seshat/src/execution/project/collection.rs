@@ -2538,7 +2538,8 @@ impl CapturedProject {
                                 || report.get(stable_path(&path)).is_some()
                         });
                         let mut measured =
-                            coverage::attribute(analysis, &stable_path(&path), source, applicable);
+                            coverage::attribute(analysis, &stable_path(&path), source, applicable)
+                                .json();
                         attribute_inferred_any(
                             analysis,
                             source,
@@ -2878,7 +2879,8 @@ mod tests {
         let source =
             "// 🎸\nconst top = value; function outer() { value; function inner() { value; } }";
         let analysis = Analysis::inspect("source.ts", source).unwrap();
-        let mut measured = coverage::attribute(&analysis, "source.ts", source, std::iter::empty());
+        let mut measured =
+            coverage::attribute(&analysis, "source.ts", source, std::iter::empty()).json();
         let locations: Vec<_> = source
             .match_indices("value")
             .map(|(start, value)| json!({"start":start,"end":start + value.len()}))
