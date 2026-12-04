@@ -54,6 +54,7 @@ impl Unavailable {
     }
 }
 
+#[derive(Clone)]
 pub(super) enum Selection {
     Full(String),
     Files {

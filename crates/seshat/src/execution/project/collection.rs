@@ -197,15 +197,38 @@ pub struct MutantSetup {
     typecheck: Option<CommandEvidence>,
 }
 
-pub enum MutantTests {
+enum MutantTests {
     NotRun,
     /// This setup's tests executed nothing in the source.
     NoCoverage,
     Ran {
         evidence: Box<CommandEvidence>,
-        selection: Value,
+        selection: MutantSelection,
         jobs: usize,
     },
+}
+
+/// Which tests a mutant's job ran: a setup row's `selection`.
+enum MutantSelection {
+    Planned(selection::Selection),
+    /// The runner did not confirm the selected files' tests, so the full
+    /// command ran again.
+    NotConfirmed {
+        files: Vec<String>,
+        attempt: Box<CommandEvidence>,
+    },
+}
+
+impl MutantSelection {
+    fn json(self) -> Value {
+        match self {
+            Self::Planned(selection) => selection.json(),
+            Self::NotConfirmed { files, attempt } => {
+                json!({"mode":"full","reason":"selection-not-confirmed",
+                    "requestedFiles":files,"selectedAttempt":attempt.into_json()})
+            }
+        }
+    }
 }
 
 impl MutantSetup {
@@ -282,7 +305,7 @@ impl MutantSetup {
                 ..
             } => {
                 let mut row = evidence.into_json();
-                row["selection"] = selection;
+                row["selection"] = selection.json();
                 row
             }
         };
@@ -2577,7 +2600,7 @@ impl CapturedProject {
                 },
                 mutant.id
             );
-            let mut selection = selections[index].json();
+            let mut selection = MutantSelection::Planned(selections[index].clone());
             let jobs_before = jobs;
             // A deadline can count only if the job ran to the derived limit,
             // not when a lower timeoutMs cut it short.
@@ -2598,8 +2621,10 @@ impl CapturedProject {
                 )
             {
                 // Never accept a filtered verdict unless the runner confirms the same tests.
-                selection = json!({"mode":"full","reason":"selection-not-confirmed",
-                    "requestedFiles":files,"selectedAttempt":observed.into_json()});
+                selection = MutantSelection::NotConfirmed {
+                    files: files.clone(),
+                    attempt: Box::new(observed),
+                };
                 observed = self
                     .run_job(
                         setup,
@@ -6049,7 +6074,7 @@ mod tests {
                 name: "unit".into(),
                 tests: MutantTests::Ran {
                     evidence: Box::new(evidence),
-                    selection: Value::Null,
+                    selection: MutantSelection::Planned(selection::Selection::Full(String::new())),
                     jobs: 1,
                 },
                 typecheck: None,

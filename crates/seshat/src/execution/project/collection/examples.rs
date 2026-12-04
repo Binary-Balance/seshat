@@ -208,7 +208,7 @@ impl MutantSetup {
             name: "setup".into(),
             tests: MutantTests::Ran {
                 evidence: Box::new(evidence),
-                selection: Value::Null,
+                selection: MutantSelection::Planned(selection::Selection::Full("example".into())),
                 jobs: 1,
             },
             typecheck: None,
