@@ -683,6 +683,100 @@ impl ExtremeFacts {
     }
 }
 
+struct EscapeSite {
+    span: Span,
+    escape: Escape,
+}
+
+// Escapes are counted against their owning scope once all scopes exist.
+#[derive(Default)]
+struct TypeSafetyFacts {
+    escapes: Vec<EscapeSite>,
+    // A leading directive on a declaration applies to the function it initializes.
+    suppression_targets: BTreeMap<u32, u32>,
+}
+
+impl TypeSafetyFacts {
+    fn record_suppression_target(&mut self, node: AstKind<'_>) {
+        let suppression_target = match node {
+            AstKind::ExportDeclaration(export) => match &export.declaration {
+                Declaration::FunctionDeclaration(function) => Some(function.span.start),
+                Declaration::VariableDeclaration(declaration) => declaration
+                    .declarations
+                    .first()
+                    .and_then(|declarator| declarator.init.as_ref())
+                    .and_then(initialized_function),
+                _ => None,
+            },
+            AstKind::ExportDefaultDeclaration(export) => match &export.declaration {
+                ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
+                    Some(function.span.start)
+                }
+                expression => expression.as_expression().and_then(initialized_function),
+            },
+            AstKind::VariableDeclaration(declaration) => declaration
+                .declarations
+                .first()
+                .and_then(|declarator| declarator.init.as_ref())
+                .and_then(initialized_function),
+            AstKind::VariableDeclarator(declarator) => {
+                declarator.init.as_ref().and_then(initialized_function)
+            }
+            AstKind::MethodDefinition(method) => Some(method.value.span.start),
+            AstKind::ObjectProperty(property) => initialized_function(&property.value),
+            AstKind::PropertyDefinition(property) => {
+                property.value.as_ref().and_then(initialized_function)
+            }
+            AstKind::AccessorProperty(property) => {
+                property.value.as_ref().and_then(initialized_function)
+            }
+            _ => None,
+        };
+        if let Some(target) = suppression_target {
+            self.suppression_targets.insert(node.span().start, target);
+        }
+    }
+
+    fn record_escapes(&mut self, node: AstKind<'_>) {
+        let assertion = match node {
+            AstKind::TSAnyKeyword(_) => {
+                self.escapes.push(EscapeSite {
+                    span: node.span(),
+                    escape: Escape::Any,
+                });
+                None
+            }
+            AstKind::TSNonNullExpression(_) => {
+                let end = node.span().end;
+                self.escapes.push(EscapeSite {
+                    span: Span::new(end - 1, end),
+                    escape: Escape::NonNull,
+                });
+                None
+            }
+            AstKind::TSAsExpression(assertion) if !const_assertion(&assertion.type_annotation) => {
+                Some((&assertion.expression, assertion.type_annotation.span()))
+            }
+            AstKind::TSTypeAssertion(assertion) if !const_assertion(&assertion.type_annotation) => {
+                Some((&assertion.expression, assertion.type_annotation.span()))
+            }
+            _ => None,
+        };
+        if let Some((expression, span)) = assertion {
+            self.escapes.push(EscapeSite {
+                span,
+                escape: Escape::Assertion,
+            });
+            if asserted(expression) {
+                self.escapes.push(EscapeSite {
+                    span,
+                    escape: Escape::DoubleAssertion,
+                });
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -703,10 +797,9 @@ pub struct Analysis {
     caught_blocks: Vec<Span>,
     switching_start: Option<u32>,
     extreme: ExtremeFacts,
-    escapes: Vec<(Span, Escape)>,
     unowned_type_safety: TypeSafety,
     suppressions: Vec<Value>,
-    suppression_targets: std::collections::BTreeMap<u32, u32>,
+    type_safety_facts: TypeSafetyFacts,
     coverage_targets: BTreeMap<u32, CoverageTarget>,
     coverage_next_targets: BTreeSet<(u32, u32)>,
     coverage_method_functions: BTreeSet<u32>,
@@ -815,43 +908,7 @@ impl<'a> Visit<'a> for Analysis {
         self.recursion.enter(node, self.cognitive.context.owner);
         // Before record_scope reads void_functions for this same arrow function.
         self.extreme.record(node);
-        let suppression_target = match node {
-            AstKind::ExportDeclaration(export) => match &export.declaration {
-                Declaration::FunctionDeclaration(function) => Some(function.span.start),
-                Declaration::VariableDeclaration(declaration) => declaration
-                    .declarations
-                    .first()
-                    .and_then(|declarator| declarator.init.as_ref())
-                    .and_then(initialized_function),
-                _ => None,
-            },
-            AstKind::ExportDefaultDeclaration(export) => match &export.declaration {
-                ExportDefaultDeclarationKind::FunctionDeclaration(function) => {
-                    Some(function.span.start)
-                }
-                expression => expression.as_expression().and_then(initialized_function),
-            },
-            AstKind::VariableDeclaration(declaration) => declaration
-                .declarations
-                .first()
-                .and_then(|declarator| declarator.init.as_ref())
-                .and_then(initialized_function),
-            AstKind::VariableDeclarator(declarator) => {
-                declarator.init.as_ref().and_then(initialized_function)
-            }
-            AstKind::MethodDefinition(method) => Some(method.value.span.start),
-            AstKind::ObjectProperty(property) => initialized_function(&property.value),
-            AstKind::PropertyDefinition(property) => {
-                property.value.as_ref().and_then(initialized_function)
-            }
-            AstKind::AccessorProperty(property) => {
-                property.value.as_ref().and_then(initialized_function)
-            }
-            _ => None,
-        };
-        if let Some(target) = suppression_target {
-            self.suppression_targets.insert(node.span().start, target);
-        }
+        self.type_safety_facts.record_suppression_target(node);
         // OXC exposes method bodies as Function nodes; Istanbul visits their method wrapper.
         match node {
             AstKind::MethodDefinition(method) => {
@@ -953,31 +1010,7 @@ impl<'a> Visit<'a> for Analysis {
         ) {
             self.coverage_declarations.insert(node.span().start);
         }
-        let assertion = match node {
-            AstKind::TSAnyKeyword(_) => {
-                self.escapes.push((node.span(), Escape::Any));
-                None
-            }
-            AstKind::TSNonNullExpression(_) => {
-                let end = node.span().end;
-                self.escapes
-                    .push((Span::new(end - 1, end), Escape::NonNull));
-                None
-            }
-            AstKind::TSAsExpression(assertion) if !const_assertion(&assertion.type_annotation) => {
-                Some((&assertion.expression, assertion.type_annotation.span()))
-            }
-            AstKind::TSTypeAssertion(assertion) if !const_assertion(&assertion.type_annotation) => {
-                Some((&assertion.expression, assertion.type_annotation.span()))
-            }
-            _ => None,
-        };
-        if let Some((expression, span)) = assertion {
-            self.escapes.push((span, Escape::Assertion));
-            if asserted(expression) {
-                self.escapes.push((span, Escape::DoubleAssertion));
-            }
-        }
+        self.type_safety_facts.record_escapes(node);
         self.record_branch_end_ranges(node);
         if let AstKind::IfStatement(statement) = node {
             self.coverage_if_arms.insert(
@@ -2212,8 +2245,8 @@ impl Analysis {
                 }
             }
         }
-        for (span, escape) in std::mem::take(&mut result.escapes) {
-            result.count_escape(result.owner(span.start), escape);
+        for site in std::mem::take(&mut result.type_safety_facts.escapes) {
+            result.count_escape(result.owner(site.span.start), site.escape);
         }
         let mut last_coverage_hints = BTreeMap::new();
         for comment in &parsed.program.comments {
@@ -2495,6 +2528,7 @@ impl Analysis {
                     None
                 } else if comment.is_leading() {
                     let target = result
+                        .type_safety_facts
                         .suppression_targets
                         .get(&comment.attached_to)
                         .copied()
