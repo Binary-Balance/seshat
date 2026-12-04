@@ -89,17 +89,45 @@ pub struct CoverageResult {
     // Analysis output, which collection extends after attribution.
     pub type_safety: Value,
     coverage_suppressions: Value,
-    pub equivalent_declarations: Value,
+    equivalent_declarations: Vec<DeclarationRow>,
+}
+
+// One equivalence declaration, whose status mutation may resolve.
+struct DeclarationRow {
+    // Analysis's report row, with its status before mutation.
+    row: Value,
+    local_id: Option<usize>,
+    resolved: Option<assessment::DeclarationStatus>,
 }
 
 impl CoverageResult {
+    /// Records what operator mutant `local_id`'s verdict says about its declaration.
+    pub fn resolve_declaration(&mut self, local_id: usize, status: assessment::DeclarationStatus) {
+        for declaration in &mut self.equivalent_declarations {
+            if declaration.local_id == Some(local_id) {
+                declaration.resolved = Some(status);
+            }
+        }
+    }
+
     pub fn json(&self) -> Value {
+        let declarations: Vec<_> = self
+            .equivalent_declarations
+            .iter()
+            .map(|declaration| {
+                let mut row = declaration.row.clone();
+                if let Some(status) = declaration.resolved {
+                    row["status"] = json!(status.label());
+                }
+                row
+            })
+            .collect();
         json!({"complete":self.complete,
             "functions":self.functions.iter().map(FunctionCoverage::json).collect::<Vec<_>>(),
             "problems":self.problems,
             "typeSafety":self.type_safety,
             "coverageSuppressions":self.coverage_suppressions,
-            "equivalentDeclarations":self.equivalent_declarations})
+            "equivalentDeclarations":declarations})
     }
 }
 
@@ -824,8 +852,22 @@ pub fn attribute<'a>(
         problems: attribution.problems,
         type_safety: analysis.type_safety(),
         coverage_suppressions: analysis.coverage_suppressions(),
-        equivalent_declarations: analysis.equivalent_declarations_json(),
+        equivalent_declarations: declaration_rows(analysis),
     }
+}
+
+fn declaration_rows(analysis: &Analysis) -> Vec<DeclarationRow> {
+    let Value::Array(rows) = analysis.equivalent_declarations_json() else {
+        unreachable!("analysis reports declarations as an array");
+    };
+    rows.into_iter()
+        .zip(&analysis.equivalences)
+        .map(|(row, declaration)| DeclarationRow {
+            row,
+            local_id: declaration.local_id,
+            resolved: None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
