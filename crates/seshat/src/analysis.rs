@@ -972,97 +972,7 @@ impl<'a> Visit<'a> for Analysis {
                 self.escapes.push((span, Escape::DoubleAssertion));
             }
         }
-        if let AstKind::ParenthesizedExpression(expression) = node {
-            self.branch_end_ranges.push(Span::new(
-                expression.expression.without_parentheses().span().end,
-                expression.span.end,
-            ));
-        }
-        if let AstKind::JSXExpressionContainer(container) = node {
-            // Empty comment containers have no executable value. Both forms
-            // close before any following child or attribute.
-            self.branch_end_ranges.push(Span::new(
-                container
-                    .expression
-                    .as_expression()
-                    .map_or(container.span.start, |expression| {
-                        expression.without_parentheses().span().end
-                    }),
-                container.span.end,
-            ));
-        }
-        if let AstKind::JSXText(text) = node
-            && text.value.trim().is_empty()
-        {
-            self.branch_end_ranges.push(text.span);
-        }
-        if let AstKind::JSXOpeningElement(element) = node
-            && let Some(JSXAttributeItem::Attribute(attribute)) = element.attributes.last()
-            && let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value
-        {
-            // Only the final attribute is followed solely by tag punctuation.
-            self.branch_end_ranges
-                .push(Span::new(container.span.end, element.span.end));
-        }
-        let jsx = match node {
-            AstKind::JSXElement(element) => Some((&element.children, element.span.end)),
-            AstKind::JSXFragment(fragment) => Some((&fragment.children, fragment.span.end)),
-            _ => None,
-        };
-        if let Some((children, end)) = jsx
-            && let Some(JSXChild::ExpressionContainer(container)) = children.last()
-        {
-            // Only a final expression child is followed solely by a closing tag.
-            self.branch_end_ranges
-                .push(Span::new(container.span.end, end));
-        }
-        match node {
-            // Source maps can include an enclosing operator's punctuation, but
-            // must stop before its next executable operand or outcome.
-            AstKind::ConditionalExpression(expression) => {
-                self.branch_end_ranges.push(Span::new(
-                    expression.test.without_parentheses().span().end,
-                    expression.consequent.without_parentheses().span().start,
-                ));
-                self.branch_end_ranges.push(Span::new(
-                    expression.consequent.without_parentheses().span().end,
-                    expression.alternate.without_parentheses().span().start,
-                ));
-            }
-            AstKind::LogicalExpression(expression) => {
-                self.branch_end_ranges.push(Span::new(
-                    expression.left.without_parentheses().span().end,
-                    expression.right.without_parentheses().span().start,
-                ));
-            }
-            AstKind::IfStatement(statement) => {
-                self.branch_end_ranges.push(Span::new(
-                    statement.test.without_parentheses().span().end,
-                    statement.consequent.span().start,
-                ));
-                if let Some(alternate) = &statement.alternate {
-                    // A mapped consequent can include `else`, but not its executable arm.
-                    self.branch_end_ranges.push(Span::new(
-                        statement.consequent.span().end,
-                        alternate.span().start,
-                    ));
-                }
-            }
-            AstKind::ObjectExpression(expression) => {
-                // A property's comma and the final closing brace evaluate no
-                // code. Stop at the next property, including computed keys.
-                for (index, property) in expression.properties.iter().enumerate() {
-                    self.branch_end_ranges.push(Span::new(
-                        property.span().end,
-                        expression
-                            .properties
-                            .get(index + 1)
-                            .map_or(expression.span.end, |next| next.span().start),
-                    ));
-                }
-            }
-            _ => {}
-        }
+        self.record_branch_end_ranges(node);
         if let AstKind::IfStatement(statement) = node {
             self.coverage_if_arms.insert(
                 statement.span.start,
@@ -1072,79 +982,7 @@ impl<'a> Visit<'a> for Analysis {
                 ),
             );
         }
-        let branch = match node {
-            AstKind::IfStatement(statement) => Some(BranchSite {
-                kind: "if",
-                span: statement.span,
-                // Istanbul maps the true outcome to the entire if, and an
-                // implicit else has no source location but still has a counter.
-                outcomes: vec![
-                    Some(statement.span),
-                    statement.alternate.as_ref().map(GetSpan::span),
-                ],
-            }),
-            AstKind::ConditionalExpression(expression) => Some(BranchSite {
-                kind: "cond-expr",
-                span: expression.span,
-                outcomes: vec![
-                    Some(expression.consequent.without_parentheses().span()),
-                    Some(expression.alternate.without_parentheses().span()),
-                ],
-            }),
-            AstKind::LogicalExpression(expression) => {
-                fn leaves(expression: &Expression<'_>, outcomes: &mut Vec<Option<Span>>) {
-                    match expression.without_parentheses() {
-                        Expression::LogicalExpression(expression) => {
-                            leaves(&expression.left, outcomes);
-                            leaves(&expression.right, outcomes);
-                        }
-                        expression => outcomes.push(Some(expression.span())),
-                    }
-                }
-                let mut outcomes = Vec::new();
-                leaves(&expression.left, &mut outcomes);
-                leaves(&expression.right, &mut outcomes);
-                Some(BranchSite {
-                    kind: "binary-expr",
-                    span: expression.span,
-                    outcomes,
-                })
-            }
-            AstKind::FormalParameter(parameter) => {
-                parameter.initializer.as_ref().map(|value| BranchSite {
-                    kind: "default-arg",
-                    span: parameter.span,
-                    outcomes: vec![Some(value.without_parentheses().span())],
-                })
-            }
-            AstKind::AssignmentPattern(pattern) => Some(BranchSite {
-                kind: "default-arg",
-                span: pattern.span,
-                outcomes: vec![Some(pattern.right.without_parentheses().span())],
-            }),
-            AstKind::SwitchStatement(statement) => Some(BranchSite {
-                kind: "switch",
-                span: statement.span,
-                outcomes: statement.cases.iter().map(|case| Some(case.span)).collect(),
-            }),
-            _ => None,
-        };
-        if let Some(branch) = branch {
-            // Istanbul records one flattened logical tree. A logical expression
-            // inside a leaf, such as a conditional or function, is a new site.
-            let flattened = branch.kind == "binary-expr"
-                && self.branches.iter().any(|parent| {
-                    parent.kind == "binary-expr"
-                        && parent.span.start <= branch.span.start
-                        && branch.span.end <= parent.span.end
-                        && !parent.outcomes.iter().flatten().any(|leaf| {
-                            leaf.start <= branch.span.start && branch.span.end <= leaf.end
-                        })
-                });
-            if !flattened {
-                self.branches.push(branch);
-            }
-        }
+        self.record_branch_site(node);
         if let AstKind::ThrowStatement(statement) = node {
             // Error identity and instanceof Error are checked in the test process.
             if matches!(
@@ -1306,6 +1144,192 @@ impl<'a> Visit<'a> for Analysis {
             }
             _ => {}
         }
+        self.record_coverage_statement(node);
+        self.record_decision(node);
+        self.record_operator_site(node);
+    }
+
+    fn leave_node(&mut self, node: AstKind<'a>) {
+        if lexical_boundary(node) {
+            self.lexical_scopes.pop();
+        }
+        (self.cognitive_owner, self.cognitive_depth) = self.cognitive_stack.pop().unwrap();
+    }
+}
+
+// Per-concern recording for `enter_node`, in its call order.
+impl Analysis {
+    fn record_branch_end_ranges(&mut self, node: AstKind<'_>) {
+        if let AstKind::ParenthesizedExpression(expression) = node {
+            self.branch_end_ranges.push(Span::new(
+                expression.expression.without_parentheses().span().end,
+                expression.span.end,
+            ));
+        }
+        if let AstKind::JSXExpressionContainer(container) = node {
+            // Empty comment containers have no executable value. Both forms
+            // close before any following child or attribute.
+            self.branch_end_ranges.push(Span::new(
+                container
+                    .expression
+                    .as_expression()
+                    .map_or(container.span.start, |expression| {
+                        expression.without_parentheses().span().end
+                    }),
+                container.span.end,
+            ));
+        }
+        if let AstKind::JSXText(text) = node
+            && text.value.trim().is_empty()
+        {
+            self.branch_end_ranges.push(text.span);
+        }
+        if let AstKind::JSXOpeningElement(element) = node
+            && let Some(JSXAttributeItem::Attribute(attribute)) = element.attributes.last()
+            && let Some(JSXAttributeValue::ExpressionContainer(container)) = &attribute.value
+        {
+            // Only the final attribute is followed solely by tag punctuation.
+            self.branch_end_ranges
+                .push(Span::new(container.span.end, element.span.end));
+        }
+        let jsx = match node {
+            AstKind::JSXElement(element) => Some((&element.children, element.span.end)),
+            AstKind::JSXFragment(fragment) => Some((&fragment.children, fragment.span.end)),
+            _ => None,
+        };
+        if let Some((children, end)) = jsx
+            && let Some(JSXChild::ExpressionContainer(container)) = children.last()
+        {
+            // Only a final expression child is followed solely by a closing tag.
+            self.branch_end_ranges
+                .push(Span::new(container.span.end, end));
+        }
+        match node {
+            // Source maps can include an enclosing operator's punctuation, but
+            // must stop before its next executable operand or outcome.
+            AstKind::ConditionalExpression(expression) => {
+                self.branch_end_ranges.push(Span::new(
+                    expression.test.without_parentheses().span().end,
+                    expression.consequent.without_parentheses().span().start,
+                ));
+                self.branch_end_ranges.push(Span::new(
+                    expression.consequent.without_parentheses().span().end,
+                    expression.alternate.without_parentheses().span().start,
+                ));
+            }
+            AstKind::LogicalExpression(expression) => {
+                self.branch_end_ranges.push(Span::new(
+                    expression.left.without_parentheses().span().end,
+                    expression.right.without_parentheses().span().start,
+                ));
+            }
+            AstKind::IfStatement(statement) => {
+                self.branch_end_ranges.push(Span::new(
+                    statement.test.without_parentheses().span().end,
+                    statement.consequent.span().start,
+                ));
+                if let Some(alternate) = &statement.alternate {
+                    // A mapped consequent can include `else`, but not its executable arm.
+                    self.branch_end_ranges.push(Span::new(
+                        statement.consequent.span().end,
+                        alternate.span().start,
+                    ));
+                }
+            }
+            AstKind::ObjectExpression(expression) => {
+                // A property's comma and the final closing brace evaluate no
+                // code. Stop at the next property, including computed keys.
+                for (index, property) in expression.properties.iter().enumerate() {
+                    self.branch_end_ranges.push(Span::new(
+                        property.span().end,
+                        expression
+                            .properties
+                            .get(index + 1)
+                            .map_or(expression.span.end, |next| next.span().start),
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn record_branch_site(&mut self, node: AstKind<'_>) {
+        let branch = match node {
+            AstKind::IfStatement(statement) => Some(BranchSite {
+                kind: "if",
+                span: statement.span,
+                // Istanbul maps the true outcome to the entire if, and an
+                // implicit else has no source location but still has a counter.
+                outcomes: vec![
+                    Some(statement.span),
+                    statement.alternate.as_ref().map(GetSpan::span),
+                ],
+            }),
+            AstKind::ConditionalExpression(expression) => Some(BranchSite {
+                kind: "cond-expr",
+                span: expression.span,
+                outcomes: vec![
+                    Some(expression.consequent.without_parentheses().span()),
+                    Some(expression.alternate.without_parentheses().span()),
+                ],
+            }),
+            AstKind::LogicalExpression(expression) => {
+                fn leaves(expression: &Expression<'_>, outcomes: &mut Vec<Option<Span>>) {
+                    match expression.without_parentheses() {
+                        Expression::LogicalExpression(expression) => {
+                            leaves(&expression.left, outcomes);
+                            leaves(&expression.right, outcomes);
+                        }
+                        expression => outcomes.push(Some(expression.span())),
+                    }
+                }
+                let mut outcomes = Vec::new();
+                leaves(&expression.left, &mut outcomes);
+                leaves(&expression.right, &mut outcomes);
+                Some(BranchSite {
+                    kind: "binary-expr",
+                    span: expression.span,
+                    outcomes,
+                })
+            }
+            AstKind::FormalParameter(parameter) => {
+                parameter.initializer.as_ref().map(|value| BranchSite {
+                    kind: "default-arg",
+                    span: parameter.span,
+                    outcomes: vec![Some(value.without_parentheses().span())],
+                })
+            }
+            AstKind::AssignmentPattern(pattern) => Some(BranchSite {
+                kind: "default-arg",
+                span: pattern.span,
+                outcomes: vec![Some(pattern.right.without_parentheses().span())],
+            }),
+            AstKind::SwitchStatement(statement) => Some(BranchSite {
+                kind: "switch",
+                span: statement.span,
+                outcomes: statement.cases.iter().map(|case| Some(case.span)).collect(),
+            }),
+            _ => None,
+        };
+        if let Some(branch) = branch {
+            // Istanbul records one flattened logical tree. A logical expression
+            // inside a leaf, such as a conditional or function, is a new site.
+            let flattened = branch.kind == "binary-expr"
+                && self.branches.iter().any(|parent| {
+                    parent.kind == "binary-expr"
+                        && parent.span.start <= branch.span.start
+                        && branch.span.end <= parent.span.end
+                        && !parent.outcomes.iter().flatten().any(|leaf| {
+                            leaf.start <= branch.span.start && branch.span.end <= leaf.end
+                        })
+                });
+            if !flattened {
+                self.branches.push(branch);
+            }
+        }
+    }
+
+    fn record_coverage_statement(&mut self, node: AstKind<'_>) {
         let required_statement = match node {
             AstKind::IfStatement(_)
             | AstKind::ForStatement(_)
@@ -1354,6 +1378,9 @@ impl<'a> Visit<'a> for Analysis {
                 .insert((node.span().start, node.span().end));
             self.coverage_statements.push(statement);
         }
+    }
+
+    fn record_decision(&mut self, node: AstKind<'_>) {
         let decision = match node {
             AstKind::IfStatement(_)
             | AstKind::ForStatement(_)
@@ -1379,6 +1406,9 @@ impl<'a> Visit<'a> for Analysis {
         if decision {
             self.decisions.push(node.span());
         }
+    }
+
+    fn record_operator_site(&mut self, node: AstKind<'_>) {
         let (span, left, right, original) = match node {
             AstKind::BinaryExpression(b) => {
                 if has_string_operand(b) {
@@ -1423,13 +1453,6 @@ impl<'a> Visit<'a> for Analysis {
             replacements,
             first_id: 0,
         });
-    }
-
-    fn leave_node(&mut self, node: AstKind<'a>) {
-        if lexical_boundary(node) {
-            self.lexical_scopes.pop();
-        }
-        (self.cognitive_owner, self.cognitive_depth) = self.cognitive_stack.pop().unwrap();
     }
 }
 
