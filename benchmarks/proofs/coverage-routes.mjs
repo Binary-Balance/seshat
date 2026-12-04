@@ -1,29 +1,26 @@
 // Coverage-provider proof. Conversion stays in existing Istanbul tooling.
 import assert from "node:assert/strict";
-import {
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  mkdtempSync,
-  copyFileSync,
-} from "node:fs";
+import { readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
-import { createHash } from "node:crypto";
 import ts from "../node_modules/typescript/lib/typescript.js";
 import instrument from "istanbul-lib-instrument";
 import coverage from "istanbul-lib-coverage";
 import sourceMaps from "istanbul-lib-source-maps";
+import {
+  repo,
+  sha256,
+  targetBinary,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const binary = join(repo, "crates/seshat/target/release/seshat-proofs");
+const binary = targetBinary("seshat-proofs");
 const modules = join(here, "node_modules");
-const scratch = join(repo, "work/assurance-proofs");
-mkdirSync(scratch, { recursive: true });
-const project = mkdtempSync(join(scratch, "coverage-"));
+const project = workDirectory("coverage");
 const json = (path, value) =>
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 const original = readFileSync(join(here, "coverage-subject.tsx"), "utf8");
@@ -159,10 +156,7 @@ const results = {
   },
   project,
   sourceHashes: Object.fromEntries(
-    [source, unloaded].map((path) => [
-      path,
-      createHash("sha256").update(readFileSync(path)).digest("hex"),
-    ]),
+    [source, unloaded].map((path) => [path, sha256(readFileSync(path))]),
   ),
   routes: {},
 };
@@ -298,7 +292,7 @@ assert.ok(
 const destination = resolve(
   process.env.SESHAT_PROOF_OUTPUT ?? join(repo, "outputs/coverage-routes.json"),
 );
-json(destination, results);
+writeEvidence(destination, results);
 assert.equal(
   readFileSync(join(here, "coverage-subject.tsx"), "utf8"),
   original,

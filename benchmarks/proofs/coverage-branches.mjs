@@ -1,21 +1,21 @@
 // Real source-mapped branch counters for the supported Node, Vitest and Jest/Expo routes.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { proofBinary as binary } from "./proof-support.mjs";
+import {
+  assertScratchEmpty,
+  proofBinary as binary,
+  repo,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
 const require = createRequire(join(here, "package.json"));
 const ts = require("../node_modules/typescript");
 const instrument = require("istanbul-lib-instrument");
@@ -31,10 +31,7 @@ const expo = resolve(
 const plain = resolve(
   process.env.SESHAT_JEST_DEPS ?? join(repo, "examples/jest"),
 );
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/coverage-branches-"),
-);
+const work = workDirectory("coverage-branches");
 const source = join(work, "subject.tsx");
 const json = (path, value) =>
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
@@ -1831,7 +1828,7 @@ json(config, {
       timeoutMs: 15000,
       typecheck: [
         process.execPath,
-        join(here, "../node_modules/typescript/bin/tsc"),
+        typescriptCompiler,
         "--ignoreConfig",
         "--strict",
         "--noEmit",
@@ -1875,7 +1872,7 @@ assert.equal(assessment.pseudoTesting.killed, 1);
 assert.equal(assessment.mutation.planned, 2);
 assert.equal(assessment.mutation.killed, 2);
 assert.equal(assessment.mutation.score, 100);
-assert.deepEqual(readdirSync(scratch), []);
+assertScratchEmpty(scratch);
 assert.equal(readFileSync(join(project, "subject.ts"), "utf8"), mutationSource);
 results.mutation = {
   complete: assessment.complete,
@@ -1903,5 +1900,5 @@ console.log(
 const output = resolve(
   process.env.SESHAT_PROOF_OUTPUT ?? join(work, "summary.json"),
 );
-json(output, results);
+writeEvidence(output, results);
 console.log(`Results: ${relative(repo, output)}`);
