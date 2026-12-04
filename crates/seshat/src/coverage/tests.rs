@@ -1,5 +1,15 @@
 use super::*;
 
+// The tests read the report form, which is what the proof and CLI output.
+fn attribute<'a>(
+    analysis: &Analysis,
+    path: &str,
+    source: &str,
+    reports: impl IntoIterator<Item = &'a Value>,
+) -> Value {
+    super::attribute(analysis, path, source, reports).json()
+}
+
 // Istanbul coverage for one file with no statements or branches.
 fn empty_file(path: &str) -> Value {
     json!({"path":path,"statementMap":{},"s":{},"branchMap":{},"b":{}})
@@ -1575,5 +1585,45 @@ fn line_separators_cannot_inflate_coverage() {
                 json!(["unsupported source line separator: coverage requires LF or CRLF"])
             );
         }
+    }
+}
+
+#[test]
+fn pseudo_test_fields_appear_only_once_mutation_sets_them() {
+    let source = "function f() { return 1; }";
+    let analysis = Analysis::inspect("source.ts", source).unwrap();
+    let mut result = super::attribute(&analysis, "source.ts", source, std::iter::empty());
+    assert_eq!(result.json()["functions"][0].get("pseudoTestStatus"), None);
+    for (test, tested, status, reason) in [
+        (
+            assessment::PseudoTest::NotApplicable("empty"),
+            Value::Null,
+            "not-applicable",
+            json!("empty"),
+        ),
+        (
+            assessment::PseudoTest::Unknown,
+            Value::Null,
+            "unknown",
+            Value::Null,
+        ),
+        (
+            assessment::PseudoTest::PseudoTested,
+            json!(true),
+            "pseudo-tested",
+            Value::Null,
+        ),
+        (
+            assessment::PseudoTest::Checked,
+            json!(false),
+            "checked",
+            Value::Null,
+        ),
+    ] {
+        result.functions[0].pseudo_test = Some(test);
+        let row = &result.json()["functions"][0];
+        assert_eq!(row["pseudoTested"], tested, "{status}");
+        assert_eq!(row["pseudoTestStatus"], status);
+        assert_eq!(row["pseudoTestReason"], reason, "{status}");
     }
 }

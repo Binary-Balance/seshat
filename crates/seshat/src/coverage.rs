@@ -5,6 +5,104 @@ use crate::{
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoverageStatus {
+    Measured,
+    PartiallySuppressed,
+    Suppressed,
+    NotApplicable,
+    // Implicit scopes such as class field initializers report complexity only.
+    ComplexityOnly,
+    Unknown,
+}
+
+impl CoverageStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Measured => "measured",
+            Self::PartiallySuppressed => "partially-suppressed",
+            Self::Suppressed => "suppressed",
+            Self::NotApplicable => "not-applicable",
+            Self::ComplexityOnly => "complexity-only",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+pub struct FunctionCoverage {
+    name: String,
+    start: u32,
+    complexity: u32,
+    cognitive_complexity: u32,
+    pub status: CoverageStatus,
+    // Analysis findings, which collection extends with per-setup inferred any.
+    pub type_safety: Value,
+    coverage_suppressions: u32,
+    covered: usize,
+    total: usize,
+    pub coverage: Option<f64>,
+    branch_covered: usize,
+    branch_total: usize,
+    branch_coverage: Option<f64>,
+    crap: Option<f64>,
+    // Set only when mutation runs; absent otherwise.
+    pub pseudo_test: Option<assessment::PseudoTest>,
+}
+
+impl FunctionCoverage {
+    fn json(&self) -> Value {
+        let basis = (self.status == CoverageStatus::Measured).then_some(if self.branch_total > 0 {
+            "branch"
+        } else {
+            "statement"
+        });
+        let mut row = json!({"name":self.name,"start":self.start,"complexity":self.complexity,
+            "cognitiveComplexity":self.cognitive_complexity,"status":self.status.label(),
+            "typeSafety":self.type_safety,
+            "coverageSuppressions":self.coverage_suppressions,
+            "covered":self.covered,"total":self.total,"coverage":self.coverage,
+            "branchCovered":self.branch_covered,"branchTotal":self.branch_total,
+            "branchCoverage":self.branch_coverage,
+            "coverageBasis":basis,
+            "crap":self.crap});
+        if let Some(test) = self.pseudo_test {
+            row["pseudoTested"] = json!(match test {
+                assessment::PseudoTest::PseudoTested => Some(true),
+                assessment::PseudoTest::Checked => Some(false),
+                _ => None,
+            });
+            row["pseudoTestStatus"] = json!(test.label());
+            row["pseudoTestReason"] = json!(match test {
+                assessment::PseudoTest::NotApplicable(reason) => Some(reason),
+                _ => None,
+            });
+        }
+        row
+    }
+}
+
+// One source's attributed coverage. `json` is its only report form.
+pub struct CoverageResult {
+    pub complete: bool,
+    pub functions: Vec<FunctionCoverage>,
+    pub problems: Vec<String>,
+    // Analysis output, which collection extends after attribution.
+    pub type_safety: Value,
+    coverage_suppressions: Value,
+    pub equivalent_declarations: Value,
+}
+
+impl CoverageResult {
+    pub fn json(&self) -> Value {
+        json!({"complete":self.complete,
+            "functions":self.functions.iter().map(FunctionCoverage::json).collect::<Vec<_>>(),
+            "problems":self.problems,
+            "typeSafety":self.type_safety,
+            "coverageSuppressions":self.coverage_suppressions,
+            "equivalentDeclarations":self.equivalent_declarations})
+    }
+}
+
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct BranchKey {
     kind: String,
@@ -564,9 +662,9 @@ impl Attribution {
         scope: &Scope,
         total: usize,
         branch_total: usize,
-    ) -> &'static str {
+    ) -> CoverageStatus {
         if scope.implicit {
-            "complexity-only"
+            CoverageStatus::ComplexityOnly
         } else if scope.coverage_suppressed {
             if self.statements_reliable
                 && total == 0
@@ -574,31 +672,31 @@ impl Attribution {
                 && !self.unreliable_branches.contains(&index)
                 && !self.unreliable_suppressions.contains(&index)
             {
-                "suppressed"
+                CoverageStatus::Suppressed
             } else {
-                "unknown"
+                CoverageStatus::Unknown
             }
         } else if scope.empty {
-            "not-applicable"
+            CoverageStatus::NotApplicable
         } else if !self.statements_reliable || self.unreliable_branches.contains(&index) {
-            "unknown"
+            CoverageStatus::Unknown
         } else if scope.coverage_partial_suppression {
-            "partially-suppressed"
+            CoverageStatus::PartiallySuppressed
         } else if total == 0 {
-            "unknown"
+            CoverageStatus::Unknown
         } else {
-            "measured"
+            CoverageStatus::Measured
         }
     }
 }
 
 fn function_row(
     scope: &Scope,
-    status: &str,
+    status: CoverageStatus,
     statements: &[bool],
     branches: &[bool],
     statements_reliable: bool,
-) -> Value {
+) -> FunctionCoverage {
     let total = statements.len();
     let covered = statements.iter().filter(|&&hit| hit).count();
     let branch_total = branches.len();
@@ -609,31 +707,35 @@ fn function_row(
         && !scope.empty
         && total > 0)
         .then(|| covered as f64 / total as f64);
-    let branch_coverage = (matches!(status, "measured" | "partially-suppressed")
-        && branch_total > 0)
+    let branch_coverage = (matches!(
+        status,
+        CoverageStatus::Measured | CoverageStatus::PartiallySuppressed
+    ) && branch_total > 0)
         .then(|| branch_covered as f64 / branch_total as f64);
-    let measured = status == "measured";
-    let basis = measured.then_some(if branch_total > 0 {
-        "branch"
-    } else {
-        "statement"
-    });
-    let crap = if !measured {
+    let crap = if status != CoverageStatus::Measured {
         None
     } else if branch_total > 0 {
         assessment::score(scope.complexity, branch_covered, branch_total)
     } else {
         assessment::score(scope.complexity, covered, total)
     };
-    json!({"name":scope.name,"start":scope.span.start,"complexity":scope.complexity,
-        "cognitiveComplexity":scope.cognitive_complexity,"status":status,
-        "typeSafety":scope.type_safety,
-        "coverageSuppressions":scope.coverage_suppressions,
-        "covered":covered,"total":total,"coverage":coverage,
-        "branchCovered":branch_covered,"branchTotal":branch_total,
-        "branchCoverage":branch_coverage,
-        "coverageBasis":basis,
-        "crap":crap})
+    FunctionCoverage {
+        name: scope.name.clone(),
+        start: scope.span.start,
+        complexity: scope.complexity,
+        cognitive_complexity: scope.cognitive_complexity,
+        status,
+        type_safety: json!(scope.type_safety),
+        coverage_suppressions: scope.coverage_suppressions,
+        covered,
+        total,
+        coverage,
+        branch_covered,
+        branch_total,
+        branch_coverage,
+        crap,
+        pseudo_test: None,
+    }
 }
 
 pub fn attribute<'a>(
@@ -641,7 +743,7 @@ pub fn attribute<'a>(
     path: &str,
     source: &str,
     reports: impl IntoIterator<Item = &'a Value>,
-) -> Value {
+) -> CoverageResult {
     let mut attribution = Attribution {
         merged: None,
         problems: analysis.coverage_hint_errors.clone(),
@@ -694,7 +796,7 @@ pub fn attribute<'a>(
         let status = attribution.status(index, scope, statements.len(), branches.len());
         // A suppressed function is unknown only alongside a problem, which
         // already leaves the result incomplete.
-        if status == "unknown" && !scope.coverage_suppressed {
+        if status == CoverageStatus::Unknown && !scope.coverage_suppressed {
             complete = false;
             // Unreliable evidence is already explained, and without any report,
             // "no coverage reports" already explains every function.
@@ -716,10 +818,14 @@ pub fn attribute<'a>(
             attribution.statements_reliable,
         ));
     }
-    json!({"complete":complete,"functions":rows,"problems":attribution.problems,
-        "typeSafety":analysis.type_safety(),
-        "coverageSuppressions":analysis.coverage_suppressions(),
-        "equivalentDeclarations":analysis.equivalent_declarations_json()})
+    CoverageResult {
+        complete,
+        functions: rows,
+        problems: attribution.problems,
+        type_safety: analysis.type_safety(),
+        coverage_suppressions: analysis.coverage_suppressions(),
+        equivalent_declarations: analysis.equivalent_declarations_json(),
+    }
 }
 
 #[cfg(test)]

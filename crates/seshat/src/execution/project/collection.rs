@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    assessment::{self, TestState},
+    assessment::{self, PseudoTest, TestState},
     coverage,
     execution::{
         CommandEvidence, cancellation_signal, classify, job, job_failure, module_file_url,
@@ -195,8 +195,23 @@ struct OriginalChecks {
     complete: bool,
 }
 
+// A source's coverage, or why it could not be analyzed.
+struct SourceAttribution {
+    path: String,
+    result: Result<coverage::CoverageResult, String>,
+}
+
+impl SourceAttribution {
+    fn json(&self) -> Value {
+        match &self.result {
+            Ok(result) => json!({"path":self.path,"result":result.json()}),
+            Err(error) => json!({"path":self.path,"error":error}),
+        }
+    }
+}
+
 struct Attribution {
-    sources: Vec<Value>,
+    sources: Vec<SourceAttribution>,
     complete: bool,
     ms: f64,
 }
@@ -210,7 +225,7 @@ struct MutationAssessment {
 
 enum MutationKind<'a> {
     Operators { switching: bool },
-    Extreme { sources: &'a [Value] },
+    Extreme { sources: &'a [SourceAttribution] },
 }
 
 #[derive(Clone, Copy)]
@@ -760,7 +775,7 @@ fn attribute_inferred_any(
     path: &str,
     setups: &[Value],
     findings: &[Value],
-    measured: &mut Value,
+    measured: &mut coverage::CoverageResult,
 ) {
     let mut rows = vec![Vec::new(); analysis.scopes.len() + 1];
     for (setup, findings) in setups.iter().zip(findings) {
@@ -814,15 +829,10 @@ fn attribute_inferred_any(
                 "locations":(state == "known").then_some(locations)}));
         }
     }
-    for (function, findings) in measured["functions"]
-        .as_array_mut()
-        .unwrap()
-        .iter_mut()
-        .zip(&rows)
-    {
-        function["typeSafety"]["inferredAny"] = json!(findings);
+    for (function, findings) in measured.functions.iter_mut().zip(&rows) {
+        function.type_safety["inferredAny"] = json!(findings);
     }
-    measured["typeSafety"]["inferredAny"] = json!(rows.last().unwrap());
+    measured.type_safety["inferredAny"] = json!(rows.last().unwrap());
 }
 
 fn direct_runner_args<'a>(runner: &Runner, args: &'a [String]) -> Option<&'a [String]> {
@@ -1805,13 +1815,14 @@ impl CapturedProject {
         for (source_index, fact) in facts.iter().enumerate() {
             if let Ok(analysis) = fact {
                 if let Some(sources) = extreme_sources {
+                    let functions = &sources[source_index].result.as_ref().unwrap().functions;
                     for (index, scope) in analysis.scopes.iter().enumerate() {
-                        let function = &sources[source_index]["result"]["functions"][index];
-                        if !function["pseudoTestReason"].is_null() {
+                        let function = &functions[index];
+                        if matches!(function.pseudo_test, Some(PseudoTest::NotApplicable(_))) {
                             continue;
                         }
                         outcomes.push(json!({"id":plan.len(),"localId":index,"kind":"extreme",
-                            "coverage":function["coverage"],
+                            "coverage":function.coverage,
                             "start":scope.span.start,"name":scope.name,"offset":scope.body.start,
                             "original":&self.sources[source_index].1[scope.body.start as usize..scope.body.end as usize],
                             "replacement":analysis.extreme_body(scope),"path":stable_path(&self.sources[source_index].0),
@@ -2528,8 +2539,8 @@ impl CapturedProject {
             .zip(facts)
             .map(|((relative, source), analysis)| {
                 let path = self.directory.0.join(relative);
-                match analysis {
-                    Err(error) => json!({"path":stable_path(relative),"error":error}),
+                let result = match analysis {
+                    Err(error) => Err(error.clone()),
                     Ok(analysis) => {
                         // A setup may cover a different package. Merge only its entries for this file;
                         // failed collection still makes the whole run incomplete above.
@@ -2547,11 +2558,13 @@ impl CapturedProject {
                             inferred_sources,
                             &mut measured,
                         );
-                        if measured["complete"] != true {
-                            complete = false;
-                        }
-                        json!({"path":stable_path(relative),"result":measured})
+                        complete &= measured.complete;
+                        Ok(measured)
                     }
+                };
+                SourceAttribution {
+                    path: stable_path(relative),
+                    result,
                 }
             })
             .collect();
@@ -2565,7 +2578,7 @@ impl CapturedProject {
     fn assess_mutations(
         &mut self,
         facts: &[Result<Analysis, String>],
-        sources: &mut [Value],
+        sources: &mut [SourceAttribution],
         checks: &mut OriginalChecks,
         evidence: &Path,
         switching: bool,
@@ -2578,29 +2591,20 @@ impl CapturedProject {
         let mut commands_run = 0;
         let mut extreme_planned = 0;
         for (source, fact) in sources.iter_mut().zip(facts) {
-            if let Ok(analysis) = fact {
-                for (function, scope) in source["result"]["functions"]
-                    .as_array_mut()
-                    .unwrap()
-                    .iter_mut()
-                    .zip(&analysis.scopes)
-                {
+            if let (Ok(analysis), Ok(measured)) = (fact, &mut source.result) {
+                for (function, scope) in measured.functions.iter_mut().zip(&analysis.scopes) {
                     let reason = scope
                         .extreme_skip
                         .or_else(|| {
-                            (function["status"] == "suppressed").then_some("coverage-suppressed")
+                            (function.status == coverage::CoverageStatus::Suppressed)
+                                .then_some("coverage-suppressed")
                         })
                         .or_else(|| {
-                            (mutation_ready && function["coverage"].as_f64() == Some(0.0))
+                            (mutation_ready && function.coverage == Some(0.0))
                                 .then_some("zero-coverage")
                         });
-                    function["pseudoTested"] = Value::Null;
-                    function["pseudoTestStatus"] = json!(if reason.is_some() {
-                        "not-applicable"
-                    } else {
-                        "unknown"
-                    });
-                    function["pseudoTestReason"] = json!(reason);
+                    function.pseudo_test =
+                        Some(reason.map_or(PseudoTest::Unknown, PseudoTest::NotApplicable));
                     extreme_planned += usize::from(reason.is_none());
                 }
             }
@@ -2659,29 +2663,28 @@ impl CapturedProject {
         for outcome in measured["outcomes"].as_array().unwrap() {
             let source = sources
                 .iter_mut()
-                .find(|source| source["path"] == outcome["path"])
+                .find(|source| source.path == outcome["path"])
                 .unwrap();
-            let function =
-                &mut source["result"]["functions"][outcome["localId"].as_u64().unwrap() as usize];
-            function["pseudoTested"] = outcome["pseudoTested"].clone();
-            function["pseudoTestStatus"] = json!(match outcome["pseudoTested"].as_bool() {
-                Some(true) => "pseudo-tested",
-                Some(false) => "checked",
-                None => "unknown",
+            let function = &mut source.result.as_mut().unwrap().functions
+                [outcome["localId"].as_u64().unwrap() as usize];
+            function.pseudo_test = Some(match outcome["pseudoTested"].as_bool() {
+                Some(true) => PseudoTest::PseudoTested,
+                Some(false) => PseudoTest::Checked,
+                None => PseudoTest::Unknown,
             });
         }
         let functions = sources
             .iter()
-            .filter_map(|source| source["result"]["functions"].as_array())
-            .flatten();
+            .filter_map(|source| source.result.as_ref().ok())
+            .flat_map(|measured| &measured.functions);
         let mut pseudo_tested = 0;
         let mut checked = 0;
         let mut unknown = 0;
         for function in functions {
-            match function["pseudoTestStatus"].as_str() {
-                Some("pseudo-tested") => pseudo_tested += 1,
-                Some("checked") => checked += 1,
-                Some("unknown") => unknown += 1,
+            match function.pseudo_test {
+                Some(PseudoTest::PseudoTested) => pseudo_tested += 1,
+                Some(PseudoTest::Checked) => checked += 1,
+                Some(PseudoTest::Unknown) => unknown += 1,
                 _ => {}
             }
         }
@@ -2714,9 +2717,13 @@ impl CapturedProject {
             }
             let source = sources
                 .iter_mut()
-                .find(|source| source["path"] == outcome["path"])
+                .find(|source| source.path == outcome["path"])
                 .unwrap();
-            for declaration in source["result"]["equivalentDeclarations"]
+            for declaration in source
+                .result
+                .as_mut()
+                .unwrap()
+                .equivalent_declarations
                 .as_array_mut()
                 .unwrap()
             {
@@ -2840,7 +2847,8 @@ impl CapturedProject {
         let mutation = phases.as_ref().map(|phases| &phases.mutation);
         let diagnostics = self.diagnostics(&checks.setups, mutation);
         let mut result = json!({"phase":match mode { AssessmentMode::Check=>"check",AssessmentMode::Crap=>"crap",AssessmentMode::Mutate=>"mutate" },"complete":complete,"jobsAttempted":commands_run,
-            "sources":attribution.sources,"setups":checks.setups,"phaseTimings":timings,
+            "sources":attribution.sources.iter().map(SourceAttribution::json).collect::<Vec<_>>(),
+            "setups":checks.setups,"phaseTimings":timings,
             "diagnostics":diagnostics,"executionMs":started.elapsed().as_secs_f64()*1000.0});
         if let Some(phases) = phases {
             result["mutation"] = phases.mutation;
@@ -2905,12 +2913,11 @@ mod tests {
             &findings,
             &mut measured,
         );
-        for findings in measured["functions"]
-            .as_array()
-            .unwrap()
+        for findings in measured
+            .functions
             .iter()
-            .map(|function| &function["typeSafety"]["inferredAny"])
-            .chain(std::iter::once(&measured["typeSafety"]["inferredAny"]))
+            .map(|function| &function.type_safety["inferredAny"])
+            .chain(std::iter::once(&measured.type_safety["inferredAny"]))
         {
             assert_eq!(findings[0]["count"], 1);
             assert_eq!(findings[0]["locations"].as_array().unwrap().len(), 1);

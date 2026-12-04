@@ -247,7 +247,7 @@ impl SetupEvidence {
         for (relative, source) in &project.sources {
             let path = stable_path(&root.join(relative));
             let analysis = Analysis::inspect(&path, source)?;
-            if coverage::attribute(&analysis, &path, source, [coverage])["complete"] != true {
+            if !coverage::attribute(&analysis, &path, source, [coverage]).complete {
                 return Err("source-coverage-unavailable".into());
             }
             let counts = coverage[&path]["s"]

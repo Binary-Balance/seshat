@@ -70,6 +70,27 @@ pub struct MutationAssessment {
     pub outcomes: Vec<Verdict>,
 }
 
+// Extreme mutation's finding for one function.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PseudoTest {
+    // Not planned for extreme mutation, for the given reason.
+    NotApplicable(&'static str),
+    Unknown,
+    PseudoTested,
+    Checked,
+}
+
+impl PseudoTest {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::NotApplicable(_) => "not-applicable",
+            Self::Unknown => "unknown",
+            Self::PseudoTested => "pseudo-tested",
+            Self::Checked => "checked",
+        }
+    }
+}
+
 pub fn pseudo_tested(coverage: Option<f64>, verdict: Verdict) -> Option<bool> {
     let coverage = coverage?;
     if !(0.0 < coverage && coverage <= 1.0) {

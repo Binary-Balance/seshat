@@ -65,7 +65,7 @@ fn run(args: &[String]) -> Result<Value, String> {
                         .and_then(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
                 })
                 .collect::<Result<_, _>>()?;
-            Ok(coverage::attribute(&analysis, path, &source, &reports))
+            Ok(coverage::attribute(&analysis, path, &source, &reports).json())
         }
         "prepare" => {
             fs::write(

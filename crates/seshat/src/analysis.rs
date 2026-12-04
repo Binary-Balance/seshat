@@ -1768,7 +1768,8 @@ fn cognitive_complexity_owns_nested_functions_separately() {
         "fixture.ts",
         source,
         std::iter::empty::<&Value>(),
-    );
+    )
+    .json();
     assert_eq!(unmeasured["functions"][0]["status"], "unknown");
     assert_eq!(unmeasured["functions"][0]["cognitiveComplexity"], 1);
 }
@@ -1899,7 +1900,8 @@ fn cognitive_accessors_use_implicit_initializer_scopes() {
             "fixture.ts",
             source,
             std::iter::empty::<&Value>(),
-        );
+        )
+        .json();
         for (scope, row) in analysis
             .scopes
             .iter()
@@ -4166,7 +4168,7 @@ const callback = ((input: any): any => input) as unknown as Function;
     assert_eq!(file["suppressions"][0]["fileLevel"], true);
     assert_eq!(file["suppressions"][0]["owner"], Value::Null);
     let failed_coverage =
-        crate::coverage::attribute(&analysis, "source.ts", source, std::iter::empty());
+        crate::coverage::attribute(&analysis, "source.ts", source, std::iter::empty()).json();
     assert_eq!(
         failed_coverage["functions"][0]["typeSafety"],
         scopes[0]["typeSafety"]
