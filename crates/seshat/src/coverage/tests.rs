@@ -1,13 +1,16 @@
 use super::*;
 
-// The tests read the report form, which is what the proof and CLI output.
-fn attribute<'a>(
-    analysis: &Analysis,
-    path: &str,
-    source: &str,
-    reports: impl IntoIterator<Item = &'a Value>,
-) -> Value {
-    super::attribute(analysis, path, source, reports).json()
+// Failure messages show results in their report form.
+impl std::fmt::Display for CoverageResult {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(formatter, "{}", self.json())
+    }
+}
+
+impl std::fmt::Display for FunctionCoverage {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(formatter, "{}", self.json())
+    }
 }
 
 // Istanbul coverage for one file with no statements or branches.
@@ -30,22 +33,22 @@ fn whole_function_suppressions_are_visible_and_do_not_require_counters() {
     let analysis = Analysis::inspect("source.ts", source).unwrap();
     let report = empty_report("source.ts");
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["problems"], json!([]));
-    let row = &result["functions"][0];
-    assert_eq!(row["status"], "suppressed");
-    assert_eq!(row["coverageSuppressions"], 1);
-    assert_eq!(result["coverageSuppressions"]["count"], 1);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.problems, Vec::<String>::new());
+    let row = &result.functions[0];
+    assert_eq!(row.status().label(), "suppressed");
+    assert_eq!(row.coverage_suppressions, 1);
+    assert_eq!(result.json()["coverageSuppressions"]["count"], 1);
     for key in ["coverage", "branchCoverage", "coverageBasis", "crap"] {
-        assert_eq!(row[key], Value::Null, "{key}");
+        assert_eq!(row.json()[key], Value::Null, "{key}");
     }
     let missing = attribute(&analysis, "source.ts", source, [&json!({})]);
-    assert_eq!(missing["complete"], false);
+    assert!(!missing.complete);
     let unhinted = source.replace("/* istanbul ignore next */ ", "");
     let ordinary = Analysis::inspect("source.ts", &unhinted).unwrap();
     let unknown = attribute(&ordinary, "source.ts", &unhinted, [&report]);
-    assert_eq!(unknown["complete"], false);
-    assert_eq!(unknown["functions"][0]["status"], "unknown");
+    assert!(!unknown.complete);
+    assert_eq!(unknown.functions[0].status().label(), "unknown");
 }
 
 #[test]
@@ -58,10 +61,10 @@ fn suppression_rejects_retained_function_records_without_statement_evidence() {
             "fnMap":{"0":{"loc":{"start":{"line":1,"column":scope.body.start},
                 "end":{"line":1,"column":scope.body.end}}}},"f":{"0":hits}}});
         let result = attribute(&analysis, "source.ts", source, [&report]);
-        assert_eq!(result["complete"], false, "{result}");
-        assert_eq!(result["functions"][0]["status"], "unknown");
-        assert_eq!(result["functions"][0]["coverage"], Value::Null);
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
+        assert!(!result.complete, "{result}");
+        assert_eq!(result.functions[0].status().label(), "unknown");
+        assert_eq!(result.functions[0].coverage, None);
+        assert_eq!(result.functions[0].crap(), None);
     }
 }
 
@@ -73,10 +76,10 @@ fn suppression_requires_usable_function_metadata_when_present() {
         "fnMap":{"0":{"loc":{"start":{"line":1,"column":analysis.scopes[0].body.start},
             "end":{"line":1,"column":analysis.scopes[0].body.end}}}},"f":{"0":1}}});
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["status"], "not-applicable");
-    assert_eq!(result["functions"][0]["coverage"], Value::Null);
-    assert_eq!(result["functions"][1]["status"], "suppressed");
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "not-applicable");
+    assert_eq!(result.functions[0].coverage, None);
+    assert_eq!(result.functions[1].status().label(), "suppressed");
     for (pointer, value) in [
         ("/source.ts/fnMap", json!([])),
         ("/source.ts/f", json!({})),
@@ -90,8 +93,8 @@ fn suppression_requires_usable_function_metadata_when_present() {
         let mut invalid = report.clone();
         *invalid.pointer_mut(pointer).unwrap() = value;
         let result = attribute(&analysis, "source.ts", source, [&invalid]);
-        assert_eq!(result["complete"], false, "{pointer}: {result}");
-        assert_eq!(result["functions"][1]["status"], "unknown");
+        assert!(!result.complete, "{pointer}: {result}");
+        assert_eq!(result.functions[1].status().label(), "unknown");
     }
 }
 
@@ -100,20 +103,17 @@ fn file_suppression_allows_an_omitted_entry_but_never_hides_bad_evidence() {
     let source = "/* istanbul ignore file */ function ignored() { return 1; }";
     let analysis = Analysis::inspect("source.ts", source).unwrap();
     let result = attribute(&analysis, "source.ts", source, [&json!({})]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["status"], "suppressed");
-    assert_eq!(
-        attribute(&analysis, "source.ts", source, std::iter::empty())["complete"],
-        false
-    );
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "suppressed");
+    assert!(!attribute(&analysis, "source.ts", source, std::iter::empty()).complete);
     for invalid in [
         json!({"source.ts":empty_file("wrong.ts")}),
         json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{}}}),
         json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{"0":1},"branchMap":{},"b":{}}}),
     ] {
         let result = attribute(&analysis, "source.ts", source, [&invalid]);
-        assert_eq!(result["complete"], false, "{result}");
-        assert!(!result["problems"].as_array().unwrap().is_empty());
+        assert!(!result.complete, "{result}");
+        assert!(!result.problems.is_empty());
     }
 }
 
@@ -126,11 +126,11 @@ fn partial_suppression_reports_retained_coverage_without_whole_function_crap() {
         "start":{"line":1,"column":start},"end":{"line":1,"column":start+9}}},
         "s":{"0":1},"branchMap":{},"b":{}}});
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["status"], "partially-suppressed");
-    assert_eq!(result["functions"][0]["coverageSuppressions"], 1);
-    assert_eq!(result["functions"][0]["coverage"], 1.0);
-    assert_eq!(result["functions"][0]["crap"], Value::Null);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "partially-suppressed");
+    assert_eq!(result.functions[0].coverage_suppressions, 1);
+    assert_eq!(result.functions[0].coverage, Some(1.0));
+    assert_eq!(result.functions[0].crap(), None);
 }
 
 #[test]
@@ -153,18 +153,15 @@ fn partial_branch_suppression_checks_exact_retained_evidence_before_merging() {
             "1":{"type":"cond-expr","loc":location(conditional,four+1),"locations":[location(three,three+1),location(four,four+1)]}},
         "b":{"0":[1],"1":[1,0]}}});
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["status"], "partially-suppressed");
-    assert_eq!(result["functions"][0]["branchTotal"], 3);
-    assert_eq!(result["functions"][0]["branchCoverage"], 2.0 / 3.0);
-    assert_eq!(result["functions"][0]["crap"], Value::Null);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "partially-suppressed");
+    assert_eq!(result.functions[0].branch_total, 3);
+    assert_eq!(result.functions[0].branch_coverage, Some(2.0 / 3.0));
+    assert_eq!(result.functions[0].crap(), None);
     let mut extended_through_else = report.clone();
     extended_through_else["source.ts"]["statementMap"]["1"] =
         location(first_return, source.find("return 2;").unwrap());
-    assert_eq!(
-        attribute(&analysis, "source.ts", source, [&extended_through_else])["complete"],
-        true
-    );
+    assert!(attribute(&analysis, "source.ts", source, [&extended_through_else]).complete);
     let mut missing_statement = report.clone();
     missing_statement["source.ts"]["statementMap"]
         .as_object_mut()
@@ -216,8 +213,8 @@ fn partial_branch_suppression_checks_exact_retained_evidence_before_merging() {
     ] {
         for reports in orderings(&report, &invalid) {
             let result = attribute(&analysis, "source.ts", source, reports);
-            assert_eq!(result["complete"], false, "{invalid}: {result}");
-            assert!(!result["problems"].as_array().unwrap().is_empty());
+            assert!(!result.complete, "{invalid}: {result}");
+            assert!(!result.problems.is_empty());
         }
     }
 }
@@ -234,16 +231,16 @@ fn concise_return_counter_survives_an_ignored_body_expression() {
             "start":{"line":1,"column":start},"end":{"line":1,"column":end}}},
             "s":{"0":1},"branchMap":{},"b":{}}});
         let result = attribute(&analysis, "source.ts", &source, [&report]);
-        assert_eq!(result["complete"], true, "{source}: {result}");
-        assert_eq!(result["functions"][0]["status"], "partially-suppressed");
-        assert_eq!(result["functions"][0]["coverage"], 1.0);
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
+        assert!(result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].status().label(), "partially-suppressed");
+        assert_eq!(result.functions[0].coverage, Some(1.0));
+        assert_eq!(result.functions[0].crap(), None);
         let mut truncated = report.clone();
         truncated["source.ts"]["statementMap"]["0"]["end"]["column"] = json!(start + 1);
         for reports in orderings(&report, &truncated) {
             let result = attribute(&analysis, "source.ts", &source, reports);
-            assert_eq!(result["complete"], false, "{source}: {result}");
-            assert_eq!(result["functions"][0]["coverage"], Value::Null);
+            assert!(!result.complete, "{source}: {result}");
+            assert_eq!(result.functions[0].coverage, None);
         }
     }
 }
@@ -268,20 +265,14 @@ fn all_ignored_statements_are_partial_without_inventing_positive_coverage() {
     let analysis = Analysis::inspect("source.ts", source).unwrap();
     let report = empty_report("source.ts");
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["status"], "partially-suppressed");
-    assert_eq!(result["functions"][0]["coverage"], Value::Null);
-    assert_eq!(result["functions"][0]["crap"], Value::Null);
-    assert_eq!(
-        attribute(&analysis, "source.ts", source, [&json!({})])["complete"],
-        false
-    );
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "partially-suppressed");
+    assert_eq!(result.functions[0].coverage, None);
+    assert_eq!(result.functions[0].crap(), None);
+    assert!(!attribute(&analysis, "source.ts", source, [&json!({})]).complete);
     let unhinted = source.replace("/* istanbul ignore next */", "");
     let analysis = Analysis::inspect("source.ts", &unhinted).unwrap();
-    assert_eq!(
-        attribute(&analysis, "source.ts", &unhinted, [&report])["complete"],
-        false
-    );
+    assert!(!attribute(&analysis, "source.ts", &unhinted, [&report]).complete);
 }
 
 #[test]
@@ -295,14 +286,11 @@ fn partial_suppression_rejects_duplicate_normalized_statement_targets() {
         "0":loc(initializer,initializer+3),"1":loc(returned,returned+13)},
         "s":{"0":1,"1":0},"branchMap":{},"b":{}}});
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["coverage"], 0.5);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].coverage, Some(0.5));
     let mut unwrapped = report.clone();
     unwrapped["source.ts"]["statementMap"]["0"] = loc(initializer + 1, initializer + 2);
-    assert_eq!(
-        attribute(&analysis, "source.ts", source, [&unwrapped])["complete"],
-        true
-    );
+    assert!(attribute(&analysis, "source.ts", source, [&unwrapped]).complete);
     for location in [
         loc(returned, returned + 13),
         loc(returned, returned + 14),
@@ -313,12 +301,11 @@ fn partial_suppression_rejects_duplicate_normalized_statement_targets() {
         duplicate["source.ts"]["s"]["extra"] = json!(1);
         for reports in orderings(&report, &duplicate) {
             let result = attribute(&analysis, "source.ts", source, reports);
-            assert_eq!(result["complete"], false, "{result}");
-            assert_eq!(result["functions"][0]["coverage"], Value::Null);
+            assert!(!result.complete, "{result}");
+            assert_eq!(result.functions[0].coverage, None);
             assert!(
-                result["problems"]
-                    .as_array()
-                    .unwrap()
+                result
+                    .problems
                     .iter()
                     .any(|problem| problem == "duplicate retained statement mapping")
             );
@@ -344,14 +331,13 @@ fn enclosing_nonvisitor_hints_cannot_excuse_missing_descendant_branches() {
             "start":{"line":1,"column":start},"end":{"line":1,"column":end}}},
             "s":{"0":1},"branchMap":{},"b":{}}});
         let result = attribute(&analysis, "source.ts", &source, [&report]);
-        assert_eq!(result["complete"], false, "{source}: {result}");
-        assert_eq!(result["functions"][0]["status"], "unknown");
+        assert!(!result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].status().label(), "unknown");
         assert!(
-            result["problems"]
-                .as_array()
-                .unwrap()
+            result
+                .problems
                 .iter()
-                .any(|problem| problem.as_str().unwrap().contains("no instrumented target")),
+                .any(|problem| problem.contains("no instrumented target")),
             "{source}: {result}"
         );
     }
@@ -398,10 +384,10 @@ fn adjacent_hints_use_only_the_last_istanbul_directive() {
             report["source.ts"]["b"]["0"] = json!([1]);
         }
         let result = attribute(&analysis, "source.ts", &source, [&report]);
-        assert_eq!(result["complete"], true, "{source}: {result}");
-        assert_eq!(result["functions"][0]["status"], "partially-suppressed");
-        assert_eq!(result["functions"][0]["coverageSuppressions"], 2);
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
+        assert!(result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].status().label(), "partially-suppressed");
+        assert_eq!(result.functions[0].coverage_suppressions, 2);
+        assert_eq!(result.functions[0].crap(), None);
         if last != "next" {
             let mut omitted = report.clone();
             omitted["source.ts"]["statementMap"]
@@ -415,9 +401,8 @@ fn adjacent_hints_use_only_the_last_istanbul_directive() {
             omitted["source.ts"]["branchMap"] = json!({});
             omitted["source.ts"]["b"] = json!({});
             for reports in orderings(&report, &omitted) {
-                assert_eq!(
-                    attribute(&analysis, "source.ts", &source, reports)["complete"],
-                    false,
+                assert!(
+                    !attribute(&analysis, "source.ts", &source, reports).complete,
                     "{source}"
                 );
             }
@@ -434,13 +419,10 @@ fn file_hints_override_local_hint_errors_regardless_of_position() {
     ] {
         let analysis = Analysis::inspect("source.ts", &source).unwrap();
         let result = attribute(&analysis, "source.ts", &source, [&json!({})]);
-        assert_eq!(result["complete"], true, "{source}: {result}");
-        assert_eq!(result["functions"][0]["status"], "suppressed");
-        assert_eq!(result["functions"][0]["coverageSuppressions"], 2);
-        assert_eq!(
-            attribute(&analysis, "source.ts", &source, std::iter::empty())["complete"],
-            false
-        );
+        assert!(result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].status().label(), "suppressed");
+        assert_eq!(result.functions[0].coverage_suppressions, 2);
+        assert!(!attribute(&analysis, "source.ts", &source, std::iter::empty()).complete);
     }
 }
 
@@ -455,8 +437,8 @@ fn invalid_partial_hint_targets_cannot_excuse_missing_coverage() {
         let analysis = Analysis::inspect("source.ts", source).unwrap();
         let report = empty_report("source.ts");
         let result = attribute(&analysis, "source.ts", source, [&report]);
-        assert_eq!(result["complete"], false, "{source}: {result}");
-        assert_eq!(result["functions"][0]["status"], "unknown");
+        assert!(!result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].status().label(), "unknown");
     }
 }
 
@@ -469,15 +451,15 @@ fn suppression_does_not_hide_existing_counters_or_reclassify_implicit_scopes() {
         "start":{"line":1,"column":start},"end":{"line":1,"column":start+9}}},
         "s":{"0":1},"branchMap":{},"b":{}}});
     let result = attribute(&analysis, "source.ts", source, [&report]);
-    assert_eq!(result["complete"], false, "{result}");
-    assert_eq!(result["functions"][0]["status"], "unknown");
-    assert_eq!(result["functions"][0]["coverage"], Value::Null);
+    assert!(!result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "unknown");
+    assert_eq!(result.functions[0].coverage, None);
     let source = "/* istanbul ignore file */ class C { value = 1; static { work(); } }";
     let analysis = Analysis::inspect("source.ts", source).unwrap();
     let result = attribute(&analysis, "source.ts", source, [&json!({})]);
-    assert_eq!(result["complete"], true);
-    for row in result["functions"].as_array().unwrap() {
-        assert_eq!(row["status"], "complexity-only");
+    assert!(result.complete);
+    for row in &result.functions {
+        assert_eq!(row.status().label(), "complexity-only");
     }
 }
 
@@ -639,8 +621,8 @@ fn if_condition_and_object_property_ends_preserve_executable_boundaries() {
         let report = json!({path:{"path":path,"statementMap":{"0":statement},"s":{"0":1},
             "branchMap":{"0":{"type":kind,"loc":branch,"locations":outcomes}},"b":{"0":[1,0]}}});
         let result = attribute(&analysis, path, source, [&report]);
-        assert_eq!(result["complete"], true, "{source}: {result}");
-        assert_eq!(result["functions"][0]["branchCoverage"], 0.5);
+        assert!(result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].branch_coverage, Some(0.5));
         let mut invalid = report.clone();
         let end = if kind == "binary-expr" {
             json!({"line":2,"column":25}) // Includes the if body's return.
@@ -649,10 +631,7 @@ fn if_condition_and_object_property_ends_preserve_executable_boundaries() {
         };
         invalid[path]["branchMap"]["0"]["loc"]["end"] = end.clone();
         invalid[path]["branchMap"]["0"]["locations"][1]["end"] = end;
-        assert_eq!(
-            attribute(&analysis, path, source, [&invalid])["complete"],
-            false
-        );
+        assert!(!attribute(&analysis, path, source, [&invalid]).complete);
         if kind == "cond-expr" {
             for next in ["next: sideEffect()", "[sideEffect()]: 1", "...sideEffect()"] {
                 let changed = source.replace("next: sideEffect()", next);
@@ -661,9 +640,9 @@ fn if_condition_and_object_property_ends_preserve_executable_boundaries() {
                 invalid[path]["branchMap"]["0"]["loc"]["end"] = end.clone();
                 invalid[path]["branchMap"]["0"]["locations"][1]["end"] = end;
                 let result = attribute(&analysis, path, &changed, [&invalid]);
-                assert_eq!(result["complete"], false, "{changed}: {result}");
-                assert_eq!(result["functions"][0]["coverage"], 1.0);
-                assert_eq!(result["functions"][0]["crap"], Value::Null);
+                assert!(!result.complete, "{changed}: {result}");
+                assert_eq!(result.functions[0].coverage, Some(1.0));
+                assert_eq!(result.functions[0].crap(), None);
             }
         }
     }
@@ -681,11 +660,11 @@ fn final_object_property_closing_brace_does_not_cross_a_sibling_expression() {
             "branchMap":{"0":{"type":"cond-expr","loc":recorded_location(2,17,Value::Null),
                 "locations":[recorded_location(2,21,json!(25)),recorded_location(2,25,Value::Null)]}},"b":{"0":[1,0]}}});
         let result = attribute(&analysis, path, &source, [&report]);
-        assert_eq!(result["complete"], complete, "{source}: {result}");
-        assert_eq!(result["functions"][0]["coverage"], 1.0);
+        assert_eq!(result.complete, complete, "{source}: {result}");
+        assert_eq!(result.functions[0].coverage, Some(1.0));
         assert_eq!(
-            result["functions"][0]["crap"],
-            if complete { json!(2.5) } else { Value::Null }
+            result.functions[0].crap(),
+            if complete { Some(2.5) } else { None }
         );
     }
 }
@@ -699,27 +678,24 @@ fn unreliable_branches_preserve_statements_and_other_functions() {
     invalid[path]["b"]["1"] = json!([1, -1]);
     for reports in orderings(&report, &invalid) {
         let result = attribute(&analysis, path, source, reports);
-        let rows = result["functions"].as_array().unwrap();
-        let broken = rows
-            .iter()
-            .find(|row| row["name"] == "conditional")
-            .unwrap();
-        assert_eq!(result["complete"], false);
-        assert_eq!(broken["status"], "unknown");
-        assert_eq!(broken["coverage"], 1.0);
-        assert_eq!(broken["covered"], 1);
-        assert_eq!(broken["total"], 1);
+        let rows = &result.functions;
+        let broken = rows.iter().find(|row| row.name == "conditional").unwrap();
+        assert!(!result.complete);
+        assert_eq!(broken.status().label(), "unknown");
+        assert_eq!(broken.coverage, Some(1.0));
+        assert_eq!(broken.covered, 1);
+        assert_eq!(broken.total, 1);
         for key in ["crap", "branchCoverage", "coverageBasis"] {
-            assert_eq!(broken[key], Value::Null);
+            assert_eq!(broken.json()[key], Value::Null);
         }
-        let healthy = rows.iter().find(|row| row["name"] == "price").unwrap();
-        assert_eq!(healthy["status"], "measured");
-        assert_eq!(healthy["crap"], 2.5);
+        let healthy = rows.iter().find(|row| row.name == "price").unwrap();
+        assert_eq!(healthy.status().label(), "measured");
+        assert_eq!(healthy.crap(), Some(2.5));
     }
     invalid[path]["branchMap"]["1"]["loc"]["start"]["column"] = Value::Null;
     let result = attribute(&analysis, path, source, [&invalid]);
-    assert_eq!(result["functions"][0]["crap"], Value::Null);
-    assert_eq!(result["functions"][0]["coverage"], 1.0);
+    assert_eq!(result.functions[0].crap(), None);
+    assert_eq!(result.functions[0].coverage, Some(1.0));
 }
 
 #[test]
@@ -738,22 +714,22 @@ fn conflicting_branch_owners_never_gain_statement_fallback() {
     }
     let valid = json!({path:file});
     let reference = attribute(&analysis, path, source, [&valid]);
-    assert_eq!(reference["complete"], true);
-    for row in reference["functions"].as_array().unwrap() {
-        assert_eq!(row["crap"], 2.5);
+    assert!(reference.complete);
+    for row in &reference.functions {
+        assert_eq!(row.crap(), Some(2.5));
     }
     let mut conflicting = valid.clone();
     conflicting[path]["branchMap"]["0"]["loc"] = conflicting[path]["branchMap"]["1"]["loc"].clone();
     for reports in orderings(&valid, &conflicting) {
         let result = attribute(&analysis, path, source, reports);
-        assert_eq!(result["complete"], false);
-        for row in result["functions"].as_array().unwrap() {
-            assert_eq!(row["coverage"], 1.0);
-            assert_eq!(row["covered"], 1);
-            assert_eq!(row["total"], 1);
-            assert_eq!(row["status"], "unknown", "{result}");
+        assert!(!result.complete);
+        for row in &result.functions {
+            assert_eq!(row.coverage, Some(1.0));
+            assert_eq!(row.covered, 1);
+            assert_eq!(row.total, 1);
+            assert_eq!(row.status().label(), "unknown", "{result}");
             for key in ["crap", "branchCoverage", "coverageBasis"] {
-                assert_eq!(row[key], Value::Null, "{result}");
+                assert_eq!(row.json()[key], Value::Null, "{result}");
             }
         }
     }
@@ -766,11 +742,11 @@ fn conflicting_branch_owners_never_gain_statement_fallback() {
         .remove("0");
     unrecorded[path]["b"].as_object_mut().unwrap().remove("0");
     let result = attribute(&analysis, path, source, [&unrecorded]);
-    assert_eq!(result["complete"], true);
-    assert_eq!(result["functions"][0]["coverageBasis"], "statement");
-    assert_eq!(result["functions"][0]["crap"], 2.0);
-    assert_eq!(result["functions"][1]["coverageBasis"], "branch");
-    assert_eq!(result["functions"][1]["crap"], 2.5);
+    assert!(result.complete);
+    assert_eq!(result.functions[0].coverage_basis(), Some("statement"));
+    assert_eq!(result.functions[0].crap(), Some(2.0));
+    assert_eq!(result.functions[1].coverage_basis(), Some("branch"));
+    assert_eq!(result.functions[1].crap(), Some(2.5));
 }
 
 #[test]
@@ -788,12 +764,12 @@ fn incompatible_branches_merge_compatible_statements_without_scoring_partial_bra
     for reports in [vec![&report, &partial], vec![&partial, &report]] {
         let result = attribute(&analysis, path, source, reports);
         assert_eq!(
-            result["problems"],
-            json!(["incompatible branch mappings", PARAMETER_ONLY_PROBLEM])
+            result.problems,
+            ["incompatible branch mappings", PARAMETER_ONLY_PROBLEM]
         );
-        assert_eq!(result["functions"][0]["coverage"], 1.0);
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
-        assert_eq!(result["functions"][1]["crap"], 2.5);
+        assert_eq!(result.functions[0].coverage, Some(1.0));
+        assert_eq!(result.functions[0].crap(), None);
+        assert_eq!(result.functions[1].crap(), Some(2.5));
     }
 }
 
@@ -803,63 +779,60 @@ fn recorded_branches_drive_crap_without_changing_statement_coverage() {
     let (source, report) = recorded_fixture();
     let analysis = Analysis::inspect(path, source).unwrap();
     let result = attribute(&analysis, path, source, [&report]);
-    let rows = result["functions"].as_array().unwrap();
+    let rows = &result.functions;
     for name in ["price", "conditional", "logical", "nullish"] {
-        let row = rows.iter().find(|row| row["name"] == name).unwrap();
-        assert_eq!(row["status"], "measured", "{row}");
-        assert_eq!(row["coverage"], 1.0);
-        assert_eq!(row["branchCovered"], 1);
-        assert_eq!(row["branchTotal"], 2);
-        assert_eq!(row["branchCoverage"], 0.5);
-        assert_eq!(row["coverageBasis"], "branch");
-        assert_eq!(row["crap"], 2.5);
+        let row = rows.iter().find(|row| row.name == name).unwrap();
+        assert_eq!(row.status().label(), "measured", "{row}");
+        assert_eq!(row.coverage, Some(1.0));
+        assert_eq!(row.branch_covered, 1);
+        assert_eq!(row.branch_total, 2);
+        assert_eq!(row.branch_coverage, Some(0.5));
+        assert_eq!(row.coverage_basis(), Some("branch"));
+        assert_eq!(row.crap(), Some(2.5));
     }
     for name in ["defaults", "destructured"] {
-        let row = rows.iter().find(|row| row["name"] == name).unwrap();
-        assert_eq!(row["coverage"], 1.0);
-        assert_eq!(row["branchTotal"], 1);
-        assert_eq!(row["branchCovered"], 0);
-        assert_eq!(row["branchCoverage"], 0.0);
-        assert_eq!(row["crap"], 6.0);
+        let row = rows.iter().find(|row| row.name == name).unwrap();
+        assert_eq!(row.coverage, Some(1.0));
+        assert_eq!(row.branch_total, 1);
+        assert_eq!(row.branch_covered, 0);
+        assert_eq!(row.branch_coverage, Some(0.0));
+        assert_eq!(row.crap(), Some(6.0));
     }
     for (name, complexity) in [("optional", 2.0), ("nested", 1.0), ("straight", 1.0)] {
-        let row = rows.iter().find(|row| row["name"] == name).unwrap();
-        assert_eq!(row["coverageBasis"], "statement");
-        assert_eq!(row["branchTotal"], 0);
-        assert_eq!(row["branchCoverage"], Value::Null);
-        assert_eq!(row["crap"], complexity);
+        let row = rows.iter().find(|row| row.name == name).unwrap();
+        assert_eq!(row.coverage_basis(), Some("statement"));
+        assert_eq!(row.branch_total, 0);
+        assert_eq!(row.branch_coverage, None);
+        assert_eq!(row.crap(), Some(complexity));
     }
     let arrow = rows
         .iter()
-        .find(|row| row["name"].as_str().unwrap().starts_with("arrow@"))
+        .find(|row| row.name.starts_with("arrow@"))
         .unwrap();
-    assert_eq!(arrow["branchTotal"], 2);
-    assert_eq!(arrow["crap"], 2.5);
-    let switch = rows.iter().find(|row| row["name"] == "choice").unwrap();
-    assert_eq!(switch["branchCovered"], 1);
-    assert_eq!(switch["branchTotal"], 3);
-    assert_eq!(switch["coverage"], 0.5);
-    let empty = rows.iter().find(|row| row["name"] == "empty").unwrap();
-    assert_eq!(empty["status"], "not-applicable");
-    assert_eq!(empty["coverageBasis"], Value::Null);
+    assert_eq!(arrow.branch_total, 2);
+    assert_eq!(arrow.crap(), Some(2.5));
+    let switch = rows.iter().find(|row| row.name == "choice").unwrap();
+    assert_eq!(switch.branch_covered, 1);
+    assert_eq!(switch.branch_total, 3);
+    assert_eq!(switch.coverage, Some(0.5));
+    let empty = rows.iter().find(|row| row.name == "empty").unwrap();
+    assert_eq!(empty.status().label(), "not-applicable");
+    assert_eq!(empty.coverage_basis(), None);
     // A branch counter alone cannot establish statement coverage in a function
     // whose parameters execute but whose body has no mapped statements.
-    let parameter_only = rows
-        .iter()
-        .find(|row| row["name"] == "parameterOnly")
-        .unwrap();
-    assert_eq!(parameter_only["status"], "unknown");
-    assert_eq!(parameter_only["branchTotal"], 1);
-    assert_eq!(parameter_only["branchCoverage"], Value::Null);
-    assert_eq!(parameter_only["coverageBasis"], Value::Null);
-    assert_eq!(parameter_only["crap"], Value::Null);
-    assert_eq!(result["complete"], false);
+    let parameter_only = rows.iter().find(|row| row.name == "parameterOnly").unwrap();
+    assert_eq!(parameter_only.status().label(), "unknown");
+    assert_eq!(parameter_only.branch_total, 1);
+    assert_eq!(parameter_only.branch_coverage, None);
+    assert_eq!(parameter_only.coverage_basis(), None);
+    assert_eq!(parameter_only.crap(), None);
+    assert!(!result.complete);
     // An incomplete result always says why.
-    assert_eq!(result["problems"], json!([PARAMETER_ONLY_PROBLEM]));
+    assert_eq!(result.problems, [PARAMETER_ONLY_PROBLEM]);
     // With no report at all, one problem covers every function.
     let unreported = attribute(&analysis, path, source, std::iter::empty());
-    assert_eq!(unreported["complete"], false);
-    assert_eq!(unreported["problems"], json!(["no coverage reports"]));
+    assert!(!unreported.complete);
+    assert_eq!(unreported.problems, ["no coverage reports"]);
 }
 
 #[test]
@@ -890,13 +863,16 @@ fn provider_end_extensions_normalize_before_branch_hit_merging() {
         }
     }
     let reference = attribute(&analysis, path, source, [&report]);
-    assert_eq!(attribute(&analysis, path, source, [&widened]), reference);
+    assert_eq!(
+        attribute(&analysis, path, source, [&widened]).json(),
+        reference.json()
+    );
     widened[path]["b"]["0"] = json!([0, 3]);
     let merged = attribute(&analysis, path, source, [&report, &widened]);
-    assert_eq!(merged["problems"], json!([PARAMETER_ONLY_PROBLEM]));
-    assert_eq!(merged["functions"][0]["branchCovered"], 2);
-    assert_eq!(merged["functions"][0]["branchCoverage"], 1.0);
-    assert_eq!(merged["functions"][0]["crap"], 2.0);
+    assert_eq!(merged.problems, [PARAMETER_ONLY_PROBLEM]);
+    assert_eq!(merged.functions[0].branch_covered, 2);
+    assert_eq!(merged.functions[0].branch_coverage, Some(1.0));
+    assert_eq!(merged.functions[0].crap(), Some(2.0));
     // Branch IDs are runner-local. Source identity determines compatibility.
     widened[path]["branchMap"]["other"] = widened[path]["branchMap"]["0"].take();
     widened[path]["branchMap"]
@@ -906,8 +882,8 @@ fn provider_end_extensions_normalize_before_branch_hit_merging() {
     widened[path]["b"]["other"] = widened[path]["b"]["0"].take();
     widened[path]["b"].as_object_mut().unwrap().remove("0");
     assert_eq!(
-        attribute(&analysis, path, source, [&report, &widened]),
-        merged
+        attribute(&analysis, path, source, [&report, &widened]).json(),
+        merged.json()
     );
 }
 
@@ -943,11 +919,8 @@ fn missing_malformed_and_shifted_branch_evidence_never_falls_back() {
         let mut invalid = report.clone();
         *invalid[path].pointer_mut(pointer).unwrap() = malformed;
         let result = attribute(&analysis, path, source, [&invalid]);
-        assert_eq!(result["complete"], false, "{pointer}: {result}");
-        assert!(
-            !result["problems"].as_array().unwrap().is_empty(),
-            "{pointer}: {result}"
-        );
+        assert!(!result.complete, "{pointer}: {result}");
+        assert!(!result.problems.is_empty(), "{pointer}: {result}");
         let id = pointer.split('/').nth(2).unwrap_or("0");
         let start = byte_position(
             source,
@@ -956,20 +929,20 @@ fn missing_malformed_and_shifted_branch_evidence_never_falls_back() {
         )
         .unwrap();
         let owner = analysis.owner(start).unwrap();
-        let affected = &result["functions"][owner];
-        assert_eq!(affected["status"], "unknown", "{pointer}: {result}");
-        assert_eq!(affected["coverage"], 1.0);
-        assert_eq!(affected["branchCoverage"], Value::Null);
-        assert_eq!(affected["coverageBasis"], Value::Null);
-        assert_eq!(affected["crap"], Value::Null);
+        let affected = &result.functions[owner];
+        assert_eq!(affected.status().label(), "unknown", "{pointer}: {result}");
+        assert_eq!(affected.coverage, Some(1.0));
+        assert_eq!(affected.branch_coverage, None);
+        assert_eq!(affected.coverage_basis(), None);
+        assert_eq!(affected.crap(), None);
     }
     let mut duplicate = report.clone();
     duplicate[path]["branchMap"]["extra"] = duplicate[path]["branchMap"]["0"].clone();
     duplicate[path]["b"]["extra"] = json!([1, 1]);
     let result = attribute(&analysis, path, source, [&duplicate]);
     assert_eq!(
-        result["problems"],
-        json!(["duplicate branch mapping", PARAMETER_ONLY_PROBLEM])
+        result.problems,
+        ["duplicate branch mapping", PARAMETER_ONLY_PROBLEM]
     );
 
     let mut missing_counter = report.clone();
@@ -978,7 +951,7 @@ fn missing_malformed_and_shifted_branch_evidence_never_falls_back() {
         .unwrap()
         .remove("0");
     let result = attribute(&analysis, path, source, [&missing_counter]);
-    assert_eq!(result["problems"], json!(["branch/counter mismatch"]));
+    assert_eq!(result.problems, ["branch/counter mismatch"]);
     let mut incompatible = report.clone();
     incompatible[path]["branchMap"]
         .as_object_mut()
@@ -987,10 +960,10 @@ fn missing_malformed_and_shifted_branch_evidence_never_falls_back() {
     incompatible[path]["b"].as_object_mut().unwrap().remove("0");
     let result = attribute(&analysis, path, source, [&report, &incompatible]);
     assert_eq!(
-        result["problems"],
-        json!(["incompatible branch mappings", PARAMETER_ONLY_PROBLEM])
+        result.problems,
+        ["incompatible branch mappings", PARAMETER_ONLY_PROBLEM]
     );
-    assert_eq!(result["functions"][0]["crap"], Value::Null);
+    assert_eq!(result.functions[0].crap(), None);
 }
 
 #[test]
@@ -1005,16 +978,16 @@ fn flattened_logical_branches_cannot_be_counted_again_as_nested_sites() {
         "b":{"0":[1,1,0]}
     }});
     let result = attribute(&analysis, path, source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["complexity"], 3);
-    assert_eq!(result["functions"][0]["branchCovered"], 2);
-    assert_eq!(result["functions"][0]["branchTotal"], 3);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].complexity, 3);
+    assert_eq!(result.functions[0].branch_covered, 2);
+    assert_eq!(result.functions[0].branch_total, 3);
     report[path]["branchMap"]["1"] = json!({"type":"binary-expr","loc":recorded_location(1,33,json!(39)),
         "locations":[recorded_location(1,33,json!(34)),recorded_location(1,38,json!(39))]});
     report[path]["b"]["1"] = json!([1, 0]);
     let invalid = attribute(&analysis, path, source, [&report]);
-    assert_eq!(invalid["complete"], false);
-    assert_eq!(invalid["functions"][0]["crap"], Value::Null);
+    assert!(!invalid.complete);
+    assert_eq!(invalid.functions[0].crap(), None);
 }
 
 #[test]
@@ -1030,11 +1003,11 @@ fn functions_in_default_parameters_own_their_internal_branches() {
         },"b":{"0":[1],"1":[1,0]}
     }});
     let result = attribute(&analysis, path, source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["branchTotal"], 1);
-    assert_eq!(result["functions"][0]["crap"], 2.0);
-    assert_eq!(result["functions"][1]["branchTotal"], 2);
-    assert_eq!(result["functions"][1]["crap"], 2.5);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].branch_total, 1);
+    assert_eq!(result.functions[0].crap(), Some(2.0));
+    assert_eq!(result.functions[1].branch_total, 2);
+    assert_eq!(result.functions[1].crap(), Some(2.5));
 }
 
 #[test]
@@ -1053,9 +1026,9 @@ fn default_ranges_stop_before_a_later_function_value() {
         },"b":{"0":[1],"1":[2]}
     }});
     let result = attribute(&analysis, path, source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["crap"], 3.0);
-    assert_eq!(result["functions"][1]["crap"], 1.0);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].crap(), Some(3.0));
+    assert_eq!(result.functions[1].crap(), Some(1.0));
     for (branch, outcome) in [(true, false), (false, true), (true, true)] {
         let mut invalid = report.clone();
         if branch {
@@ -1065,8 +1038,8 @@ fn default_ranges_stop_before_a_later_function_value() {
             invalid[path]["branchMap"]["0"]["locations"][0]["end"]["column"] = json!(39);
         }
         let result = attribute(&analysis, path, source, [&invalid]);
-        assert_eq!(result["complete"], false, "{result}");
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
+        assert!(!result.complete, "{result}");
+        assert_eq!(result.functions[0].crap(), None);
     }
 }
 
@@ -1114,13 +1087,13 @@ fn mapped_closing_parentheses_allow_trivia_but_not_executable_code() {
             let source = source.replace(";\n", &format!(";{suffix}\n"));
             let analysis = Analysis::inspect(path, &source).unwrap();
             let result = attribute(&analysis, path, &source, [&report]);
-            assert_eq!(result["complete"], complete, "{source}: {result}");
+            assert_eq!(result.complete, complete, "{source}: {result}");
             assert_eq!(
-                result["functions"][0]["crap"],
+                result.functions[0].crap(),
                 if complete {
-                    json!(f64::from(complexity))
+                    Some(f64::from(complexity))
                 } else {
-                    Value::Null
+                    None
                 }
             );
         }
@@ -1139,8 +1112,8 @@ fn jsx_fragment_closing_ranges_preserve_child_boundaries() {
     }});
     let analysis = Analysis::inspect(path, source).unwrap();
     let result = attribute(&analysis, path, source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["crap"], 2.0);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].crap(), Some(2.0));
     let mut invalid = report.clone();
     invalid[path]["branchMap"]["0"]["loc"]["end"]["column"] = Value::Null;
     invalid[path]["branchMap"]["0"]["locations"][1]["end"]["column"] = Value::Null;
@@ -1151,8 +1124,8 @@ fn jsx_fragment_closing_ranges_preserve_child_boundaries() {
     ] {
         let analysis = Analysis::inspect(path, &source).unwrap();
         let result = attribute(&analysis, path, &source, [&invalid]);
-        assert_eq!(result["complete"], false, "{source}: {result}");
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
+        assert!(!result.complete, "{source}: {result}");
+        assert_eq!(result.functions[0].crap(), None);
     }
 }
 
@@ -1194,10 +1167,10 @@ fn jsx_container_and_opening_tag_ends_do_not_swallow_other_attributes_or_childre
             "b":{"0":[1,1]}
         }});
         let result = attribute(&analysis, path, &source, [&report]);
-        assert_eq!(result["complete"], complete, "{source}: {result}");
+        assert_eq!(result.complete, complete, "{source}: {result}");
         assert_eq!(
-            result["functions"][0]["crap"],
-            if complete { json!(2.0) } else { Value::Null }
+            result.functions[0].crap(),
+            if complete { Some(2.0) } else { None }
         );
         if complete {
             let source = source.replace(";\n", " + sideEffect();\n");
@@ -1206,8 +1179,8 @@ fn jsx_container_and_opening_tag_ends_do_not_swallow_other_attributes_or_childre
             invalid[path]["branchMap"]["0"]["loc"]["end"]["column"] = Value::Null;
             invalid[path]["branchMap"]["0"]["locations"][1]["end"]["column"] = Value::Null;
             let result = attribute(&analysis, path, &source, [&invalid]);
-            assert_eq!(result["complete"], false, "{source}: {result}");
-            assert_eq!(result["functions"][0]["crap"], Value::Null);
+            assert!(!result.complete, "{source}: {result}");
+            assert_eq!(result.functions[0].crap(), None);
         }
     }
 }
@@ -1224,17 +1197,20 @@ fn jsx_closing_delimiters_do_not_allow_other_executable_children_or_code() {
     }});
     let analysis = Analysis::inspect(path, source).unwrap();
     let reference = attribute(&analysis, path, source, [&report]);
-    assert_eq!(reference["complete"], true, "{reference}");
-    assert_eq!(reference["functions"][0]["crap"], 2.5);
+    assert!(reference.complete, "{reference}");
+    assert_eq!(reference.functions[0].crap(), Some(2.5));
     let mut widened = report.clone();
     // Actual mapped Vitest ends include `}</span` and the first outcome's ':'.
     widened[path]["branchMap"]["0"]["loc"]["end"]["column"] = json!(76);
     widened[path]["branchMap"]["0"]["locations"][0]["end"]["column"] = json!(62);
     widened[path]["branchMap"]["0"]["locations"][1]["end"]["column"] = json!(76);
-    assert_eq!(attribute(&analysis, path, source, [&widened]), reference);
     assert_eq!(
-        attribute(&analysis, path, source, [&report, &widened]),
-        reference
+        attribute(&analysis, path, source, [&widened]).json(),
+        reference.json()
+    );
+    assert_eq!(
+        attribute(&analysis, path, source, [&report, &widened]).json(),
+        reference.json()
     );
 
     for source in [
@@ -1254,14 +1230,13 @@ fn jsx_closing_delimiters_do_not_allow_other_executable_children_or_code() {
             invalid[path]["branchMap"]["0"]["locations"][1]["end"]["column"] =
                 json!(source.len() - 1);
             let result = attribute(&analysis, path, &source, [&invalid]);
-            assert_eq!(result["complete"], false, "{source}: {result}");
-            assert_eq!(result["functions"][0]["crap"], Value::Null);
+            assert!(!result.complete, "{source}: {result}");
+            assert_eq!(result.functions[0].crap(), None);
             assert!(
-                result["problems"]
-                    .as_array()
-                    .unwrap()
+                result
+                    .problems
                     .iter()
-                    .any(|problem| problem.as_str().unwrap().contains("cond-expr")),
+                    .any(|problem| problem.contains("cond-expr")),
                 "{result}"
             );
         }
@@ -1290,14 +1265,14 @@ fn empty_bodies_require_non_executing_parameters() {
             let analysis = Analysis::inspect(path, &source).unwrap();
             assert_eq!(analysis.scopes.len(), 1, "{source}");
             let result = attribute(&analysis, path, &source, [&report]);
-            assert_eq!(result["complete"], empty, "{source}: {result}");
-            let row = &result["functions"][0];
+            assert_eq!(result.complete, empty, "{source}: {result}");
+            let row = &result.functions[0];
             assert_eq!(
-                row["status"],
+                row.status().label(),
                 if empty { "not-applicable" } else { "unknown" }
             );
-            assert_eq!(row["coverage"], Value::Null);
-            assert_eq!(row["crap"], Value::Null);
+            assert_eq!(row.coverage, None);
+            assert_eq!(row.crap(), None);
         }
     }
     for (source, empty) in [
@@ -1313,13 +1288,13 @@ fn empty_bodies_require_non_executing_parameters() {
         let analysis = Analysis::inspect(path, source).unwrap();
         assert_eq!(analysis.scopes.len(), 1, "{source}");
         let result = attribute(&analysis, path, source, [&report]);
-        assert_eq!(result["complete"], empty, "{source}: {result}");
+        assert_eq!(result.complete, empty, "{source}: {result}");
         assert_eq!(
-            result["functions"][0]["status"],
+            result.functions[0].status().label(),
             if empty { "not-applicable" } else { "unknown" }
         );
-        assert_eq!(result["functions"][0]["coverage"], Value::Null);
-        assert_eq!(result["functions"][0]["crap"], Value::Null);
+        assert_eq!(result.functions[0].coverage, None);
+        assert_eq!(result.functions[0].crap(), None);
     }
 }
 
@@ -1336,15 +1311,15 @@ fn declarations_without_bodies_do_not_create_coverage_rows() {
         let analysis = Analysis::inspect(path, source).unwrap();
         assert!(analysis.scopes.is_empty(), "{source}");
         let result = attribute(&analysis, path, source, [&report]);
-        assert_eq!(result["complete"], true, "{source}: {result}");
-        assert_eq!(result["functions"], json!([]));
+        assert!(result.complete, "{source}: {result}");
+        assert!(result.functions.is_empty());
     }
     let source = "function noop(x: number): void; function noop(x: number) {}";
     let analysis = Analysis::inspect(path, source).unwrap();
     assert_eq!(analysis.scopes.len(), 1);
     let result = attribute(&analysis, path, source, [&report]);
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["status"], "not-applicable");
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].status().label(), "not-applicable");
 }
 
 #[test]
@@ -1371,19 +1346,19 @@ fn istanbul_label_and_debugger_mappings() {
             }
             let mut report = json!({path:file});
             let result = attribute(&analysis, path, source, [&report]);
-            assert_eq!(result["complete"], true, "{result}");
-            assert_eq!(result["functions"][0]["total"], spans.len());
-            assert_eq!(result["functions"][0]["covered"], spans.len() * hits);
-            assert_eq!(result["functions"][0]["coverage"], hits as f64);
+            assert!(result.complete, "{result}");
+            assert_eq!(result.functions[0].total, spans.len());
+            assert_eq!(result.functions[0].covered, spans.len() * hits);
+            assert_eq!(result.functions[0].coverage, Some(hits as f64));
 
             report[path]["statementMap"]["0"]["start"]["column"] = json!(16);
             let invalid = attribute(&analysis, path, source, [&report]);
-            assert_eq!(invalid["complete"], false);
+            assert!(!invalid.complete);
             assert_eq!(
-                invalid["problems"],
-                json!(["coverage is not mapped to an executable statement start: 16"])
+                invalid.problems,
+                ["coverage is not mapped to an executable statement start: 16"]
             );
-            assert_eq!(invalid["functions"][0]["crap"], Value::Null);
+            assert_eq!(invalid.functions[0].crap(), None);
         }
     }
 }
@@ -1406,10 +1381,10 @@ fn remapped_line_ends_allow_comments_but_not_code_or_newlines() {
             "start":{"line":1,"column":20},"end":{"line":1,"column":null}
         }},"s":{"0":1}}});
         let result = attribute(&analysis, path, &source, [&report]);
-        assert_eq!(result["complete"], complete, "{source}: {result}");
+        assert_eq!(result.complete, complete, "{source}: {result}");
         assert_eq!(
-            result["functions"][0]["coverage"],
-            if complete { json!(1.0) } else { Value::Null }
+            result.functions[0].coverage,
+            if complete { Some(1.0) } else { None }
         );
     }
     assert!(!same_line_trivia("; // trailing\n"));
@@ -1427,20 +1402,17 @@ fn empty_and_reversed_statement_spans_cannot_supply_coverage() {
             "statementMap":{"0":{"start":{"line":1,"column":start},
             "end":{"line":1,"column":end}}},"s":{"0":1}}});
         let result = attribute(&analysis, path, source, [&report]);
-        assert_eq!(result["complete"], valid, "{result}");
+        assert_eq!(result.complete, valid, "{result}");
         assert_eq!(
-            result["functions"][0]["coverage"],
-            if valid { json!(1.0) } else { Value::Null }
+            result.functions[0].coverage,
+            if valid { Some(1.0) } else { None }
         );
         assert_eq!(
-            result["functions"][0]["crap"],
-            if valid { json!(1.0) } else { Value::Null }
+            result.functions[0].crap(),
+            if valid { Some(1.0) } else { None }
         );
         if !valid {
-            assert_eq!(
-                result["problems"],
-                json!(["empty or reversed statement span"])
-            );
+            assert_eq!(result.problems, ["empty or reversed statement span"]);
         }
     }
 }
@@ -1460,18 +1432,15 @@ fn coincident_spans_and_incompatible_reports_stay_incomplete() {
         });
         duplicate[path]["s"]["1"] = json!(1);
         let result = attribute(&analysis, path, source, [&duplicate]);
-        assert_eq!(result["complete"], false);
-        assert_eq!(result["problems"], json!(["duplicate statement span"]));
-        assert_eq!(result["functions"][0]["coverage"], Value::Null);
+        assert!(!result.complete);
+        assert_eq!(result.problems, ["duplicate statement span"]);
+        assert_eq!(result.functions[0].coverage, None);
     }
     let empty = empty_report(path);
     let result = attribute(&analysis, path, source, [&report, &empty]);
-    assert_eq!(result["complete"], false);
-    assert_eq!(
-        result["problems"],
-        json!(["incompatible statement mappings"])
-    );
-    assert_eq!(result["functions"][0]["coverage"], Value::Null);
+    assert!(!result.complete);
+    assert_eq!(result.problems, ["incompatible statement mappings"]);
+    assert_eq!(result.functions[0].coverage, None);
 }
 
 #[test]
@@ -1515,11 +1484,11 @@ fn malformed_columns_are_not_missing_columns() {
             }},"s":{"0":1}}});
             report[path]["statementMap"]["0"][endpoint]["column"] = column;
             let result = attribute(&analysis, path, source, [&report]);
-            assert_eq!(result["complete"], false);
-            assert_eq!(result["functions"][0]["crap"], Value::Null);
+            assert!(!result.complete);
+            assert_eq!(result.functions[0].crap(), None);
             assert_eq!(
-                result["problems"],
-                json!(["invalid column: expected a non-negative integer"])
+                result.problems,
+                ["invalid column: expected a non-negative integer"]
             );
         }
     }
@@ -1543,16 +1512,13 @@ fn parenthesized_arrow_return_has_an_executable_inner_start() {
         "end":{"line":1,"column":source.find('}').unwrap()+1}
     }},"s":{"0":1}}});
     let result = attribute(&analysis, path, source, std::slice::from_ref(&report));
-    assert_eq!(result["complete"], true, "{result}");
-    assert_eq!(result["functions"][0]["total"], 1);
-    assert_eq!(result["functions"][0]["crap"], 1.0);
+    assert!(result.complete, "{result}");
+    assert_eq!(result.functions[0].total, 1);
+    assert_eq!(result.functions[0].crap(), Some(1.0));
     // A location inside the returned object is not its executable expression start.
     let mut invalid = report;
     invalid[path]["statementMap"]["0"]["start"]["column"] = json!(source.find("value").unwrap());
-    assert_eq!(
-        attribute(&analysis, path, source, &[invalid])["complete"],
-        false
-    );
+    assert!(!attribute(&analysis, path, source, &[invalid]).complete);
 }
 
 #[test]
@@ -1570,19 +1536,19 @@ fn line_separators_cannot_inflate_coverage() {
         );
         let analysis = Analysis::inspect(path, &source).unwrap();
         let result = attribute(&analysis, path, &source, [&report]);
-        let row = &result["functions"][0];
+        let row = &result.functions[0];
         if separator == "\n" || separator == "\r\n" {
-            assert_eq!(result["complete"], true, "{result}");
-            assert_eq!(row["coverage"], 0.5);
-            assert_eq!(row["total"], 2);
+            assert!(result.complete, "{result}");
+            assert_eq!(row.coverage, Some(0.5));
+            assert_eq!(row.total, 2);
         } else {
-            assert_eq!(result["complete"], false, "{result}");
-            assert_eq!(row["status"], "unknown");
-            assert_eq!(row["coverage"], Value::Null);
-            assert_eq!(row["crap"], Value::Null);
+            assert!(!result.complete, "{result}");
+            assert_eq!(row.status().label(), "unknown");
+            assert_eq!(row.coverage, None);
+            assert_eq!(row.crap(), None);
             assert_eq!(
-                result["problems"],
-                json!(["unsupported source line separator: coverage requires LF or CRLF"])
+                result.problems,
+                ["unsupported source line separator: coverage requires LF or CRLF"]
             );
         }
     }
