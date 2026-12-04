@@ -11,9 +11,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { alive } from "./liveness.mjs";
+import { until } from "./process.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const windows = process.platform === "win32";
@@ -72,15 +72,6 @@ if (role === 'descendant') {
 }
 `,
 );
-
-async function until(predicate, label, timeout = 10_000) {
-  const deadline = performance.now() + timeout;
-  while (performance.now() < deadline) {
-    if (predicate()) return;
-    await delay(10);
-  }
-  throw Error("Timed out waiting for " + label);
-}
 
 const cases = [
   ["replace", "original-typecheck", "typecheck", 0],
@@ -181,6 +172,7 @@ for (const signal of signals)
       await until(
         () => !alive(leader) && !alive(descendant),
         "owned process cleanup",
+        10_000,
       );
       assert.deepEqual(
         readdirSync(scratch),

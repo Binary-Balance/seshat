@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { validateManifest as validatePublicationManifest } from "./npm-publishing.mjs";
+import { posix, win32 } from "node:path";
 import {
   assertSourceTreeEquivalence,
+  manifestLabel,
   validateSourceTrees,
   validateManifest,
 } from "./release-local-archive-stager.mjs";
@@ -132,4 +134,25 @@ test("all committed complete six-package audits remain readable", () => {
     checked++;
   }
   assert.ok(checked >= 23);
+});
+
+test("records the manifest path relative to the repository", () => {
+  const manifest = "docs/research/release-notice-audit.json";
+  // Git prints forward slashes on Windows; resolved paths use backslashes.
+  assert.equal(
+    manifestLabel("D:/a/seshat", `D:\\a\\seshat\\${manifest}`, win32),
+    manifest,
+  );
+  assert.equal(
+    manifestLabel("/a/seshat", `/a/seshat/${manifest}`, posix),
+    manifest,
+  );
+  assert.equal(
+    manifestLabel("/a/seshat", "/a/other/audit.json", posix),
+    "audit.json",
+  );
+  assert.equal(
+    manifestLabel("D:/a/seshat", "E:\\audit.json", win32),
+    "audit.json",
+  );
 });

@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
+  existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   readlinkSync,
+  realpathSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -158,5 +164,99 @@ export function nodeWorkspaceSeshatConfig({
         },
       },
     ],
+  };
+}
+
+export function hashBytes(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+export function hashFile(path) {
+  return hashBytes(readFileSync(path));
+}
+
+export function canonical(value) {
+  return JSON.stringify(value, (_, item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    return Object.fromEntries(
+      Object.entries(item).sort(([left], [right]) => left.localeCompare(right)),
+    );
+  });
+}
+
+export function hashJson(value) {
+  return hashBytes(Buffer.from(canonical(value)));
+}
+
+export function walkInputs(root, paths) {
+  const rows = [];
+  const visit = (relativePath) => {
+    const path = join(root, relativePath);
+    const info = lstatSync(path);
+    if (info.isSymbolicLink()) {
+      rows.push({
+        path: relativePath,
+        kind: "symlink",
+        target: readlinkSync(path),
+      });
+      return;
+    }
+    if (info.isDirectory()) {
+      for (const entry of readdirSync(path).sort())
+        visit(join(relativePath, entry));
+      return;
+    }
+    rows.push({
+      path: relativePath,
+      kind: "file",
+      bytes: info.size,
+      sha256: hashFile(path),
+    });
+  };
+  for (const path of paths) visit(path);
+  return rows.sort((left, right) => left.path.localeCompare(right.path));
+}
+
+export function snapshotInputs(project, paths = NODE_WORKSPACE_INPUT_PATHS) {
+  const files = walkInputs(project, paths);
+  return { files, sha256: hashJson(files) };
+}
+
+// Find what an offline npm install of a Seshat tarball put in the consumer.
+// A native-only archive installs its platform package without a .bin link.
+export function installedSeshat(consumer) {
+  const scope = join(consumer, "node_modules/@binary-balance");
+  const nativeName = existsSync(scope)
+    ? readdirSync(scope).find((name) =>
+        /^seshat-(linux|darwin|win32)-/.test(name),
+      )
+    : null;
+  const packageName = nativeName
+    ? `@binary-balance/${nativeName}`
+    : "@binary-balance/seshat";
+  const packageRoot = join(consumer, "node_modules", packageName);
+  const linkedExecutable = join(consumer, "node_modules/.bin/seshat");
+  const executable = realpathSync(
+    existsSync(linkedExecutable)
+      ? linkedExecutable
+      : join(
+          packageRoot,
+          "bin",
+          process.platform === "win32" ? "seshat.exe" : "seshat",
+        ),
+  );
+  assert.ok(
+    statSync(executable).isFile(),
+    `Seshat executable missing: ${executable}`,
+  );
+  const packageFiles = walkInputs(consumer, [`node_modules/${packageName}`]);
+  return {
+    packageRoot,
+    executable,
+    installedPackage: {
+      bytes: packageFiles.reduce((total, file) => total + (file.bytes ?? 0), 0),
+      files: packageFiles.length,
+      sha256: hashJson(packageFiles),
+    },
   };
 }

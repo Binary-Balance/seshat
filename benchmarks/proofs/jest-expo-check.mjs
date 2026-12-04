@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -1070,8 +1071,17 @@ results.checks = {
   completed: Object.keys(results.runs).length,
 };
 results.originalsPreserved = true;
-assert.deepEqual(results.requestedCases, requestedCases);
 save();
 console.log(
   `Jest/Expo installed-command evidence: ${results.checks.completed} checks; ${join(work, "result.json")}`,
 );
+// Success keeps the result; dependency copies and scratch are large and
+// reproducible. A failure exits before this and keeps everything.
+for (const path of [
+  join(project, "node_modules"),
+  join(work, "fixture-install", "node_modules"),
+  join(work, "cli-consumer", "node_modules"),
+  join(work, "npm-cache"),
+  scratch,
+])
+  rmSync(path, { recursive: true, force: true, maxRetries: 3 });

@@ -247,6 +247,72 @@ runPreflight({
         },
         "Rust host",
       ],
+      [
+        (value) => {
+          value.candidate.cpu = "ppc64";
+        },
+        "CPU: unsupported",
+      ],
+      [
+        (value) => {
+          value.environment.architecture.node = "x64";
+        },
+        "process.arch",
+      ],
+      [
+        (value) => {
+          value.environment.architecture.machine = "x86_64";
+        },
+        "hw.machine",
+      ],
+      [
+        (value) => {
+          value.candidate.target = "x86_64-apple-darwin";
+        },
+        "Rust target",
+      ],
+      [
+        (value) => {
+          value.environment.node.version = "v0.0.0";
+        },
+        "Node: expected",
+      ],
+      [
+        (value) => {
+          value.environment.npm.available = false;
+        },
+        "npm is unavailable",
+      ],
+      [
+        (value) => {
+          value.environment.toolchain.sdk.available = false;
+        },
+        "SDK:",
+      ],
+      [
+        (value) => {
+          value.environment.toolchain.clang.available = false;
+        },
+        "Clang:",
+      ],
+      [
+        (value) => {
+          value.environment.toolchain.rust.cargo.available = false;
+        },
+        "rustc and cargo are required",
+      ],
+      [
+        (value) => {
+          value.environment.toolchain.rust.rustc.version = "rustc 0.0.0";
+        },
+        "rustc: expected",
+      ],
+      [
+        (value) => {
+          value.environment.toolchain.rust.cargo.version = "cargo 0.0.0";
+        },
+        "cargo: expected",
+      ],
     ],
     also: selfCheckTranslatedProbe,
   },

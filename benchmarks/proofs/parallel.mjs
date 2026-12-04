@@ -10,9 +10,8 @@ import {
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { setTimeout as delay } from "node:timers/promises";
 import { alive } from "./liveness.mjs";
-import { killTree } from "./process.mjs";
+import { killTree, until } from "./process.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url)),
   repo = resolve(here, "../..");
@@ -86,14 +85,6 @@ const events = (path) =>
   readdirSync(path)
     .filter((name) => name.endsWith(".json"))
     .map((name) => read(join(path, name)));
-async function until(predicate, timeout = 30000) {
-  const end = performance.now() + timeout;
-  while (performance.now() < end) {
-    if (predicate()) return;
-    await delay(10);
-  }
-  throw Error("Timed out waiting for proof processes");
-}
 const results = {};
 function launch(args, directory, signal, attempt) {
   const expectedStatus =
@@ -194,12 +185,14 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
       await until(
         () =>
           events(journal).filter((e) => e.kind === "start").length === workers,
+        "proof processes",
+        30000,
       );
       if (process.platform === "win32")
         writeFileSync(launched.ready, "ready\n");
       else child.kill(signal);
     }
-    await until(() => exit, 90000);
+    await until(() => exit, "proof processes", 90000);
     await done;
     const report = JSON.parse(stdout),
       result = candidate ? report.result : report,
@@ -448,7 +441,7 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
           : child.kill("SIGKILL");
       forceKill();
       try {
-        await until(() => exit, 5000);
+        await until(() => exit, "proof processes", 5000);
       } catch {
         forceKill();
       }
@@ -462,6 +455,7 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
           () =>
             !alive(event.pid) &&
             (!event.descendant || !alive(event.descendant)),
+          "proof processes",
           5000,
         );
       }

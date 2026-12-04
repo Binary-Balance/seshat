@@ -34,6 +34,7 @@ mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
 const work = mkdtempSync(
   join(repo, "work/assurance-proofs/node-coverage-locations-"),
 );
+let passed = false;
 try {
   const project = join(work, "input");
   const scratch = join(work, "scratch");
@@ -273,6 +274,8 @@ test('multiline operands and ordinary functions', () => {
   console.log(
     "All Node collectors preserve multiline branch locations and source bytes.",
   );
+  passed = true;
 } finally {
-  rmSync(work, { recursive: true, force: true });
+  // A failed run keeps its work directory for diagnosis.
+  if (passed) rmSync(work, { recursive: true, force: true });
 }

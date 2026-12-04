@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import path, { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { npmCommand } from "../../packaging/npm.mjs";
@@ -62,9 +62,7 @@ const report = {
   schemaVersion: 1,
   kind: "seshat-release-local-archive-staging",
   capturedAt: new Date().toISOString(),
-  manifest: manifestPath.startsWith(`${repo}/`)
-    ? manifestPath.slice(repo.length + 1)
-    : basename(manifestPath),
+  manifest: manifestLabel(repo, manifestPath),
   host: {
     expectedTarget: values.target ?? null,
     platform: process.platform,
@@ -90,13 +88,26 @@ function sha256(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-try {
-  const [npm, ...npmArgs] = npmCommand();
-  report.host.npm = execFileSync(npm, [...npmArgs, "--version"], {
-    encoding: "utf8",
-  }).trim();
-} catch {
-  report.host.npm = null;
+// Git prints "/" on Windows where resolve() prints backslashes, so compare
+// paths rather than strings. Outside the repository, record only the file name.
+export function manifestLabel(repo, manifestPath, paths = path) {
+  const inside = paths.relative(repo, manifestPath);
+  const outside =
+    !inside || inside.split(paths.sep)[0] === ".." || paths.isAbsolute(inside);
+  return outside
+    ? paths.basename(manifestPath)
+    : inside.split(paths.sep).join("/");
+}
+
+function npmVersion() {
+  try {
+    const [npm, ...npmArgs] = npmCommand();
+    return execFileSync(npm, [...npmArgs, "--version"], {
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return null;
+  }
 }
 
 function writeEvidence() {
@@ -270,28 +281,33 @@ function downloadGroups(coordinates) {
   const root = mkdtempSync(join(tmpdir(), "seshat-release-artifacts-"));
   downloadRoot = root;
   const groups = new Map();
-  for (const coordinate of coordinates) {
-    const key = `${coordinate.runId}/${coordinate.artifactName}`;
-    // Entry/Linux x64 share one artifact; macOS coordinates share a run.
-    if (groups.has(key)) continue;
-    const directory = join(root, String(groups.size));
-    mkdirSync(directory);
-    execFileSync(
-      "gh",
-      [
-        "run",
-        "download",
-        String(coordinate.runId),
-        "--repo",
-        repository,
-        "--name",
-        coordinate.artifactName,
-        "--dir",
-        directory,
-      ],
-      { cwd: repo, env: process.env, stdio: "inherit" },
-    );
-    groups.set(key, directory);
+  try {
+    for (const coordinate of coordinates) {
+      const key = `${coordinate.runId}/${coordinate.artifactName}`;
+      // Entry/Linux x64 share one artifact; macOS coordinates share a run.
+      if (groups.has(key)) continue;
+      const directory = join(root, String(groups.size));
+      mkdirSync(directory);
+      execFileSync(
+        "gh",
+        [
+          "run",
+          "download",
+          String(coordinate.runId),
+          "--repo",
+          repository,
+          "--name",
+          coordinate.artifactName,
+          "--dir",
+          directory,
+        ],
+        { cwd: repo, env: process.env, stdio: "inherit" },
+      );
+      groups.set(key, directory);
+    }
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
   }
   return { root, groups };
 }
@@ -375,6 +391,7 @@ export function stageArchives(coordinates, groups, outputDirectory) {
 }
 
 function main() {
+  report.host.npm = npmVersion();
   validateHost();
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   const { candidate, coordinates } = validateManifest(manifest);

@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -327,3 +328,7 @@ writeFileSync(output, JSON.stringify(evidence, null, 2) + "\n");
 console.log(
   `Plain Jest checks passed: ${Object.keys(evidence.cases).length} cases; ${output}`,
 );
+// Success keeps the result; dependency copies and scratch are large and
+// reproducible. A failure exits before this and keeps everything.
+for (const path of [join(project, "node_modules"), scratch])
+  rmSync(path, { recursive: true, force: true, maxRetries: 3 });

@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
-  readlinkSync,
   realpathSync,
   statSync,
   writeFileSync,
@@ -25,7 +22,12 @@ import {
   NODE_WORKSPACE_EXPECTED,
   NODE_WORKSPACE_INPUT_PATHS,
   NODE_WORKSPACE_INPUT_SHA256,
+  hashFile,
+  hashJson,
+  installedSeshat,
   nodeWorkspaceSeshatConfig,
+  snapshotInputs,
+  walkInputs,
   writeNodeWorkspace,
 } from "./node-workspace-fixture.mjs";
 
@@ -311,27 +313,6 @@ function json(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function hashBytes(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-function hashFile(path) {
-  return hashBytes(readFileSync(path));
-}
-
-function canonical(value) {
-  return JSON.stringify(value, (_, item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-    return Object.fromEntries(
-      Object.entries(item).sort(([left], [right]) => left.localeCompare(right)),
-    );
-  });
-}
-
-function hashJson(value) {
-  return hashBytes(Buffer.from(canonical(value)));
-}
-
 function portable(value) {
   if (typeof value === "string") {
     return value
@@ -376,42 +357,6 @@ function assertCommand(result, label, status = 0) {
     `${label} exited ${result.status}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
   );
   return result;
-}
-
-function walkInputs(root, paths) {
-  const rows = [];
-  const visit = (relativePath) => {
-    const path = join(root, relativePath);
-    const info = lstatSync(path);
-    if (info.isSymbolicLink()) {
-      rows.push({
-        path: relativePath,
-        kind: "symlink",
-        target: readlinkSync(path),
-      });
-      return;
-    }
-    if (info.isDirectory()) {
-      for (const entry of readdirSync(path).sort())
-        visit(join(relativePath, entry));
-      return;
-    }
-    rows.push({
-      path: relativePath,
-      kind: "file",
-      bytes: info.size,
-      sha256: hashFile(path),
-    });
-  };
-  for (const path of paths) visit(path);
-  return rows.sort((left, right) => left.path.localeCompare(right.path));
-}
-
-function snapshotInputs(project, paths) {
-  return {
-    files: walkInputs(project, paths),
-    sha256: hashJson(walkInputs(project, paths)),
-  };
 }
 
 function assertInputs(project, paths, snapshot) {
@@ -477,41 +422,14 @@ export function installTarball(
     180000,
   );
   assertCommand(installed, `${label} offline npm install`);
-  const scope = join(consumer, "node_modules/@binary-balance");
-  const nativeName = existsSync(scope)
-    ? readdirSync(scope).find((name) =>
-        /^seshat-(linux|darwin|win32)-/.test(name),
-      )
-    : null;
-  const packageName = nativeName
-    ? `@binary-balance/${nativeName}`
-    : "@binary-balance/seshat";
-  const packageRoot = join(consumer, "node_modules", packageName);
-  const linkedExecutable = join(consumer, "node_modules/.bin/seshat");
-  const executable = realpathSync(
-    existsSync(linkedExecutable)
-      ? linkedExecutable
-      : join(
-          packageRoot,
-          "bin",
-          process.platform === "win32" ? "seshat.exe" : "seshat",
-        ),
-  );
-  assert.ok(
-    statSync(executable).isFile(),
-    `${label} installed executable missing`,
-  );
+  const { packageRoot, executable, installedPackage } =
+    installedSeshat(consumer);
   const version = assertCommand(
     run(executable, ["--version"], consumer),
     `${label} --version`,
   ).stdout.trim();
-  const packageFiles = walkInputs(consumer, [`node_modules/${packageName}`]);
   const buildMetadataPath = join(packageRoot, "BUILD.json");
   const buildMetadata = JSON.parse(readFileSync(buildMetadataPath, "utf8"));
-  const packageBytes = packageFiles.reduce(
-    (total, file) => total + (file.bytes ?? 0),
-    0,
-  );
   const artifact = {
     source: label,
     tarball: {
@@ -524,11 +442,7 @@ export function installTarball(
       bytes: statSync(executable).size,
       sha256: hashFile(executable),
     },
-    installedPackage: {
-      bytes: packageBytes,
-      files: packageFiles.length,
-      sha256: hashJson(packageFiles),
-    },
+    installedPackage,
     buildMetadata: {
       path: portable(buildMetadataPath),
       bytes: statSync(buildMetadataPath).size,

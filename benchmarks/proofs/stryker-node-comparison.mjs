@@ -1,16 +1,13 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
-  readlinkSync,
   realpathSync,
   rmSync,
   statSync,
@@ -28,7 +25,12 @@ import {
   NODE_WORKSPACE_EXPECTED,
   NODE_WORKSPACE_INPUT_PATHS,
   NODE_WORKSPACE_INPUT_SHA256,
+  hashFile,
+  hashJson,
+  installedSeshat,
   nodeWorkspaceSeshatConfig,
+  snapshotInputs,
+  walkInputs,
   writeNodeWorkspace,
 } from "./node-workspace-fixture.mjs";
 
@@ -39,10 +41,6 @@ const compiler = join(repo, "benchmarks/node_modules/typescript/bin/tsc");
 const collector = join(proofHere, "collect-node.mjs");
 const strykerBinary = join(strykerHere, "node_modules/.bin/stryker");
 const nodeCommand = process.execPath;
-const defaultTarball = join(
-  repo,
-  "work/npm-pack-BR2zxn/binary-balance-seshat-0.0.0.tgz",
-);
 const defaultTimeoutMs = 180000;
 const equalityOnlyExclusions = [
   "ArithmeticOperator",
@@ -71,7 +69,7 @@ const cli = parseArgs({
     output: { type: "string" },
     repo: { type: "string", default: repo },
     "seshat-binary": { type: "string" },
-    "seshat-tarball": { type: "string", default: defaultTarball },
+    "seshat-tarball": { type: "string" },
     tool: { type: "string", default: "both" },
     workers: { type: "string", default: "1" },
     samples: { type: "string", default: "5" },
@@ -108,27 +106,6 @@ function writeJson(path, value) {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function hashBytes(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
-function hashFile(path) {
-  return hashBytes(readFileSync(path));
-}
-
-function canonical(value) {
-  return JSON.stringify(value, (_, item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
-    return Object.fromEntries(
-      Object.entries(item).sort(([left], [right]) => left.localeCompare(right)),
-    );
-  });
-}
-
-function hashJson(value) {
-  return hashBytes(Buffer.from(canonical(value)));
-}
-
 function run(command, args, cwd, limit = timeoutMs) {
   const start = performance.now();
   const child = spawnSync(command, args, {
@@ -155,40 +132,6 @@ function assertCommand(result, label) {
     `${label} exited ${result.status} signal=${result.signal} error=${result.error}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
   );
   return result;
-}
-
-function walkInputs(rootPath, paths) {
-  const rows = [];
-  const visit = (relativePath) => {
-    const path = join(rootPath, relativePath);
-    const info = lstatSync(path);
-    if (info.isSymbolicLink()) {
-      rows.push({
-        path: relativePath,
-        kind: "symlink",
-        target: readlinkSync(path),
-      });
-      return;
-    }
-    if (info.isDirectory()) {
-      for (const entry of readdirSync(path).sort())
-        visit(join(relativePath, entry));
-      return;
-    }
-    rows.push({
-      path: relativePath,
-      kind: "file",
-      bytes: info.size,
-      sha256: hashFile(path),
-    });
-  };
-  for (const path of paths) visit(path);
-  return rows.sort((left, right) => left.path.localeCompare(right.path));
-}
-
-function snapshotInputs(project, paths = NODE_WORKSPACE_INPUT_PATHS) {
-  const files = walkInputs(project, paths);
-  return { files, sha256: hashJson(files) };
 }
 
 function assertInputs(project, snapshot) {
@@ -771,32 +714,15 @@ function installSeshat(tarball, workRoot) {
     180000,
   );
   assertCommand(installation, "Seshat candidate install");
-  const scope = join(consumer, "node_modules/@binary-balance");
-  const nativeName = existsSync(scope)
-    ? readdirSync(scope).find((name) =>
-        /^seshat-(linux|darwin|win32)-/.test(name),
-      )
-    : null;
-  const packageName = nativeName
-    ? `@binary-balance/${nativeName}`
-    : "@binary-balance/seshat";
-  const packageRoot = join(consumer, "node_modules", packageName);
-  const linkedBinary = join(consumer, "node_modules/.bin/seshat");
-  const binary = realpathSync(
-    existsSync(linkedBinary)
-      ? linkedBinary
-      : join(
-          packageRoot,
-          "bin",
-          process.platform === "win32" ? "seshat.exe" : "seshat",
-        ),
-  );
-  assert.ok(statSync(binary).isFile(), `Seshat executable missing: ${binary}`);
+  const {
+    packageRoot,
+    executable: binary,
+    installedPackage,
+  } = installedSeshat(consumer);
   const version = assertCommand(
     run(binary, ["--version"], consumer),
     "Seshat --version",
   ).stdout.trim();
-  const packageFiles = walkInputs(consumer, [`node_modules/${packageName}`]);
   return {
     binary,
     version,
@@ -806,14 +732,7 @@ function installSeshat(tarball, workRoot) {
       package: JSON.parse(
         readFileSync(join(packageRoot, "package.json"), "utf8"),
       ),
-      installedPackage: {
-        bytes: packageFiles.reduce(
-          (total, file) => total + (file.bytes ?? 0),
-          0,
-        ),
-        files: packageFiles.length,
-        sha256: hashJson(packageFiles),
-      },
+      installedPackage,
       installWallMs: installation.wallMs,
     },
   };
@@ -1020,6 +939,10 @@ function runSelfCheck() {
 }
 
 function assertUsage() {
+  assert.ok(
+    cli["seshat-tarball"] || cli["seshat-binary"],
+    "--seshat-tarball PATH or --seshat-binary PATH is required",
+  );
   assert.ok(existsSync(compiler), `TypeScript compiler missing: ${compiler}`);
   assert.ok(existsSync(strykerBinary), `Stryker CLI missing: ${strykerBinary}`);
   assert.ok(existsSync(collector), `coverage collector missing: ${collector}`);
@@ -1037,14 +960,13 @@ function main() {
   }
   assertUsage();
   const workRoot = mkdtempSync(join(root, "work/stryker-node-comparison-"));
-  const tarball = resolve(cli["seshat-tarball"]);
   const seshat = cli["seshat-binary"]
     ? {
         binary: resolve(cli["seshat-binary"]),
         version: "provided",
         artifact: null,
       }
-    : installSeshat(tarball, workRoot);
+    : installSeshat(resolve(cli["seshat-tarball"]), workRoot);
   assert.ok(
     statSync(seshat.binary).isFile(),
     `Seshat binary missing: ${seshat.binary}`,

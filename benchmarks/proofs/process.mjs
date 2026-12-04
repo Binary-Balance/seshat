@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { delimiter, posix, win32 } from "node:path";
 import { performance } from "node:perf_hooks";
+import { setTimeout as delay } from "node:timers/promises";
 
 export const nodeCommand = process.execPath;
 
@@ -128,12 +129,15 @@ export async function probeMissing(command, cwd, extraEnv) {
   }
 }
 
+// onStderr receives each decoded chunk, the stderr so far and restartDeadline,
+// which grants a fresh timeoutMs to a command that is still reporting progress.
 export async function runProcess(
   command,
   args,
   cwd,
   extraEnv = {},
   timeoutMs = 30000,
+  { onStderr, detached = true } = {},
 ) {
   const start = performance.now();
   const env = { ...process.env };
@@ -143,11 +147,12 @@ export async function runProcess(
     const child = spawn(command, args, {
       cwd,
       env: { ...env, ...extraEnv },
-      detached: true,
+      detached,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "",
       stderr = "",
+      bytes = 0,
       timedOut = false,
       overflow = false;
     const kill = () => {
@@ -161,18 +166,25 @@ export async function runProcess(
       timedOut = true;
       kill();
     }, timeoutMs);
+    const restartDeadline = () => {
+      if (!timedOut) timer.refresh();
+    };
     const collect = (stream, text) => {
-      if (
-        Buffer.byteLength(stdout) + Buffer.byteLength(stderr) + text.length >
-        4 * 1024 * 1024
-      ) {
+      bytes += Buffer.byteLength(text);
+      if (bytes > 4 * 1024 * 1024) {
         overflow = true;
         kill();
       } else if (stream === "stdout") stdout += text;
-      else stderr += text;
+      else {
+        stderr += text;
+        onStderr?.(text, stderr, restartDeadline);
+      }
     };
-    child.stdout.on("data", (data) => collect("stdout", data.toString()));
-    child.stderr.on("data", (data) => collect("stderr", data.toString()));
+    // Decoding per stream keeps a multi-byte character split across chunks intact.
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (text) => collect("stdout", text));
+    child.stderr.on("data", (text) => collect("stderr", text));
     child.once("error", (error) => {
       clearTimeout(timer);
       reject(error);
@@ -191,4 +203,13 @@ export async function runProcess(
       });
     });
   });
+}
+
+export async function until(predicate, label, timeoutMs) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    if (predicate()) return;
+    await delay(10);
+  }
+  throw Error("Timed out waiting for " + label);
 }
