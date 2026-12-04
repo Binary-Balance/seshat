@@ -13,6 +13,7 @@ on:
       - rust-toolchain.toml
       - benchmarks/proofs/vitest-browser-*.mjs
       - benchmarks/proofs/process.mjs
+      - benchmarks/proofs/proof-support.mjs
       - benchmarks/proofs/fixtures/vitest-browser/**
       - crates/seshat/**
   push:

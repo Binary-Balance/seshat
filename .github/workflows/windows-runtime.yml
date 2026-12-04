@@ -20,6 +20,7 @@ on:
       - benchmarks/proofs/job-deadlines.mjs
       - benchmarks/proofs/test-selection.mjs
       - benchmarks/proofs/process.mjs
+      - benchmarks/proofs/proof-support.mjs
       - benchmarks/proofs/jest-expo-check.mjs
       - benchmarks/proofs/jest-node-selection.mjs
       - benchmarks/proofs/jest-file-coverage.test.mjs
