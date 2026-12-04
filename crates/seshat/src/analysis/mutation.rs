@@ -3,6 +3,7 @@ use super::{
     Analysis, EquivalentDeclaration, MutationOperator, OperatorExpression, OperatorSite,
     OperatorSiteCounts, Scope, javascript_whitespace,
 };
+use crate::assessment::DeclarationStatus;
 use oxc_ast::{
     AstKind,
     ast::{
@@ -149,6 +150,24 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         left => left,
     };
     string(left) || string(&b.right)
+}
+
+impl EquivalentDeclaration {
+    /// `status` is mutation's finding. Until it has one, the declaration is
+    /// `unresolved`, or `inactive` when its operator family is disabled.
+    pub fn status(&self, status: Option<DeclarationStatus>) -> &'static str {
+        match (status, self.local_id) {
+            (Some(status), _) => status.label(),
+            (None, Some(_)) => "unresolved",
+            (None, None) => "inactive",
+        }
+    }
+
+    pub fn json(&self, status: Option<DeclarationStatus>) -> Value {
+        json!({"start":self.start,"end":self.end,"offset":self.offset,
+            "original":self.original,"replacement":self.replacement,
+            "reason":self.reason,"localId":self.local_id,"status":self.status(status)})
+    }
 }
 
 impl Analysis {
@@ -396,17 +415,12 @@ impl Analysis {
         Ok(())
     }
 
-    // Mutation results replace `unresolved` once each declared mutant has a verdict.
+    #[cfg(test)]
     pub fn equivalent_declarations_json(&self) -> Value {
         json!(
             self.equivalences
                 .iter()
-                .map(|declaration| json!({
-                    "start":declaration.start,"end":declaration.end,"offset":declaration.offset,
-                    "original":declaration.original,"replacement":declaration.replacement,
-                    "reason":declaration.reason,"localId":declaration.local_id,
-                    "status":if declaration.local_id.is_some() {"unresolved"} else {"inactive"}
-                }))
+                .map(|declaration| declaration.json(None))
                 .collect::<Vec<_>>()
         )
     }

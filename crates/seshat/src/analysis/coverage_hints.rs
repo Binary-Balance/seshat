@@ -216,6 +216,11 @@ impl CoverageFacts {
     }
 }
 
+/// A file's coverage suppression hints, as reports show them.
+pub fn coverage_suppression_report(hints: &[Value]) -> Value {
+    json!({"count":hints.len(),"hints":hints})
+}
+
 impl Analysis {
     pub(super) fn record_branch_end_ranges(&mut self, node: AstKind<'_>) {
         if let AstKind::ParenthesizedExpression(expression) = node {
@@ -642,7 +647,7 @@ impl Analysis {
     }
 
     pub fn coverage_suppressions(&self) -> Value {
-        json!({"count":self.coverage_suppressions.len(),"hints":self.coverage_suppressions})
+        coverage_suppression_report(&self.coverage_suppressions)
     }
 
     pub(super) fn coverage_comment_target(

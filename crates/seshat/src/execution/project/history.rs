@@ -20,7 +20,7 @@ fn default_window() -> u32 {
     100
 }
 
-pub(crate) struct Ranking {
+pub struct Ranking {
     window: u32,
     evidence: Result<Evidence, &'static str>,
 }
@@ -387,28 +387,28 @@ fn git(root: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>),
 }
 
 impl Ranking {
-    pub(crate) fn present(self, result: &mut Value) {
-        let evidence = match self.evidence {
-            Ok(evidence) => evidence,
-            Err(reason) => {
-                result["historyRanking"] =
-                    json!({"state":"skipped","commitWindow":self.window,"reason":reason});
-                return;
-            }
-        };
-        result["historyRanking"] = json!({"state":"ranked","commitWindow":self.window,
-            "commit":evidence.commit,"commitsExamined":evidence.examined});
-        if let Some(sources) = result["sources"].as_array_mut() {
-            for source in sources.iter_mut() {
-                let path = source["path"].as_str().expect("source rows have paths");
-                source["changedCommits"] = json!(evidence.changes.get(path));
-            }
-            sources.sort_by(|left, right| {
-                right["changedCommits"]
-                    .as_u64()
-                    .cmp(&left["changedCommits"].as_u64())
-                    .then_with(|| left["path"].as_str().cmp(&right["path"].as_str()))
-            });
+    /// The commits examined, or why ranking was skipped.
+    pub(crate) fn examined(&self) -> Result<u32, &'static str> {
+        self.evidence
+            .as_ref()
+            .map(|evidence| evidence.examined)
+            .map_err(|reason| *reason)
+    }
+
+    /// How many examined commits changed each source; absent when skipped.
+    pub(crate) fn changes(&self) -> Option<&HashMap<String, u32>> {
+        self.evidence
+            .as_ref()
+            .ok()
+            .map(|evidence| &evidence.changes)
+    }
+
+    /// The report's `historyRanking`.
+    pub(crate) fn json(&self) -> Value {
+        match &self.evidence {
+            Ok(evidence) => json!({"state":"ranked","commitWindow":self.window,
+                "commit":evidence.commit,"commitsExamined":evidence.examined}),
+            Err(reason) => json!({"state":"skipped","commitWindow":self.window,"reason":reason}),
         }
     }
 }
@@ -485,11 +485,13 @@ mod tests {
             )
             .unwrap();
             let ranking = project.take_history_ranking();
-            let mut result = project.assess(AssessmentMode::Crap, false).unwrap();
+            let mut result = project
+                .assess_with_strategy(AssessmentMode::Crap, false, false)
+                .unwrap();
             if let Some(ranking) = ranking {
-                ranking.present(&mut result);
+                result.rank(ranking);
             }
-            result
+            result.json()
         };
         let baseline = assess(&fixture.config);
         assert_eq!(baseline["complete"], true, "{baseline}");
@@ -585,11 +587,8 @@ mod tests {
         let sources = [(PathBuf::from("src/calc.ts"), String::new())];
         for (window, state) in [(1, "ranked"), (2, "skipped")] {
             let settings: Config = serde_json::from_value(json!({"commitWindow":window})).unwrap();
-            let mut result = json!({});
-            settings
-                .read(&shallow_project, &sources)
-                .present(&mut result);
-            assert_eq!(result["historyRanking"]["state"], state);
+            let ranking = settings.read(&shallow_project, &sources);
+            assert_eq!(ranking.json()["state"], state);
         }
 
         let alias = "SRC/calc.ts";
@@ -598,12 +597,9 @@ mod tests {
             let intermediate = fixture.project.join("rename-in-progress");
             let settings: Config = serde_json::from_value(json!({})).unwrap();
             let verify_path = |project: &Path, source: &str| {
-                let mut result = json!({"sources":[{"path":source}]});
-                settings
-                    .read(project, &[(PathBuf::from(source), String::new())])
-                    .present(&mut result);
-                assert_eq!(result["sources"][0]["path"], source);
-                assert_eq!(result["sources"][0]["changedCommits"], 2);
+                let ranking = settings.read(project, &[(PathBuf::from(source), String::new())]);
+                // Counted under the source's own path, however Git spells it.
+                assert_eq!(ranking.changes().unwrap().get(source), Some(&2));
             };
             verify_path(&fixture.project, alias);
             fs::rename(&directory, &intermediate).unwrap();

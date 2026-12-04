@@ -70,6 +70,23 @@ impl JobOutcome {
         value
     }
 
+    /// A process that exited 1, or reached its deadline.
+    #[cfg(test)]
+    pub(super) fn example(timed_out: bool) -> Self {
+        Self {
+            started: true,
+            exit: (!timed_out).then_some(1),
+            error: None,
+            cleanup_error: None,
+            cancelled: false,
+            timed_out,
+            output_truncated: false,
+            pipe_error: None,
+            ms: 1.0,
+            diagnostic: None,
+        }
+    }
+
     /// Test evidence written in the report's shape: takes the job fields out
     /// of `details`, with absent ones meaning a clean exit.
     #[cfg(test)]

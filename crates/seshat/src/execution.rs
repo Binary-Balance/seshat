@@ -8,7 +8,13 @@ use assessment::TestState;
 use files::RegularFile;
 use percent_encoding::{AsciiSet, CONTROLS, percent_encode};
 pub(crate) use project::SUPPORTED_VERSIONS;
-pub use project::{AssessmentMode, CapturedProject, Thresholds};
+pub use project::{
+    Assessment, AssessmentMode, CapturedProject, Diagnostics, MutantOutcome, MutantSetup,
+    MutationReport, PseudoTestingReport, Ranking, RunnerVersion, Scope, SetupCheck,
+    SourceAttribution, Thresholds, UnresolvedBreakdown,
+};
+#[cfg(test)]
+pub use project::{Check, OperatorCount, SetupSelection};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -178,7 +184,7 @@ pub struct Session {
     source_path: PathBuf,
 }
 
-struct CommandEvidence {
+pub(crate) struct CommandEvidence {
     state: TestState,
     /// Absent when no job outcome was produced.
     job: Option<job::JobOutcome>,
@@ -188,6 +194,8 @@ struct CommandEvidence {
     browser_retry: Option<Box<CommandEvidence>>,
     /// The captured sources changed while the job ran.
     source_error: Option<String>,
+    /// The runner's receipt could not be read or was invalid.
+    evidence_error: Option<String>,
     /// Everything else the report shows for the job, such as its receipt.
     details: Value,
 }
@@ -215,16 +223,17 @@ fn observe_node_loads(
         .map(|(source_path, source)| {
             let source_path = stable_path(source_path)?;
             let analysis = Analysis::inspect(&source_path, source)?;
-            Ok::<_, String>(json!({
-                "source":source_path,
-                "sites":analysis.load_failure_sites(source),
-            }))
+            Ok::<_, String>((source_path, analysis.load_failure_sites(source)))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let context = if let [source_context] = source_contexts.as_slice() {
-        json!({"version":1,"executionId":id,"source":source_context["source"],"sites":source_context["sites"]})
+    let context = if let [(source, sites)] = source_contexts.as_slice() {
+        json!({"version":1,"executionId":id,"source":source,"sites":sites})
     } else {
-        json!({"version":1,"executionId":id,"sources":source_contexts})
+        let sources: Vec<_> = source_contexts
+            .iter()
+            .map(|(source, sites)| json!({"source":source,"sites":sites}))
+            .collect();
+        json!({"version":1,"executionId":id,"sources":sources})
     };
     for (path, bytes) in [
         (
@@ -357,6 +366,7 @@ impl CommandEvidence {
             browser_never_connected: false,
             browser_retry: None,
             source_error: None,
+            evidence_error: None,
             details: json!({"error":error}),
         }
     }
@@ -389,6 +399,9 @@ impl CommandEvidence {
         }
         if let Some(error) = self.source_error {
             self.details["sourceError"] = json!(error);
+        }
+        if let Some(error) = self.evidence_error {
+            self.details["evidenceError"] = json!(error);
         }
         self.details["state"] = json!(self.state.label());
         if let Some(Value::Object(fields)) = self.job.as_ref().map(job::JobOutcome::json) {
@@ -495,6 +508,7 @@ impl Session {
                 browser_never_connected: false,
                 browser_retry: None,
                 source_error: None,
+                evidence_error: None,
                 details: json!({"cancelled":true,"exit":null,"ms":0}),
             });
         }
@@ -506,6 +520,7 @@ impl Session {
                 browser_never_connected: false,
                 browser_retry: None,
                 source_error: None,
+                evidence_error: None,
                 details: json!({"skipped":true,"ms":0}),
             });
         }
@@ -549,20 +564,17 @@ impl Session {
         let timeout = Duration::from_millis(self.config["timeoutMs"].as_u64().unwrap_or(10000));
         let job = job::run(&mut command, timeout)?;
         let mut evidence = json!({"report":null});
+        let mut evidence_error = None;
         if !job.cancelled && (key == "test" || receipt.exists()) {
             match read_json_report(&receipt) {
                 Ok(report) => evidence["report"] = report,
-                Err(error) => evidence["evidenceError"] = json!(error),
+                Err(error) => evidence_error = Some(error),
             }
         }
         let state = if job.cancelled {
             TestState::Cancelled
         } else if key != "test" {
-            if job.exit == Some(0)
-                && !job.timed_out
-                && job.is_clean()
-                && evidence["evidenceError"].is_null()
-            {
+            if job.exit == Some(0) && !job.timed_out && job.is_clean() && evidence_error.is_none() {
                 TestState::Passed
             } else {
                 TestState::ExecutionError
@@ -580,6 +592,7 @@ impl Session {
             browser_never_connected: false,
             browser_retry: None,
             source_error: None,
+            evidence_error,
             details: evidence,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -786,6 +799,7 @@ impl CommandEvidence {
             browser_never_connected: false,
             browser_retry: None,
             source_error,
+            evidence_error: None,
             details,
         }
     }

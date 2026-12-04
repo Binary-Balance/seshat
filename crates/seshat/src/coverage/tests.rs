@@ -1593,7 +1593,10 @@ fn pseudo_test_fields_appear_only_once_mutation_sets_them() {
     let source = "function f() { return 1; }";
     let analysis = Analysis::inspect("source.ts", source).unwrap();
     let mut result = super::attribute(&analysis, "source.ts", source, std::iter::empty());
-    assert_eq!(result.json()["functions"][0].get("pseudoTestStatus"), None);
+    let before = result.json();
+    for key in ["pseudoTested", "pseudoTestStatus", "pseudoTestReason"] {
+        assert_eq!(before["functions"][0].get(key), None, "{key}");
+    }
     for (test, tested, status, reason) in [
         (
             assessment::PseudoTest::NotApplicable("empty"),
