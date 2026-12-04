@@ -3219,18 +3219,11 @@ impl CapturedProject {
             if !mutant.declared() {
                 continue;
             }
-            for declaration in sources[mutant.source_index]
+            sources[mutant.source_index]
                 .result
                 .as_mut()
                 .unwrap()
-                .equivalent_declarations
-                .as_array_mut()
-                .unwrap()
-            {
-                if declaration["localId"] == mutant.local_id {
-                    declaration["status"] = json!(outcome.verdict.declaration_status().label());
-                }
-            }
+                .resolve_declaration(mutant.local_id, outcome.verdict.declaration_status());
         }
         // Report a limit only for setups where a mutant job ran under it.
         for (index, (setup, config)) in setups.iter_mut().zip(&self.config.setups).enumerate() {
