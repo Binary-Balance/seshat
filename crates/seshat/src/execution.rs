@@ -520,19 +520,6 @@ impl Session {
                 details: json!({"cancelled":true,"exit":null,"ms":0}),
             });
         }
-        // Direct-loading runners have no separate build process.
-        if key == "build" && self.config.get(key).is_none() {
-            return Ok(CommandEvidence {
-                state: TestState::Passed,
-                job: None,
-                browser_never_connected: false,
-                browser_retry: None,
-                source_error: None,
-                evidence_error: None,
-                receipt: None,
-                details: json!({"skipped":true,"ms":0}),
-            });
-        }
         // Commands append paths such as @ROOT@/check.cjs; Node rejects that
         // mixed separator form after a Windows verbatim prefix.
         let root = module_path(&self.root)?;
@@ -605,6 +592,15 @@ impl Session {
         Ok(outcome)
     }
 
+    /// The build's evidence, or `None` when there is no build to run:
+    /// direct-loading runners have no separate build process.
+    fn build(&self, id: Option<usize>) -> Result<Option<CommandEvidence>, String> {
+        if cancellation_signal() == 0 && self.config.get("build").is_none() {
+            return Ok(None);
+        }
+        self.command("build", id).map(Some)
+    }
+
     pub fn execute(self, strategy: &str) -> Result<Value, String> {
         if !matches!(strategy, "switch" | "replace") {
             return Err("unknown execution strategy".into());
@@ -622,11 +618,14 @@ impl Session {
         } else {
             None
         };
-        let build = self.command("build", None)?;
-        if build.state != TestState::Passed {
-            return Ok(
-                json!({"complete":false,"phase":"original-build","evidence":build.into_json()}),
-            );
+        let mut builds = 0;
+        if let Some(build) = self.build(None)? {
+            if build.state != TestState::Passed {
+                return Ok(
+                    json!({"complete":false,"phase":"original-build","evidence":build.into_json()}),
+                );
+            }
+            builds += 1;
         }
         let baseline = self.command("test", None)?;
         if baseline.state != TestState::Passed {
@@ -634,17 +633,17 @@ impl Session {
                 json!({"complete":false,"phase":"original-baseline","evidence":baseline.into_json()}),
             );
         }
-        let mut builds = usize::from(build.details["skipped"] != true);
         let mut prepared_baseline = None;
         if strategy == "switch" {
             RegularFile::open(&self.source_path, true)?
                 .write(analysis.switched(&self.source)?.as_bytes())?;
-            let prepared = self.command("build", None)?;
-            builds += usize::from(prepared.details["skipped"] != true);
-            if prepared.state != TestState::Passed {
-                return Ok(
-                    json!({"complete":false,"phase":"prepared-build","evidence":prepared.into_json()}),
-                );
+            if let Some(prepared) = self.build(None)? {
+                builds += 1;
+                if prepared.state != TestState::Passed {
+                    return Ok(
+                        json!({"complete":false,"phase":"prepared-build","evidence":prepared.into_json()}),
+                    );
+                }
             }
             let baseline = self.command("test", None)?;
             if baseline.state != TestState::Passed {
@@ -669,16 +668,17 @@ impl Session {
             if strategy == "replace" {
                 RegularFile::open(&self.source_path, true)?
                     .write(analysis.replace(&self.source, id)?.as_bytes())?;
-                let build = self.command("build", Some(id))?;
-                builds += usize::from(build.details["skipped"] != true);
-                if build.state != TestState::Passed {
-                    executions.push(vec![build.state]);
-                    let cleanup_failed = build.cleanup_failed();
-                    evidence.push(build.into_json());
-                    if cleanup_failed {
-                        break;
+                if let Some(build) = self.build(Some(id))? {
+                    builds += 1;
+                    if build.state != TestState::Passed {
+                        executions.push(vec![build.state]);
+                        let cleanup_failed = build.cleanup_failed();
+                        evidence.push(build.into_json());
+                        if cleanup_failed {
+                            break;
+                        }
+                        continue;
                     }
-                    continue;
                 }
             }
             let test = self.command("test", Some(id))?;
