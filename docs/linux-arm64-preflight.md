@@ -32,32 +32,29 @@ Sources: [GitHub-hosted runners](https://docs.github.com/en/actions/reference/ru
 
 ## Workflow and report
 
-The workflow uses read-only `contents` permission and no secrets. It runs on
-pull requests that touch this workflow, the preflight script or this protocol,
-and on matching pushes to `main`. Manual dispatch is available for later
-reruns. The only actions are pinned to these GitHub API-verified commits:
+The preflight runs as the "Capture native preflight" step of the
+[Linux ARM64 package workflow](../.github/workflows/linux-arm64-package.yml),
+which uses read-only `contents` permission and no secrets. A standalone
+preflight workflow ran it until that workflow was retired; its run is recorded
+under [Observed run](#observed-run).
 
-| Action | Commit |
-| --- | --- |
-| `actions/checkout` | `11d5960a326750d5838078e36cf38b85af677262` |
-| `actions/setup-node` | `49933ea5288caeca8642d1e84afbd3f7d6820020` |
-| `actions/upload-artifact` | `ea165f8d65b6e75b540449e92b4886f43607fa02` |
-
-After Node 24.20.0 is selected, the workflow runs the small dependency-free
-script at
+After Node 24.20.0 and the Rust toolchain are installed, the step runs the small
+dependency-free script at
 [`benchmarks/proofs/linux-arm64-preflight.mjs`](../benchmarks/proofs/linux-arm64-preflight.mjs).
 The script records exact OS release data, `process.arch`, independent `uname`
 architecture, kernel release, glibc, Node, npm, available compiler and
 toolchain versions, Rust host when `rustc` exists, POSIX `kill` availability,
 the runner image variables, and GitHub workflow, run and source provenance.
-It writes a portable JSON report and uploads it even when validation fails.
+It writes a portable JSON report, which the workflow uploads as `preflight.json`
+in the `linux-arm64-package-proof` artifact even when validation fails.
 
 The script fails explicitly for a non-Linux host, a non-ARM64 process or
 `uname`, a non-Ubuntu 22.04 userspace, glibc other than 2.35, Node other than
 24.20.0, unavailable `kill`, or a Rust host other than
-`aarch64-unknown-linux-gnu`. Rust is recorded as unavailable when the image
-lacks the toolchain that [`rust-toolchain.toml`](../rust-toolchain.toml) names;
-this check does not install it.
+`aarch64-unknown-linux-gnu`. The workflow installs the toolchain that
+[`rust-toolchain.toml`](../rust-toolchain.toml) names before the preflight, so
+the Rust host check always runs. Run elsewhere, the script records Rust as
+unavailable when `rustc` is missing.
 
 Run the validation branches locally without a framework or dependency install:
 
@@ -94,7 +91,7 @@ run ID.
 
 For source provenance, the preflight script SHA-256 is
 `c975a1d8135d1219e863c40d2d57ec67b997348d59d013284708db8b9940b649`, and the
-workflow SHA-256 is
+retired standalone workflow's SHA-256 is
 `6ef8134d5d4717a3ae59d13c68e83996693292d767f1e2ed46ba7c5c704ce7cc`.
 
 This verifies the candidate environment only. It does not establish Seshat

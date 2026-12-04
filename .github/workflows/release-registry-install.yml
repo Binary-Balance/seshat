@@ -13,6 +13,7 @@ defaults:
 jobs:
   release-set:
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     outputs:
       musl: ${{ steps.targets.outputs.musl }}
     steps:
@@ -21,9 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
       - name: Select the audited target set
         id: targets
         run: |
@@ -41,24 +40,14 @@ jobs:
         include:
           - runner: ubuntu-22.04
             target: linux-x64
-            platform: linux
-            arch: x64
           - runner: ubuntu-22.04-arm
             target: linux-arm64
-            platform: linux
-            arch: arm64
           - runner: macos-15-intel
             target: darwin-x64
-            platform: darwin
-            arch: x64
           - runner: macos-15
             target: darwin-arm64
-            platform: darwin
-            arch: arm64
           - runner: windows-2022
             target: win32-x64
-            platform: win32
-            arch: x64
     runs-on: ${{ matrix.runner }}
     env:
       SESHAT_TARGET: ${{ matrix.target }}
@@ -74,26 +63,12 @@ jobs:
         run: mkdir -p "work/registry-install/${SESHAT_TARGET}"
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
 
       - name: Check host runtime
-        env:
-          SESHAT_PLATFORM: ${{ matrix.platform }}
-          SESHAT_ARCH: ${{ matrix.arch }}
         run: |
-          node --input-type=module <<'NODE' 2>&1 | tee "work/registry-install/${SESHAT_TARGET}/host-runtime.log"
-          import assert from 'node:assert/strict';
-          import {execFileSync} from 'node:child_process';
-          import {nodeVersion} from './packaging/toolchain.mjs';
-
-          assert.equal(process.version, `v${nodeVersion}`);
-          const npm = process.platform === 'win32' ? ['npm.cmd', {shell: true}] : ['npm', {shell: false}];
-          assert.equal(execFileSync(npm[0], ['--version'], {encoding: 'utf8', ...npm[1]}).trim(), '11.19.0');
-          assert.equal(process.platform, process.env.SESHAT_PLATFORM);
-          assert.equal(process.arch, process.env.SESHAT_ARCH);
-          NODE
+          node benchmarks/proofs/host-runtime-check.mjs "${SESHAT_TARGET}" \
+            2>&1 | tee "work/registry-install/${SESHAT_TARGET}/host-runtime.log"
 
       - name: Run focused negative checks
         run: |

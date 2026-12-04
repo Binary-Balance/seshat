@@ -6,8 +6,9 @@ name: Vitest browser proof
 # Vitest 5, because the browser adapter relies on an undocumented Vitest global.
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .github/workflows/vitest-browser.yml
+      - .github/actions/**
       - .node-version
       - rust-toolchain.toml
       - benchmarks/proofs/vitest-browser-*.mjs
@@ -16,14 +17,7 @@ on:
       - crates/seshat/**
   push:
     branches: [main]
-    paths:
-      - .github/workflows/vitest-browser.yml
-      - .node-version
-      - rust-toolchain.toml
-      - benchmarks/proofs/vitest-browser-*.mjs
-      - benchmarks/proofs/process.mjs
-      - benchmarks/proofs/fixtures/vitest-browser/**
-      - crates/seshat/**
+    paths: *paths
   schedule:
     - cron: '41 4 * * 1'
   workflow_dispatch:
@@ -65,13 +59,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
-      - name: Set up Rust
-        run: |
-          rustup toolchain install --no-self-update
+          rust: true
       - name: Build CLI
         run: |
           cargo build --release --locked --manifest-path crates/seshat/Cargo.toml \
@@ -128,13 +119,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
-      - name: Set up Rust
-        run: |
-          rustup toolchain install --no-self-update
+          rust: true
       - name: Build CLI
         run: cargo build --release --locked --manifest-path crates/seshat/Cargo.toml --bin seshat
       - name: Install fixture with the latest Vitest 5 and both browsers

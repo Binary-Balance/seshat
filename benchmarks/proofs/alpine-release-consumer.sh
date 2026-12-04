@@ -20,15 +20,7 @@ mkdir /opt/node
 tar -xJf /tmp/node.tar.xz --strip-components=1 -C /opt/node
 export PATH="/opt/node/bin:$PATH"
 export SESHAT_TARGET="linux-${arch}-musl"
-node --input-type=module <<'NODE'
-import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
-import {validateHost} from './benchmarks/proofs/registry-install.mjs';
-import {nodeVersion} from './packaging/toolchain.mjs';
-assert.equal(process.version, `v${nodeVersion}`);
-assert.equal(execFileSync('npm', ['--version'], {encoding:'utf8'}).trim(), '11.19.0');
-validateHost(process.env.SESHAT_TARGET);
-NODE
+node benchmarks/proofs/host-runtime-check.mjs "$SESHAT_TARGET"
 if [ "$mode" = registry ]; then
   mkdir -p "work/registry-install/$SESHAT_TARGET"
   node --test --test-isolation=none benchmarks/proofs/registry-install.test.mjs \

@@ -2,18 +2,14 @@ name: Rust dependency advisories
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .github/workflows/rust-advisories.yml
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
       - docs/rust-support.md
   push:
     branches: [main]
-    paths:
-      - .github/workflows/rust-advisories.yml
-      - crates/seshat/Cargo.toml
-      - crates/seshat/Cargo.lock
-      - docs/rust-support.md
+    paths: *paths
   schedule:
     - cron: '17 3 * * 1'
   workflow_dispatch:

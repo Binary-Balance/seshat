@@ -1,0 +1,35 @@
+name: Set up toolchains
+description: >-
+  Install Node.js from .node-version and, when asked, the Rust toolchain that
+  rust-toolchain.toml names. Run it after actions/checkout, which provides
+  both files and this action.
+inputs:
+  rust:
+    description: Also install Rust ('true' or 'false').
+    default: 'false'
+  components:
+    description: Extra rustup components, separated by spaces.
+    default: ''
+  targets:
+    description: Extra rustup targets, separated by spaces.
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version-file: .node-version
+    - name: Set up Rust
+      if: inputs.rust == 'true'
+      shell: bash
+      env:
+        COMPONENTS: ${{ inputs.components }}
+        TARGETS: ${{ inputs.targets }}
+      run: |
+        rustup toolchain install --no-self-update
+        # Unquoted so that each name becomes its own argument.
+        if [ -n "$COMPONENTS" ]; then rustup component add $COMPONENTS; fi
+        if [ -n "$TARGETS" ]; then rustup target add $TARGETS; fi
+        rustc -vV
+        cargo -V
