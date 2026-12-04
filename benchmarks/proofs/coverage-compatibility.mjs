@@ -1,22 +1,18 @@
-// Real provider mappings for #64. Run from the repository root.
+// Real provider mappings for #64.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { createRequire } from "node:module";
+import { proofBinary as binary, repo } from "./proof-support.mjs";
 
-const repo = resolve(".");
 const require = createRequire(join(repo, "benchmarks/proofs/package.json"));
 const ts = require("../node_modules/typescript");
 const instrument = require("istanbul-lib-instrument");
 const coverage = require("istanbul-lib-coverage");
 const sourceMaps = require("istanbul-lib-source-maps");
 const modules = join(repo, "benchmarks/proofs/node_modules");
-const binary = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    "crates/seshat/target/release/seshat-proofs",
-);
 const work = mkdtempSync(join(tmpdir(), "seshat-coverage-compatibility-"));
 const json = (path, value) => writeFileSync(path, JSON.stringify(value));
 function run(args) {

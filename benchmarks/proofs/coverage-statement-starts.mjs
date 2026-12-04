@@ -3,13 +3,10 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import instrument from "istanbul-lib-instrument";
+import { proofBinary as binary } from "./proof-support.mjs";
 
-const binary = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    "crates/seshat/target/release/seshat-proofs",
-);
 const work = mkdtempSync(join(tmpdir(), "seshat-statement-starts-"));
 try {
   for (const [name, source, totals] of [

@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
+import { proofBinary as binary } from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -29,10 +30,6 @@ const expo = resolve(
 );
 const plain = resolve(
   process.env.SESHAT_JEST_DEPS ?? join(repo, "examples/jest"),
-);
-const binary = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    "crates/seshat/target/release/seshat-proofs",
 );
 mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
 const work = mkdtempSync(

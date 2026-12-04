@@ -3,15 +3,12 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
 import ts from "../node_modules/typescript/lib/typescript.js";
+import { proofBinary as binary } from "./proof-support.mjs";
 
-const binary = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    "crates/seshat/target/release/seshat-proofs",
-);
 const work = mkdtempSync(join(tmpdir(), "seshat-switching-syntax-"));
 // Do not let TypeScript's defaults add strict mode and hide a lost directive.
 const options = {
