@@ -781,71 +781,86 @@ impl Drop for Session {
     }
 }
 
-/// Classifies test evidence written in the report's shape.
-#[cfg(test)]
-fn classify_json(runner: &str, evidence: &Value) -> TestState {
-    let mut details = evidence.clone();
-    let job = job::JobOutcome::take_from(&mut details);
-    classify(runner, &job, &details["report"])
-}
-
 #[cfg(test)]
 impl CommandEvidence {
-    /// Test evidence written in the report's shape, with its job fields split out.
-    fn from_json(state: TestState, mut details: Value) -> Self {
-        let job = job::JobOutcome::take_from(&mut details);
-        let source_error = details
-            .as_object_mut()
-            .unwrap()
-            .remove("sourceError")
-            .and_then(|error| error.as_str().map(str::to_owned));
-        let receipt = details.as_object_mut().unwrap().remove("report");
+    /// A job that ended in `state` and left `receipt`.
+    fn example(state: TestState, job: job::JobOutcome, receipt: Value) -> Self {
         Self {
             state,
             job: Some(job),
             browser_never_connected: false,
             browser_retry: None,
-            source_error,
+            source_error: None,
             evidence_error: None,
-            receipt,
-            details,
+            receipt: Some(receipt),
+            details: json!({}),
         }
     }
 }
 
+/// A job's evidence, in the state `runner`'s receipt gives it.
+#[cfg(test)]
+fn classified(runner: &str, job: job::JobOutcome, receipt: Value) -> CommandEvidence {
+    CommandEvidence::example(classify(runner, &job, &receipt), job, receipt)
+}
+
+#[cfg(test)]
+use job::JobChanges;
+
 #[test]
 fn exit_code_is_not_a_verdict() {
-    for failure in [
-        json!({"pipeError":"read failed"}),
-        json!({"error":"wait failed"}),
-        json!({"cleanupError":"child may remain"}),
-    ] {
-        let mut evidence =
-            json!({"exit":0,"report":{"complete":true,"passed":1,"failed":0,"errors":0}});
-        evidence
-            .as_object_mut()
-            .unwrap()
-            .extend(failure.as_object().unwrap().clone());
-        assert_eq!(classify_json("node", &evidence), TestState::ExecutionError);
-        evidence["cancelled"] = json!(true);
-        assert_eq!(classify_json("node", &evidence), TestState::Cancelled);
+    let receipt = json!({"complete":true,"passed":1,"failed":0,"errors":0});
+    let failures: JobChanges = &[
+        ("pipeError", |job| {
+            job.pipe_error = Some("read failed".into())
+        }),
+        ("error", |job| job.error = Some("wait failed".into())),
+        ("cleanupError", |job| {
+            job.cleanup_error = Some("child may remain".into())
+        }),
+    ];
+    for (field, failure) in failures {
+        let mut job = job::JobOutcome::example(Some(0), false);
+        failure(&mut job);
+        assert_eq!(
+            classify("node", &job, &receipt),
+            TestState::ExecutionError,
+            "{field}"
+        );
+        job.cancelled = true;
+        assert_eq!(
+            classify("node", &job, &receipt),
+            TestState::Cancelled,
+            "{field}"
+        );
     }
+    let mut cancelled = job::JobOutcome::example(Some(1), true);
+    cancelled.cancelled = true;
     assert_eq!(
-        classify_json("node", &json!({"exit":1,"timedOut":true,"cancelled":true})),
+        classify("node", &cancelled, &Value::Null),
         TestState::Cancelled
     );
     assert_eq!(
-        classify_json("node", &json!({"exit":1,"timedOut":false})),
+        classify(
+            "node",
+            &job::JobOutcome::example(Some(1), false),
+            &Value::Null
+        ),
         TestState::ExecutionError
     );
     assert_eq!(
-        classify_json("node", &json!({"exit":1,"timedOut":true})),
+        classify(
+            "node",
+            &job::JobOutcome::example(Some(1), true),
+            &Value::Null
+        ),
         TestState::TimedOut
     );
     assert_eq!(
-        classify_json(
+        classify(
             "node",
-            &json!({"exit":0,"report":{"complete":true,"passed":0,"failed":0,"errors":0}})
+            &job::JobOutcome::example(Some(0), false),
+            &json!({"complete":true,"passed":0,"failed":0,"errors":0})
         ),
         TestState::ExecutionError
     );
@@ -857,9 +872,11 @@ fn truncated_output_does_not_change_receipt_verdicts() {
         for (exit, passed, failed, expected) in
             [(0, 1, 0, TestState::Passed), (1, 0, 1, TestState::Failed)]
         {
-            let details = json!({"exit":exit,"outputTruncated":true,
-                "report":{"complete":true,"passed":passed,"failed":failed,"errors":0,"timeouts":0}});
-            let outcome = CommandEvidence::from_json(classify_json(runner, &details), details);
+            let mut job = job::JobOutcome::example(Some(exit), false);
+            job.output_truncated = true;
+            let receipt = json!({"complete":true,"passed":passed,"failed":failed,"errors":0,
+                "timeouts":0});
+            let outcome = classified(runner, job, receipt);
             assert_eq!(outcome.state, expected);
             assert!(outcome.can_continue_mutation());
         }
@@ -868,41 +885,53 @@ fn truncated_output_does_not_change_receipt_verdicts() {
 
 #[test]
 fn only_cleaned_up_execution_errors_allow_more_mutants() {
-    let evidence = json!({"exit":1,"timedOut":false,"cancelled":false,"outputTruncated":true,
-        "report":{"complete":true,"passed":0,"failed":0,"errors":1,"timeouts":0}});
+    let job = || {
+        let mut job = job::JobOutcome::example(Some(1), false);
+        job.output_truncated = true;
+        job
+    };
+    let receipt = json!({"complete":true,"passed":0,"failed":0,"errors":1,"timeouts":0});
     for report in [
-        evidence["report"].clone(),
+        receipt.clone(),
         Value::Null,
         json!({"complete":false}),
         json!({"complete":true,"passed":"invalid","failed":0,"errors":0}),
     ] {
-        let mut changed = evidence.clone();
-        changed["report"] = report;
-        let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
+        let outcome = classified("observed", job(), report);
         assert_eq!(outcome.state, TestState::ExecutionError);
-        assert!(outcome.can_continue_mutation(), "{}", outcome.details);
+        assert!(outcome.can_continue_mutation(), "{:?}", outcome.receipt);
     }
-    for (field, value) in [
-        ("timedOut", json!(true)),
-        ("cancelled", json!(true)),
-        ("error", json!("wait failed")),
-        ("pipeError", json!("read failed")),
-        ("cleanupError", json!("child or job artifacts may remain")),
-        ("sourceError", json!("captured source changed")),
-    ] {
-        let mut changed = evidence.clone();
-        changed[field] = value;
-        let outcome = CommandEvidence::from_json(TestState::ExecutionError, changed);
+    let failures: JobChanges = &[
+        ("timedOut", |job| job.timed_out = true),
+        ("cancelled", |job| job.cancelled = true),
+        ("error", |job| job.error = Some("wait failed".into())),
+        ("pipeError", |job| {
+            job.pipe_error = Some("read failed".into())
+        }),
+        ("cleanupError", |job| {
+            job.cleanup_error = Some("child or job artifacts may remain".into())
+        }),
+    ];
+    for (field, failure) in failures {
+        let mut job = job();
+        failure(&mut job);
+        let outcome = CommandEvidence::example(TestState::ExecutionError, job, receipt.clone());
         assert!(!outcome.can_continue_mutation(), "{field}");
     }
+    let mut changed = CommandEvidence::example(TestState::ExecutionError, job(), receipt);
+    changed.source_error = Some("captured source changed".into());
+    assert!(!changed.can_continue_mutation(), "sourceError");
     assert!(!CommandEvidence::error("could not start job".into()).can_continue_mutation());
 }
 
 #[test]
 fn only_cleaned_up_job_deadlines_continue_or_count() {
-    let evidence = json!({"exit":null,"timedOut":true,"cancelled":false,"outputTruncated":true});
-    let outcome =
-        CommandEvidence::from_json(classify_json("observed", &evidence), evidence.clone());
+    let job = || {
+        let mut job = job::JobOutcome::example(None, true);
+        job.output_truncated = true;
+        job
+    };
+    let outcome = classified("observed", job(), Value::Null);
     assert_eq!(outcome.state, TestState::TimedOut);
     assert!(outcome.can_continue_mutation());
     assert_eq!(
@@ -912,16 +941,28 @@ fn only_cleaned_up_job_deadlines_continue_or_count() {
     assert_eq!(outcome.assessment_state(true, false), TestState::TimedOut);
     assert_eq!(outcome.assessment_state(false, true), TestState::TimedOut);
     assert_ne!(outcome.into_json()["testTimedOut"], true);
-    for (field, value) in [
-        ("cancelled", json!(true)),
-        ("error", json!("termination failed")),
-        ("pipeError", json!("read failed")),
-        ("cleanupError", json!("child or job artifacts may remain")),
-        ("sourceError", json!("captured source changed")),
-    ] {
-        let mut changed = evidence.clone();
-        changed[field] = value;
-        let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
+    let failures: JobChanges = &[
+        ("cancelled", |job| job.cancelled = true),
+        ("error", |job| job.error = Some("termination failed".into())),
+        ("pipeError", |job| {
+            job.pipe_error = Some("read failed".into())
+        }),
+        ("cleanupError", |job| {
+            job.cleanup_error = Some("child or job artifacts may remain".into())
+        }),
+    ];
+    let mut changed: Vec<_> = failures
+        .iter()
+        .map(|(field, failure)| {
+            let mut job = job();
+            failure(&mut job);
+            (*field, classified("observed", job, Value::Null))
+        })
+        .collect();
+    let mut source_changed = classified("observed", job(), Value::Null);
+    source_changed.source_error = Some("captured source changed".into());
+    changed.push(("sourceError", source_changed));
+    for (field, outcome) in changed {
         assert!(!outcome.can_continue_mutation(), "{field}");
         assert_ne!(
             outcome.assessment_state(true, true),
@@ -933,10 +974,9 @@ fn only_cleaned_up_job_deadlines_continue_or_count() {
 
 #[test]
 fn only_bounded_runner_timeouts_allow_more_mutants() {
-    let evidence = json!({"exit":1,"timedOut":false,
-        "report":{"complete":true,"passed":0,"failed":1,"errors":0,"timeouts":1}});
-    let outcome =
-        CommandEvidence::from_json(classify_json("observed", &evidence), evidence.clone());
+    let receipt = json!({"complete":true,"passed":0,"failed":1,"errors":0,"timeouts":1});
+    let job = || job::JobOutcome::example(Some(1), false);
+    let outcome = classified("observed", job(), receipt.clone());
     assert!(outcome.can_continue_mutation());
     assert_eq!(outcome.assessment_state(false, true), TestState::TimedOut);
     assert_eq!(
@@ -959,9 +999,9 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
         ("complete", json!(false), TestState::ExecutionError),
         ("timeouts", Value::Null, TestState::ExecutionError),
     ] {
-        let mut changed = evidence.clone();
-        changed["report"][field] = value;
-        let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
+        let mut changed = receipt.clone();
+        changed[field] = value;
+        let outcome = classified("observed", job(), changed);
         assert_eq!(outcome.state, expected, "{field}");
         assert_eq!(
             outcome.can_continue_mutation(),
@@ -976,17 +1016,22 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
     }
     // A job that also hit its own deadline is a job deadline, which
     // `only_cleaned_up_job_deadlines_continue_or_count` covers.
-    for (field, value) in [
-        ("exit", json!(0)),
-        ("exit", json!(2)),
-        ("cancelled", json!(true)),
-        ("pipeError", json!("read failed")),
-        ("error", json!("wait failed")),
-        ("cleanupError", json!("job artifacts could not be removed")),
-    ] {
-        let mut changed = evidence.clone();
-        changed[field] = value;
-        let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
+    let failures: JobChanges = &[
+        ("exit", |job| job.exit = Some(0)),
+        ("exit", |job| job.exit = Some(2)),
+        ("cancelled", |job| job.cancelled = true),
+        ("pipeError", |job| {
+            job.pipe_error = Some("read failed".into())
+        }),
+        ("error", |job| job.error = Some("wait failed".into())),
+        ("cleanupError", |job| {
+            job.cleanup_error = Some("job artifacts could not be removed".into())
+        }),
+    ];
+    for (field, failure) in failures {
+        let mut job = job();
+        failure(&mut job);
+        let outcome = classified("observed", job, receipt.clone());
         assert!(!outcome.can_continue_mutation(), "{field}");
         assert_ne!(
             outcome.assessment_state(true, true),
@@ -998,27 +1043,27 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
 
 #[test]
 fn observed_failures_require_complete_hook_evidence() {
-    let evidence =
-        json!({"exit":1,"report":{"complete":true,"passed":0,"failed":1,"errors":0,"timeouts":0}});
-    assert_eq!(classify_json("observed", &evidence), TestState::Failed);
+    let receipt = json!({"complete":true,"passed":0,"failed":1,"errors":0,"timeouts":0});
+    let job = job::JobOutcome::example(Some(1), false);
+    assert_eq!(classify("observed", &job, &receipt), TestState::Failed);
     for (field, value, expected) in [
         ("errors", json!(1), TestState::ExecutionError),
         ("complete", json!(false), TestState::ExecutionError),
         ("timeouts", json!(1), TestState::TimedOut),
         ("timeouts", Value::Null, TestState::ExecutionError),
     ] {
-        let mut changed = evidence.clone();
-        changed["report"][field] = value;
-        assert_eq!(classify_json("observed", &changed), expected);
+        let mut changed = receipt.clone();
+        changed[field] = value;
+        assert_eq!(classify("observed", &job, &changed), expected);
     }
 }
 
 #[test]
 fn jest_hook_kills_require_all_errors_to_be_attributed() {
-    let evidence = json!({"exit":1,"timedOut":false,"report":{"runner":"jest",
-        "complete":true,"passed":2,"failed":1,"errors":2,"testHookErrors":2,"timeouts":0}});
-    let outcome =
-        CommandEvidence::from_json(classify_json("observed", &evidence), evidence.clone());
+    let receipt = json!({"runner":"jest","complete":true,"passed":2,"failed":1,"errors":2,
+        "testHookErrors":2,"timeouts":0});
+    let job = || job::JobOutcome::example(Some(1), false);
+    let outcome = classified("observed", job(), receipt.clone());
     assert_eq!(outcome.state, TestState::Failed);
     assert!(outcome.can_continue_mutation());
     for (field, value) in [
@@ -1040,41 +1085,47 @@ fn jest_hook_kills_require_all_errors_to_be_attributed() {
         ("testHookErrors", json!(3)),
         ("timeouts", Value::Null),
     ] {
-        let mut changed = evidence.clone();
-        changed["report"][field] = value;
-        let outcome = CommandEvidence::from_json(classify_json("observed", &changed), changed);
+        let mut changed = receipt.clone();
+        changed[field] = value;
+        let outcome = classified("observed", job(), changed);
         assert_eq!(outcome.state, TestState::ExecutionError, "{field}");
         // The job itself was cleaned up, so later mutants still run.
         assert!(outcome.can_continue_mutation(), "{field}");
     }
-    for (field, value) in [
-        ("exit", Value::Null),
-        ("exit", json!(0)),
-        ("exit", json!(2)),
-        ("pipeError", json!("read failed")),
-        ("error", json!("wait failed")),
-        ("cleanupError", json!("child may remain")),
-    ] {
-        let mut changed = evidence.clone();
-        changed[field] = value;
+    let failures: JobChanges = &[
+        ("exit", |job| job.exit = None),
+        ("exit", |job| job.exit = Some(0)),
+        ("exit", |job| job.exit = Some(2)),
+        ("pipeError", |job| {
+            job.pipe_error = Some("read failed".into())
+        }),
+        ("error", |job| job.error = Some("wait failed".into())),
+        ("cleanupError", |job| {
+            job.cleanup_error = Some("child may remain".into())
+        }),
+    ];
+    for (field, failure) in failures {
+        let mut job = job();
+        failure(&mut job);
         assert_eq!(
-            classify_json("observed", &changed),
-            TestState::ExecutionError
+            classify("observed", &job, &receipt),
+            TestState::ExecutionError,
+            "{field}"
         );
     }
-    let mut missing = evidence.clone();
-    missing["report"]
-        .as_object_mut()
-        .unwrap()
-        .remove("testHookErrors");
+    let mut missing = receipt.clone();
+    missing.as_object_mut().unwrap().remove("testHookErrors");
     assert_eq!(
-        classify_json("observed", &missing),
+        classify("observed", &job(), &missing),
         TestState::ExecutionError
     );
-    assert_eq!(classify_json("node", &evidence), TestState::ExecutionError);
-    let mut timeout = evidence.clone();
-    timeout["report"]["timeouts"] = json!(1);
-    let outcome = CommandEvidence::from_json(classify_json("observed", &timeout), timeout);
+    assert_eq!(
+        classify("node", &job(), &receipt),
+        TestState::ExecutionError
+    );
+    let mut timeout = receipt;
+    timeout["timeouts"] = json!(1);
+    let outcome = classified("observed", job(), timeout);
     assert_eq!(outcome.state, TestState::TimedOut);
     assert!(!outcome.can_continue_mutation());
 }
@@ -1103,10 +1154,6 @@ fn proof_clock_before_epoch_is_a_controlled_error() {
 
 #[test]
 fn a_job_outcome_forces_its_state_in_one_order() {
-    let details = |cancelled: bool, timed_out: bool, cleanup: Option<&str>| {
-        json!({"cancelled":cancelled,"timedOut":timed_out,"error":null,"pipeError":null,
-            "cleanupError":cleanup})
-    };
     for (cancelled, timed_out, cleanup, expected) in [
         (true, true, Some("unconfirmed"), Some(TestState::Cancelled)),
         (false, true, Some("unconfirmed"), Some(TestState::TimedOut)),
@@ -1118,11 +1165,9 @@ fn a_job_outcome_forces_its_state_in_one_order() {
         ),
         (false, false, None, None),
     ] {
-        assert_eq!(
-            job_failure(&job::JobOutcome::take_from(&mut details(
-                cancelled, timed_out, cleanup
-            ))),
-            expected
-        );
+        let mut job = job::JobOutcome::example(None, timed_out);
+        job.cancelled = cancelled;
+        job.cleanup_error = cleanup.map(str::to_owned);
+        assert_eq!(job_failure(&job), expected);
     }
 }

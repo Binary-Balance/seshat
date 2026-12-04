@@ -2013,7 +2013,7 @@ mod tests {
 
     #[test]
     fn job_artifact_cleanup_preserves_other_jobs_and_failure_evidence() {
-        use super::super::CommandEvidence;
+        use super::super::{CommandEvidence, job::JobOutcome};
         use crate::assessment::TestState;
         let directory = OwnedDirectory::create(&std::env::temp_dir()).unwrap();
         let receipt = directory.0.join("job.json");
@@ -2044,8 +2044,13 @@ mod tests {
         for name in keep {
             fs::write(directory.0.join(name), "keep").unwrap();
         }
-        let details = json!({"report":{"complete":true},"diagnostic":"retained output"});
-        let mut outcome = CommandEvidence::from_json(TestState::Passed, details.clone());
+        let receipt_json = json!({"complete":true});
+        let evidence = |state| {
+            let mut job = JobOutcome::example(None, false);
+            job.diagnostic = Some("retained output".into());
+            CommandEvidence::example(state, job, receipt_json.clone())
+        };
+        let mut outcome = evidence(TestState::Passed);
         outcome.job.as_mut().unwrap().cleanup_error = Some("process exit unconfirmed".into());
         outcome.clear_job_artifacts(&receipt, Some(&observer));
         assert!(receipt.exists() && observer[0].exists() && sidecars[0].exists());
@@ -2053,7 +2058,7 @@ mod tests {
             outcome.job.as_ref().unwrap().cleanup_error.as_deref(),
             Some("process exit unconfirmed")
         );
-        let mut outcome = CommandEvidence::from_json(TestState::Passed, details.clone());
+        let mut outcome = evidence(TestState::Passed);
         outcome.clear_job_artifacts(&receipt, Some(&observer));
         outcome.clear_job_artifacts(&receipt, Some(&observer));
         assert!(
@@ -2065,10 +2070,10 @@ mod tests {
             assert!(directory.0.join(name).exists());
         }
         assert!(!outcome.cleanup_failed());
-        assert_eq!(outcome.receipt.as_ref(), Some(&details["report"]));
+        assert_eq!(outcome.receipt.as_ref(), Some(&receipt_json));
         assert_eq!(
             outcome.job.as_ref().unwrap().diagnostic.as_deref(),
-            details["diagnostic"].as_str()
+            Some("retained output")
         );
         // An unexpected directory makes unlink fail without deleting its contents.
         fs::create_dir(&receipt).unwrap();
@@ -2078,7 +2083,7 @@ mod tests {
             TestState::TimedOut,
             TestState::Cancelled,
         ] {
-            let mut outcome = CommandEvidence::from_json(state, details.clone());
+            let mut outcome = evidence(state);
             outcome.clear_job_artifacts(&receipt, None);
             let job = outcome.job.as_ref().unwrap();
             assert!(
@@ -2087,8 +2092,8 @@ mod tests {
                     .unwrap()
                     .contains("job artifacts")
             );
-            assert_eq!(outcome.receipt.as_ref(), Some(&details["report"]));
-            assert_eq!(job.diagnostic.as_deref(), details["diagnostic"].as_str());
+            assert_eq!(outcome.receipt.as_ref(), Some(&receipt_json));
+            assert_eq!(job.diagnostic.as_deref(), Some("retained output"));
             assert_eq!(
                 outcome.state,
                 if matches!(state, TestState::Passed | TestState::Failed) {

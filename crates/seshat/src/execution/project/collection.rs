@@ -6208,79 +6208,22 @@ mod tests {
         }
     }
 
-    // A mutant outcome with only what the mutation diagnostics read.
-    fn outcome(
-        id: usize,
-        verdict: Verdict,
-        execution_ms: Option<f64>,
-        tests: Vec<CommandEvidence>,
-    ) -> MutantOutcome {
-        let setups = tests
-            .into_iter()
-            .map(|evidence| MutantSetup {
-                name: "unit".into(),
-                tests: MutantTests::Ran {
-                    evidence: Box::new(evidence),
-                    selection: MutantSelection::Planned(selection::Selection::Full(String::new())),
-                    jobs: 1,
-                },
-                typecheck: None,
-            })
-            .collect();
-        let mutant = Mutant {
-            id,
-            source_index: 0,
-            local_id: 0,
-            path: "a.ts".into(),
-            offset: 0,
-            original: "<".into(),
-            replacement: "<=",
-            kind: MutantKind::Operator {
-                operator: MutationOperator::Comparison,
-                equivalence: None,
-            },
-            setups,
-            execution_ms,
-            preparation_error: None,
-            restoration_error: None,
-        };
-        MutantOutcome { mutant, verdict }
-    }
-
     #[test]
     fn timeout_diagnostics_retain_raw_and_counted_totals() {
         // The runner reported a test timeout; the job itself finished in time.
-        let test_timeout = || {
-            CommandEvidence::from_json(
-                TestState::TimedOut,
-                json!({"timedOut":false,"report":{"complete":true,"timeouts":1}}),
-            )
-        };
-        let job_timeout = CommandEvidence::from_json(TestState::TimedOut, json!({"timedOut":true}));
+        let test_timeout = || vec![MutantSetup::example(TestState::TimedOut, false, true)];
+        let job_timeout = vec![MutantSetup::example(TestState::TimedOut, true, false)];
         let outcomes = [
-            outcome(0, Verdict::CountedTimeout, None, vec![test_timeout()]),
-            outcome(1, Verdict::TimedOut, None, vec![test_timeout()]),
-            outcome(2, Verdict::TimedOut, None, vec![job_timeout]),
-            outcome(3, Verdict::ExecutionError, None, vec![test_timeout()]),
+            MutantOutcome::example(0, Verdict::CountedTimeout, test_timeout()),
+            MutantOutcome::example(1, Verdict::TimedOut, test_timeout()),
+            MutantOutcome::example(2, Verdict::TimedOut, job_timeout),
+            MutantOutcome::example(3, Verdict::ExecutionError, test_timeout()),
         ];
         let breakdown = UnresolvedBreakdown::of(&outcomes).json();
         assert_eq!(breakdown["timedOut"], 3);
         assert_eq!(breakdown["testTimedOut"], 2);
         assert_eq!(breakdown["countedTimeouts"], 1);
         assert_eq!(breakdown["executionError"], 1);
-    }
-
-    fn reported(report: Value) -> Check {
-        Check::Ran(Box::new(CommandEvidence {
-            state: TestState::Passed,
-            job: None,
-            browser_never_connected: false,
-            browser_retry: None,
-            source_error: None,
-            evidence_error: None,
-            receipt: Some(report),
-            details: json!({}),
-        }))
     }
 
     #[test]
@@ -6309,7 +6252,7 @@ mod tests {
             (None, "inactive", Some("node-version")),
         ] {
             let setups = [(); 3].map(|()| SetupCheck {
-                baseline: reported(json!({"node":node})),
+                baseline: Check::example(TestState::Passed, json!({"node":node})),
                 ..SetupCheck::not_run("", false)
             });
             let diagnostics = captured.diagnostics(&setups, None).json();
@@ -6332,7 +6275,7 @@ mod tests {
             .diagnostics(
                 &[
                     SetupCheck {
-                        coverage: reported(json!({"node":"24.21.0"})),
+                        coverage: Check::example(TestState::Passed, json!({"node":"24.21.0"})),
                         ..SetupCheck::not_run("", false)
                     },
                     SetupCheck::not_run("", false),
@@ -6555,9 +6498,9 @@ mod tests {
         );
 
         let outcomes = [
-            outcome(0, Verdict::Cancelled, Some(20.0), Vec::new()),
-            outcome(1, Verdict::NotRun, Some(5.0), Vec::new()),
-            outcome(2, Verdict::Killed, Some(10.0), Vec::new()),
+            MutantOutcome::example(0, Verdict::Cancelled, Vec::new()).with_execution_ms(20.0),
+            MutantOutcome::example(1, Verdict::NotRun, Vec::new()).with_execution_ms(5.0),
+            MutantOutcome::example(2, Verdict::Killed, Vec::new()).with_execution_ms(10.0),
         ];
         let diagnostics = MutationDiagnostics::of(&outcomes, 4, 100.0).json();
         assert_eq!(diagnostics["unresolvedBreakdown"]["cancelled"], 1);

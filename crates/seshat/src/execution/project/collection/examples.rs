@@ -174,6 +174,12 @@ impl MutantOutcome {
         self
     }
 
+    /// The same mutant, which took `ms` to execute.
+    pub fn with_execution_ms(mut self, ms: f64) -> Self {
+        self.mutant.execution_ms = Some(ms);
+        self
+    }
+
     /// The same mutant as an extreme mutant of function `name`.
     pub fn extreme(mut self, name: &str) -> Self {
         self.mutant.kind = MutantKind::Extreme {
@@ -196,7 +202,10 @@ impl MutantSetup {
         };
         let evidence = CommandEvidence {
             state,
-            job: Some(job::JobOutcome::example(job_timed_out)),
+            job: Some(job::JobOutcome::example(
+                (!job_timed_out).then_some(1),
+                job_timed_out,
+            )),
             browser_never_connected: false,
             browser_retry: None,
             source_error: None,
