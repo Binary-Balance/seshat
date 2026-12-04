@@ -207,6 +207,14 @@ pub struct BranchSite {
     pub outcomes: Vec<Option<Span>>,
 }
 
+// One outcome of a branch site, identified by the site's kind and start.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct IgnoredOutcome {
+    kind: &'static str,
+    start: u32,
+    index: usize,
+}
+
 #[test]
 fn load_evidence_requires_direct_uncaught_error_construction() {
     let source = "const emoji='🎸';\r\nif (true) throw new Error('module');\r\nfunction f(){throw new Error('function');}\ntry {throw new Error('caught');} catch {}\nthrow 'primitive';\nthrow new TypeError('unsupported');";
@@ -951,7 +959,7 @@ pub struct Analysis {
     coverage_suppressions: Vec<Value>,
     pub coverage_ignored_file: bool,
     coverage_ignored_ranges: Vec<Span>,
-    coverage_ignored_outcomes: BTreeSet<(&'static str, u32, usize)>,
+    coverage_ignored_outcomes: BTreeSet<IgnoredOutcome>,
     pub coverage_hint_errors: Vec<String>,
     pub coverage_statements: Vec<CoverageStatement>,
     cognitive: CognitiveTraversal,
@@ -2451,7 +2459,11 @@ impl Analysis {
                                     && target.end <= branch.span.end
                             });
                         if *outcome == Some(target) || subtree_outcome {
-                            ignored_outcomes.push((branch.kind, branch.span.start, index));
+                            ignored_outcomes.push(IgnoredOutcome {
+                                kind: branch.kind,
+                                start: branch.span.start,
+                                index,
+                            });
                             if let Some(owner) = self.owner(branch.span.start) {
                                 outcome_owners.insert(owner);
                             }
@@ -2465,11 +2477,11 @@ impl Analysis {
                 if let Some(statement) =
                     attached.filter(|span| self.coverage_facts.if_arms.contains_key(&span.start))
                 {
-                    self.coverage_ignored_outcomes.insert((
-                        "if",
-                        statement.start,
-                        usize::from(kind == "else"),
-                    ));
+                    self.coverage_ignored_outcomes.insert(IgnoredOutcome {
+                        kind: "if",
+                        start: statement.start,
+                        index: usize::from(kind == "else"),
+                    });
                 } else {
                     self.coverage_hint_errors.push(format!(
                         "coverage ignore {kind} has no matching if statement at {}",
@@ -2874,8 +2886,11 @@ impl Analysis {
     }
 
     pub fn coverage_outcome_ignored(&self, site: &BranchSite, index: usize) -> bool {
-        self.coverage_ignored_outcomes
-            .contains(&(site.kind, site.span.start, index))
+        self.coverage_ignored_outcomes.contains(&IgnoredOutcome {
+            kind: site.kind,
+            start: site.span.start,
+            index,
+        })
     }
 
     pub fn count(&self) -> usize {
@@ -4075,16 +4090,24 @@ fn trailing_coverage_hints_recover_across_parser_comments_only() {
             "{source}: {:?}",
             analysis.coverage_hint_errors
         );
-        assert!(analysis.coverage_ignored_outcomes.contains(&(
-            "if",
-            source.find("if(n)").unwrap() as u32,
-            0
-        )));
-        assert!(!analysis.coverage_ignored_outcomes.contains(&(
-            "if",
-            source.find("if(n)").unwrap() as u32,
-            1
-        )));
+        assert!(
+            analysis
+                .coverage_ignored_outcomes
+                .contains(&IgnoredOutcome {
+                    kind: "if",
+                    start: source.find("if(n)").unwrap() as u32,
+                    index: 0,
+                })
+        );
+        assert!(
+            !analysis
+                .coverage_ignored_outcomes
+                .contains(&IgnoredOutcome {
+                    kind: "if",
+                    start: source.find("if(n)").unwrap() as u32,
+                    index: 1,
+                })
+        );
     }
     let source = "function f(n) { return /* istanbul ignore next */; /* explanation */ } function g() { return 1; }";
     let analysis = Analysis::inspect("source.js", source).unwrap();
