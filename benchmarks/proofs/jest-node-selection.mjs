@@ -1,22 +1,28 @@
 // Compare selected and full mutant verdicts in disposable Jest/Expo and Node projects.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { nodeCommand, runProcess } from "./process.mjs";
+import {
+  removeAfterSuccess,
+  repo,
+  sanitize,
+  sha256,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  repo = resolve(here, "../..");
+const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
   options: {
     cli: { type: "string" },
@@ -25,14 +31,7 @@ const { values } = parseArgs({
     deps: { type: "string" },
   },
 });
-let cli = resolve(
-  values.cli ??
-    join(
-      repo,
-      "crates/seshat/target/debug",
-      process.platform === "win32" ? "seshat.exe" : "seshat",
-    ),
-);
+let cli = resolve(values.cli ?? targetBinary("seshat", "debug"));
 assert.ok(existsSync(cli), "build the CLI first or pass --cli");
 const runners = (values.runner ?? "node,jest").split(",");
 assert.ok(runners.every((runner) => ["node", "jest"].includes(runner)));
@@ -65,10 +64,7 @@ const valid = [
 ];
 const cases = (values.cases ?? valid.join(",")).split(",");
 assert.ok(cases.every((name) => valid.includes(name)));
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/jest-node-selection-"),
-);
+const work = workDirectory("jest-node-selection");
 // A long proof must keep using one binary even if another task rebuilds the CLI.
 const candidate = join(
   work,
@@ -86,8 +82,7 @@ const rows = (report) =>
   );
 const verdicts = (report) =>
   rows(report).map((row) => [row.phase, row.path, row.localId, row.verdict]);
-const normalize = (value) =>
-  JSON.parse(JSON.stringify(value).replaceAll(work, "<work>"));
+const normalize = (value) => sanitize(value, [[work, "<work>"]]);
 
 for (const runner of runners) {
   const project = join(work, `${runner} input 🎸`),
@@ -185,7 +180,7 @@ for (const runner of runners) {
         mutantTimeoutMinMs: 15000,
         typecheck: [
           nodeCommand,
-          join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+          typescriptCompiler,
           "--project",
           "tsconfig.json",
         ],
@@ -233,10 +228,7 @@ for (const runner of runners) {
       `${runner}/${name}: ${child.status}\n${child.stderr}\n${child.stdout}`,
     );
     const report = JSON.parse(child.stdout);
-    writeFileSync(
-      join(work, `${runner}-${name}.json`),
-      JSON.stringify(normalize(report), null, 2) + "\n",
-    );
+    writeEvidence(join(work, `${runner}-${name}.json`), normalize(report));
     runs.push({
       runner,
       name,
@@ -600,28 +592,20 @@ const portable = {
   node: process.version,
   platform: process.platform,
   arch: process.arch,
-  binarySha256: createHash("sha256").update(readFileSync(cli)).digest("hex"),
+  binarySha256: sha256(readFileSync(cli)),
   comparisons,
 };
-writeFileSync(
-  join(work, "result.json"),
-  JSON.stringify({ ...portable, runs }, null, 2) + "\n",
-);
+writeEvidence(join(work, "result.json"), { ...portable, runs });
 if (process.env.SESHAT_PROOF_OUTPUT)
-  writeFileSync(
-    process.env.SESHAT_PROOF_OUTPUT,
-    JSON.stringify(portable, null, 2) + "\n",
-  );
+  writeEvidence(process.env.SESHAT_PROOF_OUTPUT, portable);
 console.log(
   `Jest/Node whole-file selection: ${comparisons.length} cases; ${relative(repo, join(work, "result.json"))}`,
 );
-// Success keeps the result; the CLI copy, dependency copies and scratch are
-// large and reproducible. A failure exits before this and keeps everything.
-for (const path of [
+// The CLI copy is large and reproducible too.
+removeAfterSuccess([
   candidate,
   ...runners.flatMap((runner) => [
     join(work, `${runner} input 🎸`, "node_modules"),
     join(work, `${runner}-scratch`),
   ]),
-])
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+]);

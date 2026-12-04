@@ -1,15 +1,12 @@
 // Installed-command proof for the checked-in Jest/Expo fixture.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
-  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -19,9 +16,17 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { npmCommand } from "../../packaging/npm.mjs";
 import { nodeCommand, noRustProof, runProcess } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  removeAfterSuccess,
+  repo,
+  sanitize,
+  sha256,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
 const [npm, ...npmArgs] = npmCommand();
 const fixture = join(here, "fixtures/jest-expo");
 const sourceVersion = readFileSync(
@@ -105,8 +110,7 @@ assert.ok(
 );
 const wanted = new Set(requestedCases);
 
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/jest-expo-check-"));
+const work = workDirectory("jest-expo-check");
 const project = join(work, "input 🎸");
 const scratch = join(work, "scratch");
 mkdirSync(project);
@@ -119,8 +123,6 @@ const npmEnv = {
 };
 const rustProof = await noRustProof(repo);
 const portable = (path) => relative(repo, path) || ".";
-const sha256 = (path) =>
-  createHash("sha256").update(readFileSync(path)).digest("hex");
 const writeJson = (path, value) =>
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 
@@ -136,13 +138,11 @@ async function runCommand(command, args, cwd, expected = 0, extraEnv = {}) {
   return child;
 }
 
-function sanitize(value) {
-  return JSON.parse(
-    JSON.stringify(value)
-      .replaceAll(work, "<work>")
-      .replaceAll(project, "<project>"),
-  );
-}
+const withPlaceholders = (value) =>
+  sanitize(value, [
+    [work, "<work>"],
+    [project, "<project>"],
+  ]);
 
 function copyBaseProject(dependencyRoot) {
   mkdirSync(join(project, "src"), { recursive: true });
@@ -323,7 +323,7 @@ function assertUnchanged(expectedControl = null) {
       );
     }
   }
-  assert.deepEqual(readdirSync(scratch), [], "Seshat scratch was not cleaned");
+  assertScratchEmpty(scratch, "Seshat scratch was not cleaned");
 }
 
 function stableMutation(result) {
@@ -553,7 +553,10 @@ if (tarballArg) {
   );
   assert.ok(packageName, "npm did not install a native Seshat payload");
   cli = realpathSync(join(scope, packageName, "bin", executable));
-  cliEvidence = { source: "tarball", tarballSha256: sha256(tarball) };
+  cliEvidence = {
+    source: "tarball",
+    tarballSha256: sha256(readFileSync(tarball)),
+  };
 } else {
   cli = realpathSync(resolve(cliArg));
   assert.ok(statSync(cli).isFile(), "CLI executable is missing");
@@ -567,7 +570,11 @@ const expectedVersion = tarballArg
       .version
   : sourceVersion;
 assert.equal(version, `seshat ${expectedVersion}`);
-cliEvidence = { ...cliEvidence, version, binarySha256: sha256(cli) };
+cliEvidence = {
+  ...cliEvidence,
+  version,
+  binarySha256: sha256(readFileSync(cli)),
+};
 
 copyBaseProject(dependencyRoot);
 const configPath = join(project, "seshat.json");
@@ -583,9 +590,9 @@ const results = {
 };
 const resultPath = process.env.SESHAT_PROOF_OUTPUT;
 const save = () => {
-  const output = sanitize(results);
-  writeJson(join(work, "result.json"), output);
-  if (resultPath) writeJson(resultPath, output);
+  const output = withPlaceholders(results);
+  writeEvidence(join(work, "result.json"), output);
+  if (resultPath) writeEvidence(resultPath, output);
 };
 const shouldRun = (name) => wanted.has(name);
 
@@ -626,7 +633,7 @@ async function check(name, config, expected, control = null) {
       signal: execution.signal,
       stderr: execution.stderr,
     },
-    report: sanitize(report),
+    report: withPlaceholders(report),
   };
   save();
   if (expected.assert) expected.assert(report.result, report);
@@ -1075,13 +1082,10 @@ save();
 console.log(
   `Jest/Expo installed-command evidence: ${results.checks.completed} checks; ${join(work, "result.json")}`,
 );
-// Success keeps the result; dependency copies and scratch are large and
-// reproducible. A failure exits before this and keeps everything.
-for (const path of [
+removeAfterSuccess([
   join(project, "node_modules"),
   join(work, "fixture-install", "node_modules"),
   join(work, "cli-consumer", "node_modules"),
   join(work, "npm-cache"),
   scratch,
-])
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+]);

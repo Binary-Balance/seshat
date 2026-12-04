@@ -43,6 +43,7 @@ const report = {
       "vitest-browser-cost.mjs",
       "vitest-browser-cost-reporter.mjs",
       "vitest-browser-check.mjs",
+      "proof-support.mjs",
     ].map((name) => [
       name,
       createHash("sha256")

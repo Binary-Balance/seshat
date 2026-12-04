@@ -1,21 +1,25 @@
 // Compare whole-file selection with full mutation jobs in disposable Vitest projects.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { nodeCommand, runProcess } from "./process.mjs";
+import {
+  removeAfterSuccess,
+  repo,
+  sanitize,
+  sha256,
+  targetBinary,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { values } = parseArgs({
   options: {
     cli: { type: "string" },
@@ -23,17 +27,9 @@ const { values } = parseArgs({
     cases: { type: "string" },
   },
 });
-const cli = resolve(
-  values.cli ??
-    join(
-      repo,
-      "crates/seshat/target/release",
-      process.platform === "win32" ? "seshat.exe" : "seshat",
-    ),
-);
+const cli = resolve(values.cli ?? targetBinary("seshat"));
 assert.ok(existsSync(cli), "build the Seshat CLI first, or pass --cli PATH");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/test-selection-"));
+const work = workDirectory("test-selection");
 const project = join(work, "input 🎸");
 const scratch = join(work, "scratch");
 mkdirSync(project);
@@ -151,11 +147,10 @@ const dropAttribution = `import {spawnSync} from 'node:child_process';import {re
 const runs = [];
 const comparisons = [];
 const normalize = (value) =>
-  JSON.parse(
-    JSON.stringify(value)
-      .replaceAll(project, "<project>")
-      .replaceAll(work, "<work>"),
-  );
+  sanitize(value, [
+    [project, "<project>"],
+    [work, "<work>"],
+  ]);
 async function run(name, config, switching = false) {
   json("seshat.json", config);
   const invocation = [
@@ -181,10 +176,7 @@ async function run(name, config, switching = false) {
     `${name}: assessment did not reach mutations: ${report.result.error}`,
   );
   const evidence = normalize(report);
-  writeFileSync(
-    join(work, `${name}.json`),
-    JSON.stringify(evidence, null, 2) + "\n",
-  );
+  writeEvidence(join(work, `${name}.json`), evidence);
   runs.push({ name, status: child.status, report: evidence });
   return report;
 }
@@ -701,7 +693,7 @@ const summary = {
   vitest: JSON.parse(
     readFileSync(join(project, "node_modules/vitest/package.json"), "utf8"),
   ).version,
-  binarySha256: createHash("sha256").update(readFileSync(cli)).digest("hex"),
+  binarySha256: sha256(readFileSync(cli)),
   checks: [...requested],
   comparisons,
   runs,
@@ -712,21 +704,12 @@ const summary = {
     jobs: report.result.mutation?.jobsAttempted,
   })),
 };
-writeFileSync(
-  join(work, "result.json"),
-  JSON.stringify(summary, null, 2) + "\n",
-);
+writeEvidence(join(work, "result.json"), summary);
 if (process.env.SESHAT_PROOF_OUTPUT) {
   const { runs, timings, ...portable } = summary;
-  writeFileSync(
-    process.env.SESHAT_PROOF_OUTPUT,
-    JSON.stringify(portable, null, 2) + "\n",
-  );
+  writeEvidence(process.env.SESHAT_PROOF_OUTPUT, portable);
 }
 console.log(
   `Whole-file selection: ${requested.size} cases; ${relative(repo, join(work, "result.json"))}`,
 );
-// Success keeps the result; dependency copies and scratch are large and
-// reproducible. A failure exits before this and keeps everything.
-for (const path of [join(project, "node_modules"), scratch])
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+removeAfterSuccess([join(project, "node_modules"), scratch]);
