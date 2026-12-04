@@ -1,22 +1,22 @@
 // Disposable, real Node tests. Event files deliberately share only this proof's directory.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { alive } from "./liveness.mjs";
 import { killTree, until } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  consoleHelperBinary as consoleHelper,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  repo = resolve(here, "../..");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/parallel-"));
+const here = dirname(fileURLToPath(import.meta.url));
+const work = workDirectory("parallel");
 const candidate = process.env.SESHAT_PARALLEL_CLI === "1";
 const cancellationRepeats = Number(
   process.env.SESHAT_PARALLEL_CANCEL_REPEATS ??
@@ -26,22 +26,10 @@ assert.ok(
   Number.isSafeInteger(cancellationRepeats) && cancellationRepeats > 0,
   "SESHAT_PARALLEL_CANCEL_REPEATS must be a positive safe integer",
 );
-const executableSuffix = process.platform === "win32" ? ".exe" : "";
 const binary =
   candidate && process.env.SESHAT_CLI_BINARY
     ? resolve(process.env.SESHAT_CLI_BINARY)
-    : join(
-        repo,
-        "crates/seshat/target/release",
-        `${candidate ? "seshat" : "seshat-proofs"}${executableSuffix}`,
-      );
-const consoleHelper = resolve(
-  process.env.SESHAT_CONSOLE_HELPER_BINARY ??
-    join(
-      repo,
-      `crates/seshat/target/release/windows-console-helper${executableSuffix}`,
-    ),
-);
+    : targetBinary(candidate ? "seshat" : "seshat-proofs");
 const input = join(work, "input");
 mkdirSync(input);
 const source =
@@ -133,7 +121,7 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
     timeoutMs: 30000,
     typecheck: [
       process.execPath,
-      join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+      typescriptCompiler,
       "--ignoreConfig",
       "--strict",
       "--noEmit",
@@ -219,10 +207,7 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
           }
         : undefined,
     };
-    writeFileSync(
-      join(work, "result.json"),
-      JSON.stringify(results, null, 2) + "\n",
-    );
+    writeEvidence(join(work, "result.json"), results);
     try {
       if (candidate) {
         const snapshots = [
@@ -257,7 +242,7 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
         signal ? launched.expectedStatus : result.complete ? 0 : 2,
         stdout + stderr,
       );
-      assert.deepEqual(readdirSync(scratch), []);
+      assertScratchEmpty(scratch);
       for (const [name, bytes] of Object.entries(originals))
         assert.equal(readFileSync(join(input, name), "utf8"), bytes);
       const starts = observed.filter((e) => e.kind === "start");
@@ -491,6 +476,5 @@ for (const name of (
 const resultPath = process.env.SESHAT_PROOF_OUTPUT
   ? resolve(process.env.SESHAT_PROOF_OUTPUT)
   : join(work, "result.json");
-mkdirSync(dirname(resultPath), { recursive: true });
-writeFileSync(resultPath, JSON.stringify(results, null, 2) + "\n");
+writeEvidence(resultPath, results);
 console.log("Parallel evidence: " + resultPath);

@@ -1,13 +1,11 @@
 // Focused native Windows CLI proof. Package installation and publication are separate slices.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -16,9 +14,17 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import {
+  assertScratchEmpty,
+  repo,
+  sha256,
+  typescriptCompiler,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
+// Windows-only defaults: elsewhere the missing-binary checks below stop
+// the proof before it starts.
 const binary = resolve(
   process.env.SESHAT_CLI_BINARY ??
     join(repo, "crates/seshat/target/release/seshat.exe"),
@@ -77,7 +83,7 @@ const config = {
       timeoutMs: 30_000,
       typecheck: [
         process.execPath,
-        join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+        typescriptCompiler,
         "--ignoreConfig",
         "--strict",
         "--noEmit",
@@ -112,7 +118,7 @@ const evidence = {
   capturedAt: new Date().toISOString(),
   binary: {
     path: binary,
-    sha256: createHash("sha256").update(readFileSync(binary)).digest("hex"),
+    sha256: sha256(readFileSync(binary)),
     bytes: statSync(binary).size,
   },
   scenarios: {},
@@ -180,11 +186,7 @@ function scenarioConfig(scenario, timeoutMs) {
 }
 
 function assertProjectUnchanged() {
-  assert.deepEqual(
-    readdirSync(scratch),
-    [],
-    "captured scratch must be cleaned",
-  );
+  assertScratchEmpty(scratch, "captured scratch must be cleaned");
   for (const [relative, content] of Object.entries(originals)) {
     assert.equal(
       readFileSync(join(project, relative), "utf8"),
@@ -369,11 +371,7 @@ try {
   assert.equal(report.complete, true, JSON.stringify(report));
   assert.deepEqual(report.scope.files, ["src/subject.ts"]);
   assert.ok(report.result.jobsAttempted >= 3);
-  assert.deepEqual(
-    readdirSync(scratch),
-    [],
-    "captured scratch must be cleaned",
-  );
+  assertScratchEmpty(scratch, "captured scratch must be cleaned");
   for (const [relative, content] of Object.entries(originals)) {
     assert.equal(
       readFileSync(join(project, relative), "utf8"),
@@ -418,6 +416,6 @@ try {
   evidence.validation = { passed: false, error: String(error) };
   throw error;
 } finally {
-  writeFileSync(evidencePath, JSON.stringify(evidence, null, 2) + "\n");
+  writeEvidence(evidencePath, evidence);
   rmSync(work, { recursive: true, force: true });
 }
