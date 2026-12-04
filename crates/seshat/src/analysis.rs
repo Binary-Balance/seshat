@@ -7,7 +7,7 @@ use oxc_ast::{
     ast::{
         AccessorPropertyType, ArrowFunctionBody, BinaryExpression, ClassType, Comment, Declaration,
         ExportDefaultDeclarationKind, Expression, FormalParameters, FunctionBody, FunctionType,
-        JSXAttributeItem, JSXAttributeValue, JSXChild, MethodDefinitionKind,
+        JSXAttributeItem, JSXAttributeValue, JSXChild, MethodDefinitionKind, Program,
         PropertyDefinitionType, PropertyKind, Statement, TSType, TSTypeName, VariableDeclaration,
         VariableDeclarationKind,
     },
@@ -2333,74 +2333,7 @@ impl Analysis {
                 comment,
                 &last_coverage_hints,
             );
-            let span = comment.content_span();
-            let content = &source[span.start as usize..span.end as usize];
-            // TypeScript line directives start the comment; block directives use its last line.
-            let line = if comment.is_line() {
-                content
-                    .strip_prefix('/')
-                    .unwrap_or(content)
-                    .trim_start_matches(javascript_whitespace)
-            } else {
-                // Keep delimiters before whitespace to match TypeScript's directive prefix.
-                source[comment.span.start as usize..comment.span.end as usize]
-                    .split(['\r', '\n', '\u{2028}', '\u{2029}'])
-                    .next_back()
-                    .unwrap_or("")
-                    .trim_start_matches(javascript_whitespace)
-                    .trim_start_matches(['/', '*'])
-                    .trim_start_matches(javascript_whitespace)
-            };
-            let directive = [
-                ("@ts-ignore", Escape::Ignore),
-                ("@ts-expect-error", Escape::ExpectError),
-                ("@ts-nocheck", Escape::Nocheck),
-            ]
-            .into_iter()
-            .find(|(name, _)| {
-                if *name == "@ts-nocheck" {
-                    comment.is_line()
-                        && line
-                            .get(..name.len())
-                            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(name))
-                        && line.get(name.len()..).is_some_and(|rest| {
-                            rest.is_empty()
-                                || rest.starts_with(':')
-                                || rest.starts_with(javascript_whitespace)
-                        })
-                } else {
-                    line.starts_with(name)
-                }
-            });
-            if let Some((kind, escape)) = directive {
-                let first_code = parsed
-                    .program
-                    .directives
-                    .first()
-                    .map(GetSpan::span)
-                    .or_else(|| parsed.program.body.first().map(GetSpan::span));
-                let file_level = kind == "@ts-nocheck"
-                    && first_code.is_none_or(|span| comment.span.end <= span.start);
-                let owner = if file_level {
-                    None
-                } else if comment.is_leading() {
-                    let target = result
-                        .type_safety_facts
-                        .suppression_targets
-                        .get(&comment.attached_to)
-                        .copied()
-                        .unwrap_or(comment.attached_to);
-                    result
-                        .owner(target)
-                        .or_else(|| result.owner(comment.span.start))
-                } else {
-                    result.owner(comment.span.start)
-                };
-                result.suppressions.push(json!({"kind":kind,"start":comment.span.start,
-                    "end":comment.span.end,"owner":owner.map(|index| result.scopes[index].span.start),
-                    "fileLevel":file_level}));
-                result.count_escape(owner, escape);
-            }
+            result.record_typescript_directive(source, &parsed.program, comment);
         }
         result.cognitive_recursion();
         result.branch_end_ranges.sort_by_key(|range| range.start);
@@ -2735,6 +2668,81 @@ impl Analysis {
             "start":comment.span.start,"end":comment.span.end,
             "functions":attributed.iter().map(|&i| self.scopes[i].span.start).collect::<Vec<_>>(),
             "wholeFunction":provider == "istanbul" && (file_level || !affected.is_empty())}));
+    }
+
+    fn record_typescript_directive(
+        &mut self,
+        source: &str,
+        program: &Program<'_>,
+        comment: &Comment,
+    ) {
+        let span = comment.content_span();
+        let content = &source[span.start as usize..span.end as usize];
+        // TypeScript line directives start the comment; block directives use its last line.
+        let line = if comment.is_line() {
+            content
+                .strip_prefix('/')
+                .unwrap_or(content)
+                .trim_start_matches(javascript_whitespace)
+        } else {
+            // Keep delimiters before whitespace to match TypeScript's directive prefix.
+            source[comment.span.start as usize..comment.span.end as usize]
+                .split(['\r', '\n', '\u{2028}', '\u{2029}'])
+                .next_back()
+                .unwrap_or("")
+                .trim_start_matches(javascript_whitespace)
+                .trim_start_matches(['/', '*'])
+                .trim_start_matches(javascript_whitespace)
+        };
+        let directive = [
+            ("@ts-ignore", Escape::Ignore),
+            ("@ts-expect-error", Escape::ExpectError),
+            ("@ts-nocheck", Escape::Nocheck),
+        ]
+        .into_iter()
+        .find(|(name, _)| {
+            if *name == "@ts-nocheck" {
+                comment.is_line()
+                    && line
+                        .get(..name.len())
+                        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(name))
+                    && line.get(name.len()..).is_some_and(|rest| {
+                        rest.is_empty()
+                            || rest.starts_with(':')
+                            || rest.starts_with(javascript_whitespace)
+                    })
+            } else {
+                line.starts_with(name)
+            }
+        });
+        if let Some((kind, escape)) = directive {
+            let first_code = program
+                .directives
+                .first()
+                .map(GetSpan::span)
+                .or_else(|| program.body.first().map(GetSpan::span));
+            let file_level = kind == "@ts-nocheck"
+                && first_code.is_none_or(|span| comment.span.end <= span.start);
+            let owner = if file_level {
+                None
+            } else if comment.is_leading() {
+                let target = self
+                    .type_safety_facts
+                    .suppression_targets
+                    .get(&comment.attached_to)
+                    .copied()
+                    .unwrap_or(comment.attached_to);
+                self.owner(target)
+                    .or_else(|| self.owner(comment.span.start))
+            } else {
+                self.owner(comment.span.start)
+            };
+            self.suppressions
+                .push(json!({"kind":kind,"start":comment.span.start,
+                "end":comment.span.end,"owner":owner.map(|index| self.scopes[index].span.start),
+                "fileLevel":file_level}));
+            self.count_escape(owner, escape);
+        }
     }
 
     pub fn owner(&self, byte: u32) -> Option<usize> {
