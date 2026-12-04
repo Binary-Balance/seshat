@@ -22,9 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
       - name: Select the audited target set
         id: targets
         run: |
@@ -65,9 +63,7 @@ jobs:
         run: mkdir -p "work/registry-install/${SESHAT_TARGET}"
 
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
 
       - name: Check host runtime
         run: |

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/linux-x64-package.yml
+      - .github/actions/**
       - .node-version
       - .gitignore
       - .prettierignore
@@ -21,6 +22,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/linux-x64-package.yml
+      - .github/actions/**
       - .node-version
       - .gitignore
       - .prettierignore
@@ -57,16 +59,13 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
-      - name: Set up Rust
+          rust: true
+          components: rustfmt clippy
+      - name: Check Rust host
         run: |
-          set -euo pipefail
-          rustup toolchain install --no-self-update
-          rustup component add rustfmt clippy
-          rustc -vV
           test "$(rustc -vV | sed -n 's/^host: //p')" = x86_64-unknown-linux-gnu
       - name: Capture native preflight
         run: |
@@ -351,13 +350,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
-      - name: Set up Rust
-        run: |
-          rustup toolchain install --no-self-update
+          rust: true
       - name: Fetch locked dependencies
         run: |
           npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund

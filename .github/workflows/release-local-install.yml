@@ -24,9 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
       - name: Select the audited target set
         id: targets
         run: |
@@ -73,9 +71,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
       - name: Check host runtime
         run: |
           mkdir -p "work/release-local-install/${SESHAT_TARGET}"
@@ -162,9 +158,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Set up host Node.js for read-only staging
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version-file: .node-version
+        uses: ./.github/actions/setup-toolchains
       - name: Download and stage candidate archives
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/macos-package.yml
+      - .github/actions/**
       - .node-version
       - rust-toolchain.toml
       - crates/seshat/**
@@ -16,6 +17,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/macos-package.yml
+      - .github/actions/**
       - .node-version
       - rust-toolchain.toml
       - crates/seshat/**
@@ -62,14 +64,12 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
-      - name: Set up Rust
+          rust: true
+      - name: Check Rust host
         run: |
-          rustup toolchain install --no-self-update
-          rustc -vV
           test "$(rustc -vV | sed -n 's/^host: //p')" = "${SESHAT_TARGET}"
       - name: Capture native preflight
         run: |
@@ -269,13 +269,10 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
-      - name: Set up Rust
-        run: |
-          rustup toolchain install --no-self-update
+          rust: true
       - name: Fetch locked dependencies
         run: |
           npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund

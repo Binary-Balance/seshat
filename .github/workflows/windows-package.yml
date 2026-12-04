@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/windows-package.yml
+      - .github/actions/**
       - .node-version
       - rust-toolchain.toml
       - crates/seshat/Cargo.toml
@@ -53,6 +54,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/windows-package.yml
+      - .github/actions/**
       - .node-version
       - rust-toolchain.toml
       - crates/seshat/Cargo.toml
@@ -126,18 +128,15 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
+          rust: true
+          components: clippy
       - name: Set up x64 MSVC and Windows SDK
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
-      - name: Set up Rust
-        run: |
-          rustup toolchain install --no-self-update
-          rustup component add clippy
       - name: Check npm packing and checkout bytes
         run: |
           node packaging/runtime-notice-check.mjs
@@ -385,17 +384,14 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - name: Set up toolchains
+        uses: ./.github/actions/setup-toolchains
         with:
-          node-version-file: .node-version
+          rust: true
       - name: Set up x64 MSVC and Windows SDK
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
         with:
           arch: x64
-      - name: Set up Rust
-        run: |
-          rustup toolchain install --no-self-update
       - name: Fetch locked dependencies
         run: |
           npm ci --prefix benchmarks --ignore-scripts --no-audit --no-fund
