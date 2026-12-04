@@ -331,6 +331,147 @@ impl MutantOutcome {
     }
 }
 
+/// One mutation phase's result: the report's `mutation`, or the base of its
+/// `pseudoTesting`.
+struct MutationReport {
+    switching: bool,
+    complete: bool,
+    killed: usize,
+    survived: usize,
+    counted_timeouts: usize,
+    equivalent: usize,
+    compile_errors: usize,
+    /// Reported only while the phase is complete.
+    score: Option<f64>,
+    outcomes: Vec<MutantOutcome>,
+    jobs_attempted: usize,
+    execution_ms: f64,
+    workers_requested: usize,
+    workers_used: usize,
+    worker_baselines: Vec<WorkerCheck>,
+    worker_preparation_ms: f64,
+    mutation_wall_ms: f64,
+    worker_cleanup_ms: f64,
+    error: Option<String>,
+    /// Reported only when switching.
+    prepared_baselines: Vec<WorkerCheck>,
+    switch_preparation_ms: Option<f64>,
+    prepared_baseline_ms: Option<f64>,
+    /// The operator phase's counts; absent for extreme mutation.
+    operators: Option<OperatorSummary>,
+}
+
+struct OperatorSummary {
+    enabled: Vec<MutationOperator>,
+    counts: Vec<OperatorCount>,
+}
+
+impl MutationReport {
+    fn completed(&self) -> usize {
+        self.outcomes
+            .iter()
+            .filter(|outcome| outcome.mutant.execution_ms.is_some())
+            .count()
+    }
+
+    fn resolved(&self) -> usize {
+        self.killed + self.survived + self.counted_timeouts + self.equivalent + self.compile_errors
+    }
+
+    /// Every job the phase ran, including worker and prepared baselines.
+    fn jobs(&self) -> usize {
+        self.jobs_attempted + attempts(&self.worker_baselines) + attempts(&self.prepared_baselines)
+    }
+
+    fn json(self) -> Value {
+        let planned = self.outcomes.len();
+        let completed = self.completed();
+        let resolved = self.resolved();
+        let diagnostics = mutation_diagnostics(
+            &self.outcomes,
+            completed,
+            self.jobs_attempted,
+            self.mutation_wall_ms,
+        );
+        let stale_declarations = self
+            .outcomes
+            .iter()
+            .filter(|outcome| {
+                outcome.mutant.declared()
+                    && outcome.verdict.declaration_status() == assessment::DeclarationStatus::Stale
+            })
+            .count();
+        let restoration_error = self
+            .outcomes
+            .iter()
+            .find_map(|outcome| outcome.mutant.restoration_error.clone());
+        let mut result = json!({"strategy":if self.switching {"switch"} else {"replace"},
+            "complete":self.complete,"planned":planned,
+            "killed":self.killed,"survived":self.survived,"countedTimeouts":self.counted_timeouts,
+            "score":if self.complete {self.score} else {None},
+            "outcomes":self.outcomes.into_iter().map(MutantOutcome::json).collect::<Vec<_>>(),
+            "jobsAttempted":self.jobs_attempted,"executionMs":self.execution_ms,
+            "workersRequested":self.workers_requested,"workersUsed":self.workers_used,
+            "workerBaselineJobs":attempts(&self.worker_baselines),
+            "workerBaselines":self.worker_baselines.into_iter().map(WorkerCheck::json).collect::<Vec<_>>(),
+            "workerPreparationMs":self.worker_preparation_ms,"mutationWallMs":self.mutation_wall_ms,
+            "workerCleanupMs":self.worker_cleanup_ms,"completed":completed,
+            "notRun":planned-completed,"unresolved":planned-resolved,
+            "diagnostics":diagnostics,
+            "error":self.error,"restorationError":restoration_error});
+        if self.switching {
+            result["preparedBaselineJobs"] = json!(attempts(&self.prepared_baselines));
+            result["preparedBaselines"] = self
+                .prepared_baselines
+                .into_iter()
+                .map(WorkerCheck::json)
+                .collect();
+            result["switchPreparationMs"] = json!(self.switch_preparation_ms);
+            result["preparedBaselineMs"] = json!(self.prepared_baseline_ms);
+        }
+        if let Some(operators) = self.operators {
+            result["equivalent"] = json!(self.equivalent);
+            result["compileErrors"] = json!(self.compile_errors);
+            result["staleDeclarations"] = json!(stale_declarations);
+            result["enabledOperators"] = json!(operators.enabled);
+            result["perOperator"] = json!(
+                operators
+                    .counts
+                    .iter()
+                    .map(OperatorCount::json)
+                    .collect::<Vec<_>>()
+            );
+        }
+        result
+    }
+}
+
+// Jobs run for these checks, including browser retries.
+fn attempts(checks: &[WorkerCheck]) -> usize {
+    checks.iter().map(|check| check.evidence.attempts()).sum()
+}
+
+/// The report's `pseudoTesting`: the extreme phase and its findings for
+/// the functions it planned.
+struct PseudoTestingReport {
+    extreme: MutationReport,
+    pseudo_tested: usize,
+    checked: usize,
+    unknown: usize,
+}
+
+impl PseudoTestingReport {
+    fn json(self) -> Value {
+        let mut result = self.extreme.json();
+        // Extreme mutants find pseudo-tested functions; they are not scored.
+        result.as_object_mut().unwrap().remove("score");
+        result["pseudoTested"] = json!(self.pseudo_tested);
+        result["checked"] = json!(self.checked);
+        result["unknown"] = json!(self.unknown);
+        result
+    }
+}
+
 /// One operator's row of the report's `perOperator`.
 struct OperatorCount {
     operator: &'static str,
@@ -436,7 +577,6 @@ impl WorkerCheck {
 struct MutationPreparation {
     worker_baselines: Vec<WorkerCheck>,
     prepared_baselines: Vec<WorkerCheck>,
-    prepared_baseline_jobs: usize,
     prepared_baseline_ms: Option<f64>,
     switch_preparation_ms: Option<f64>,
     preparation_ms: f64,
@@ -571,8 +711,8 @@ struct Attribution {
 }
 
 struct MutationAssessment {
-    pseudo_testing: Value,
-    mutation: Value,
+    pseudo_testing: PseudoTestingReport,
+    mutation: MutationReport,
     complete: bool,
     jobs: u64,
 }
@@ -1298,7 +1438,8 @@ fn runner_concurrency(
 }
 
 impl CapturedProject {
-    fn diagnostics(&self, setups: &[SetupCheck], mutation: Option<&Value>) -> Value {
+    /// `workers_used` is absent when mutation was not requested.
+    fn diagnostics(&self, setups: &[SetupCheck], workers_used: Option<usize>) -> Value {
         let mut runner_versions = Vec::new();
         let mut concurrency = Vec::new();
         for (config, result) in self.config.setups.iter().zip(setups) {
@@ -1348,11 +1489,9 @@ impl CapturedProject {
                 coverage_report,
             ));
         }
-        let (effective, state) = mutation
-            .and_then(|value| value["workersUsed"].as_u64())
-            .map_or((Value::Null, "not-requested"), |workers| {
-                (json!(workers), "known")
-            });
+        let (effective, state) = workers_used.map_or((Value::Null, "not-requested"), |workers| {
+            (json!(workers), "known")
+        });
         json!({
             "runnerVersions":runner_versions,
             "concurrency":{
@@ -2349,7 +2488,6 @@ impl CapturedProject {
             Vec::new()
         };
         let mut prepared_baselines = Vec::new();
-        let mut prepared_baseline_jobs = 0;
         let mut prepared_baseline_ms = None;
         let mut worker_ready =
             ready && (!switching || plan.is_empty() || prepared_sources.is_some());
@@ -2390,7 +2528,6 @@ impl CapturedProject {
                 let (rows, ready) =
                     self.run_prepared_baselines(evidence, "primary", None, progress);
                 worker_ready &= ready;
-                prepared_baseline_jobs = rows.iter().map(|row| row.evidence.attempts()).sum();
                 prepared_baselines = rows;
                 prepared_baseline_ms =
                     Some(prepared_baseline_started.elapsed().as_secs_f64() * 1000.0);
@@ -2405,7 +2542,6 @@ impl CapturedProject {
         MutationPreparation {
             worker_baselines,
             prepared_baselines,
-            prepared_baseline_jobs,
             prepared_baseline_ms,
             switch_preparation_ms,
             preparation_ms,
@@ -2554,7 +2690,7 @@ impl CapturedProject {
         schedule: MutationSchedule,
         workers: &mut Workers,
         started: Instant,
-    ) -> (Value, bool) {
+    ) -> (MutationReport, bool) {
         let MutationContext {
             facts,
             baselines,
@@ -2570,7 +2706,6 @@ impl CapturedProject {
         let MutationPreparation {
             worker_baselines,
             prepared_baselines,
-            prepared_baseline_jobs,
             prepared_baseline_ms,
             switch_preparation_ms,
             preparation_ms,
@@ -2604,28 +2739,42 @@ impl CapturedProject {
             .zip(assessed.outcomes)
             .map(|(mutant, verdict)| MutantOutcome { mutant, verdict })
             .collect();
-        let stale_declarations = outcomes
-            .iter()
-            .filter(|outcome| {
-                outcome.mutant.declared()
-                    && outcome.verdict.declaration_status() == assessment::DeclarationStatus::Stale
-            })
-            .count();
-        let complete =
-            worker_ready && assessed.complete && run_error.is_none() && cancellation_signal() == 0;
-        let restoration_error = outcomes
-            .iter()
-            .find_map(|outcome| outcome.mutant.restoration_error.clone());
-        let completed = outcomes
-            .iter()
-            .filter(|outcome| outcome.mutant.execution_ms.is_some())
-            .count();
-        let resolved = assessed.killed
-            + assessed.survived
-            + assessed.counted_timeouts
-            + assessed.equivalent
-            + assessed.compile_errors;
-        let breakdown = UnresolvedBreakdown::of(&outcomes);
+        let operators = operators.then(|| OperatorSummary {
+            enabled: self.config.mutation_operators.clone(),
+            counts: operator_counts(facts, &outcomes),
+        });
+        let can_continue =
+            worker_ready && !stopped && run_error.is_none() && cancellation_signal() == 0;
+        let report = MutationReport {
+            switching,
+            complete: worker_ready
+                && assessed.complete
+                && run_error.is_none()
+                && cancellation_signal() == 0,
+            killed: assessed.killed,
+            survived: assessed.survived,
+            counted_timeouts: assessed.counted_timeouts,
+            equivalent: assessed.equivalent,
+            compile_errors: assessed.compile_errors,
+            score: assessed.score,
+            outcomes,
+            jobs_attempted,
+            execution_ms: started.elapsed().as_secs_f64() * 1000.0,
+            workers_requested: self.config.workers,
+            workers_used,
+            worker_baselines,
+            worker_preparation_ms: preparation_ms,
+            mutation_wall_ms: scheduling_ms,
+            worker_cleanup_ms: cleanup_ms,
+            error: run_error,
+            prepared_baselines,
+            switch_preparation_ms,
+            prepared_baseline_ms,
+            operators,
+        };
+        let completed = report.completed();
+        let resolved = report.resolved();
+        let breakdown = UnresolvedBreakdown::of(&report.outcomes);
         progress.phase(format_args!(
             "{label} finished: completed {}/{}, running 0, not run {}, resolved {}, unresolved {} (timed-out {}, execution-error {}, cancelled {}, not-run {}, unassessed {})",
             completed,
@@ -2645,44 +2794,7 @@ impl CapturedProject {
                 assessed.counted_timeouts
             ));
         }
-        let diagnostics = mutation_diagnostics(&outcomes, completed, jobs_attempted, scheduling_ms);
-        let per_operator = operators.then(|| operator_counts(facts, &outcomes));
-        let mut result = json!({"strategy":if switching {"switch"} else {"replace"},"complete":complete,"planned":planned,
-            "killed":assessed.killed,"survived":assessed.survived,"countedTimeouts":assessed.counted_timeouts,
-            "score":if complete {assessed.score} else {None},
-            "outcomes":outcomes.into_iter().map(MutantOutcome::json).collect::<Vec<_>>(),
-            "jobsAttempted":jobs_attempted,"executionMs":started.elapsed().as_secs_f64()*1000.0,
-            "workersRequested":self.config.workers,"workersUsed":workers_used,
-            "workerBaselineJobs":worker_baselines.iter().map(|row| row.evidence.attempts()).sum::<usize>(),
-            "workerBaselines":worker_baselines.into_iter().map(WorkerCheck::json).collect::<Vec<_>>(),
-            "workerPreparationMs":preparation_ms,"mutationWallMs":scheduling_ms,
-            "workerCleanupMs":cleanup_ms,"completed":completed,"notRun":planned-completed,"unresolved":planned-resolved,
-            "diagnostics":diagnostics,
-            "error":run_error,"restorationError":restoration_error});
-        if switching {
-            result["preparedBaselines"] = prepared_baselines
-                .into_iter()
-                .map(WorkerCheck::json)
-                .collect();
-            result["preparedBaselineJobs"] = json!(prepared_baseline_jobs);
-            result["switchPreparationMs"] = json!(switch_preparation_ms);
-            result["preparedBaselineMs"] = json!(prepared_baseline_ms);
-        }
-        if let Some(per_operator) = per_operator {
-            result["equivalent"] = json!(assessed.equivalent);
-            result["compileErrors"] = json!(assessed.compile_errors);
-            result["staleDeclarations"] = json!(stale_declarations);
-            result["enabledOperators"] = json!(self.config.mutation_operators);
-            result["perOperator"] = json!(
-                per_operator
-                    .iter()
-                    .map(OperatorCount::json)
-                    .collect::<Vec<_>>()
-            );
-        }
-        let can_continue =
-            worker_ready && !stopped && run_error.is_none() && cancellation_signal() == 0;
-        (result, can_continue)
+        (report, can_continue)
     }
 
     fn mutate(
@@ -2691,7 +2803,7 @@ impl CapturedProject {
         ready: bool,
         kind: MutationKind<'_>,
         workers: &mut Workers,
-    ) -> (Value, bool) {
+    ) -> (MutationReport, bool) {
         let started = Instant::now();
         let mut plan = self.plan_mutation(context.facts, kind);
         let mut preparation = self.prepare_mutation(context, &plan, ready, workers);
@@ -3044,24 +3156,23 @@ impl CapturedProject {
             progress,
             mutant_timeouts: &mutant_timeouts,
         };
-        let (mut measured, can_continue) = self.mutate(
+        let (mut extreme, can_continue) = self.mutate(
             &context,
             ready,
             MutationKind::Extreme { sources },
             &mut workers,
         );
         let operator_ready = ready && can_continue;
-        let extreme_execution_complete = measured["complete"] == true;
-        commands_run += measured["jobsAttempted"].as_u64().unwrap();
-        commands_run += measured["workerBaselineJobs"].as_u64().unwrap();
-        for outcome in measured["outcomes"].as_array().unwrap() {
-            let source = sources
-                .iter_mut()
-                .find(|source| source.path == outcome["path"])
-                .unwrap();
-            let function = &mut source.result.as_mut().unwrap().functions
-                [outcome["localId"].as_u64().unwrap() as usize];
-            function.pseudo_test = Some(match outcome["pseudoTested"].as_bool() {
+        let extreme_execution_complete = extreme.complete;
+        commands_run += extreme.jobs() as u64;
+        for outcome in &extreme.outcomes {
+            let mutant = &outcome.mutant;
+            let function = &mut sources[mutant.source_index]
+                .result
+                .as_mut()
+                .unwrap()
+                .functions[mutant.local_id];
+            function.pseudo_test = Some(match outcome.pseudo_tested() {
                 Some(true) => PseudoTest::PseudoTested,
                 Some(false) => PseudoTest::Checked,
                 None => PseudoTest::Unknown,
@@ -3082,38 +3193,33 @@ impl CapturedProject {
                 _ => {}
             }
         }
-        measured.as_object_mut().unwrap().remove("score");
-        measured["pseudoTested"] = json!(pseudo_tested);
-        measured["checked"] = json!(checked);
-        measured["unknown"] = json!(unknown);
         if unknown > 0 {
-            measured["complete"] = json!(false);
+            extreme.complete = false;
         }
-        complete &= measured["complete"] == true;
-        let pseudo_testing = measured;
-        let (mut measured, _) = self.mutate(
+        complete &= extreme.complete;
+        let pseudo_testing = PseudoTestingReport {
+            extreme,
+            pseudo_tested,
+            checked,
+            unknown,
+        };
+        let (mut mutation, _) = self.mutate(
             &context,
             operator_ready,
             MutationKind::Operators { switching },
             &mut workers,
         );
         if !extreme_execution_complete {
-            measured["complete"] = json!(false);
-            measured["score"] = Value::Null;
+            mutation.complete = false;
         }
-        complete &= measured["complete"] == true;
-        commands_run += measured["jobsAttempted"].as_u64().unwrap();
-        commands_run += measured["workerBaselineJobs"].as_u64().unwrap();
-        commands_run += measured["preparedBaselineJobs"].as_u64().unwrap_or(0);
-        for outcome in measured["outcomes"].as_array().unwrap() {
-            if outcome["equivalence"].is_null() {
+        complete &= mutation.complete;
+        commands_run += mutation.jobs() as u64;
+        for outcome in &mutation.outcomes {
+            let mutant = &outcome.mutant;
+            if !mutant.declared() {
                 continue;
             }
-            let source = sources
-                .iter_mut()
-                .find(|source| source.path == outcome["path"])
-                .unwrap();
-            for declaration in source
+            for declaration in sources[mutant.source_index]
                 .result
                 .as_mut()
                 .unwrap()
@@ -3121,31 +3227,32 @@ impl CapturedProject {
                 .as_array_mut()
                 .unwrap()
             {
-                if declaration["localId"] == outcome["localId"] {
-                    declaration["status"] = outcome["equivalence"]["status"].clone();
+                if declaration["localId"] == mutant.local_id {
+                    declaration["status"] = json!(outcome.verdict.declaration_status().label());
                 }
             }
         }
-        let mutation = measured;
         // Report a limit only for setups where a mutant job ran under it.
         for (index, (setup, config)) in setups.iter_mut().zip(&self.config.setups).enumerate() {
-            let jobs: Vec<_> = [&pseudo_testing, &mutation]
-                .into_iter()
-                .flat_map(|phase| phase["outcomes"].as_array().unwrap())
-                .map(|outcome| &outcome["setups"][index])
+            let jobs: Vec<_> = pseudo_testing
+                .extreme
+                .outcomes
+                .iter()
+                .chain(&mutation.outcomes)
+                .map(|outcome| &outcome.mutant.setups[index])
                 .collect();
             if jobs
                 .iter()
-                .any(|job| job["jobsAttempted"].as_u64().is_some_and(|count| count > 0))
+                .any(|job| job.jobs_attempted().is_some_and(|count| count > 0))
             {
                 setup.mutant_timeout_ms = Some(mutant_timeouts[index].min(config.timeout_ms));
             }
             // Tell opted-in users which timeoutMs would let these deadlines count.
             if self.config.count_timeouts_as_killed
                 && mutant_timeouts[index] > config.timeout_ms
-                && jobs
-                    .iter()
-                    .any(|job| job["timedOut"] == true && job["browserConnected"] != false)
+                && jobs.iter().filter_map(|job| job.tests()).any(|tests| {
+                    tests.job_timed_out() == Some(true) && !tests.browser_never_connected
+                })
             {
                 setup.uncapped_mutant_timeout_ms = Some(mutant_timeouts[index]);
             }
@@ -3221,7 +3328,7 @@ impl CapturedProject {
         complete = attribution.complete;
         timings["attributionMs"] = json!(attribution.ms);
         let mut commands_run = checks.jobs;
-        let phases = if mutate {
+        let mut phases = if mutate {
             let phases = self.assess_mutations(
                 &facts,
                 &mut attribution.sources,
@@ -3236,31 +3343,30 @@ impl CapturedProject {
         } else {
             None
         };
-        let mutation = phases.as_ref().map(|phases| &phases.mutation);
-        let diagnostics = self.diagnostics(&checks.setups, mutation);
+        let workers_used = phases.as_ref().map(|phases| phases.mutation.workers_used);
+        let diagnostics = self.diagnostics(&checks.setups, workers_used);
         let mut result = json!({"phase":match mode { AssessmentMode::Check=>"check",AssessmentMode::Crap=>"crap",AssessmentMode::Mutate=>"mutate" },"complete":complete,"jobsAttempted":commands_run,
             "sources":attribution.sources.iter().map(SourceAttribution::json).collect::<Vec<_>>(),
             "setups":checks.setups.into_iter().map(SetupCheck::json).collect::<Vec<_>>(),"phaseTimings":timings,
             "diagnostics":diagnostics,"executionMs":started.elapsed().as_secs_f64()*1000.0});
-        if let Some(phases) = phases {
-            result["mutation"] = phases.mutation;
-            result["pseudoTesting"] = phases.pseudo_testing;
-        }
         progress.phase(format_args!("cleanup"));
         let cleanup_started = Instant::now();
         for directory in [evidence, self.directory] {
             if let Err(error) = directory.close() {
                 result["complete"] = json!(false);
                 result["cleanupError"] = json!(error);
-                if mutate {
-                    result["mutation"]["complete"] = json!(false);
-                    result["mutation"]["score"] = Value::Null;
-                    result["pseudoTesting"]["complete"] = json!(false);
+                if let Some(phases) = &mut phases {
+                    phases.mutation.complete = false;
+                    phases.pseudo_testing.extreme.complete = false;
                 }
             }
         }
         result["phaseTimings"]["cleanupMs"] =
             json!(cleanup_started.elapsed().as_secs_f64() * 1000.0);
+        if let Some(phases) = phases {
+            result["mutation"] = phases.mutation.json();
+            result["pseudoTesting"] = phases.pseudo_testing.json();
+        }
         progress.phase(format_args!(
             "assessment finished: complete={}",
             result["complete"]
@@ -4004,6 +4110,7 @@ mod tests {
             MutationKind::Operators { switching: false },
             &mut workers,
         );
+        let result = result.json();
         assert_eq!(result["planned"], 5);
         assert_eq!(result["jobsAttempted"], 0);
         assert_eq!(
