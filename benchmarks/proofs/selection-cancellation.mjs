@@ -1,35 +1,30 @@
 // Cancel a real selected Node job and prove its descendant and scratch are removed.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { alive } from "./liveness.mjs";
 import { nodeCommand } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  repo,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  repo = resolve(here, "../..");
-const cli = resolve(
-  process.argv[2] ?? join(repo, "crates/seshat/target/debug/seshat"),
-);
+const here = dirname(fileURLToPath(import.meta.url));
+const cli = resolve(process.argv[2] ?? targetBinary("seshat", "debug"));
 assert.notEqual(
   process.platform,
   "win32",
   "use the Windows console cancellation proofs on Windows",
 );
 assert.ok(existsSync(cli), "build CLI first");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/selection-cancellation-"),
-);
+const work = workDirectory("selection-cancellation");
 const results = [];
 for (const signal of ["SIGINT", "SIGTERM"])
   for (const selection of [false, true]) {
@@ -114,7 +109,7 @@ test('cancellable body',async()=>{
             mutantTimeoutMinMs: 30000,
             typecheck: [
               nodeCommand,
-              join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+              typescriptCompiler,
               "--project",
               "tsconfig.json",
             ],
@@ -193,7 +188,7 @@ test('cancellable body',async()=>{
         false,
         "descendant survived",
       );
-      assert.deepEqual(readdirSync(scratch), [], "scratch retained");
+      assertScratchEmpty(scratch, "scratch retained");
       assert.equal(
         readFileSync(join(project, "target.ts"), "utf8"),
         source,
@@ -222,12 +217,6 @@ const report = {
   arch: process.arch,
   results,
 };
-writeFileSync(
-  join(work, "result.json"),
-  JSON.stringify(report, null, 2) + "\n",
-);
+writeEvidence(join(work, "result.json"), report);
 if (process.env.SESHAT_PROOF_OUTPUT)
-  writeFileSync(
-    process.env.SESHAT_PROOF_OUTPUT,
-    JSON.stringify(report, null, 2) + "\n",
-  );
+  writeEvidence(process.env.SESHAT_PROOF_OUTPUT, report);

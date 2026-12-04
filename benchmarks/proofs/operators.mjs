@@ -1,24 +1,24 @@
 // Operator semantics and real CLI assessments on disposable, self-contained fixtures.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import ts from "../node_modules/typescript/lib/typescript.js";
-import { cliBinary as binary, proofBinary as proof } from "./proof-support.mjs";
+import {
+  assertScratchEmpty,
+  cliBinary as binary,
+  proofBinary as proof,
+  repo,
+  sha256,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/operators-"));
+const work = workDirectory("operators");
 const project = join(work, "input");
 const scratch = join(work, "scratch");
 mkdirSync(project);
@@ -261,7 +261,7 @@ const config = {
       timeoutMs: 10000,
       typecheck: [
         process.execPath,
-        join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+        typescriptCompiler,
         "--ignoreConfig",
         "--strict",
         "--noEmit",
@@ -373,7 +373,7 @@ function assess(name, operators, switching = false, workers = 1) {
     9,
     "operator selection does not disable extreme mutation",
   );
-  assert.deepEqual(readdirSync(scratch), []);
+  assertScratchEmpty(scratch);
   for (const [path, source] of Object.entries(originals))
     assert.equal(readFileSync(join(project, path), "utf8"), source);
   reports.push({ name, ...result });
@@ -487,7 +487,8 @@ const output = resolve(
   process.env.SESHAT_PROOF_OUTPUT ?? join(work, "operators.json"),
 );
 // Source identities and all execution paths in retained evidence must be portable.
-const portable = JSON.stringify(
+writeEvidence(
+  output,
   {
     environment: {
       node: process.version,
@@ -496,20 +497,13 @@ const portable = JSON.stringify(
     },
     typescriptVersion: ts.version,
     binaries: {
-      cliSha256: createHash("sha256")
-        .update(readFileSync(binary))
-        .digest("hex"),
-      proofSha256: createHash("sha256")
-        .update(readFileSync(proof))
-        .digest("hex"),
+      cliSha256: sha256(readFileSync(binary)),
+      proofSha256: sha256(readFileSync(proof)),
     },
     semanticCases: cases.length,
     semanticMutants,
     fixtureHashes: Object.fromEntries(
-      Object.entries(originals).map(([path, source]) => [
-        path,
-        createHash("sha256").update(source).digest("hex"),
-      ]),
+      Object.entries(originals).map(([path, source]) => [path, sha256(source)]),
     ),
     equivalentMutants: {
       logical: { count: 1, planned: 3 },
@@ -524,15 +518,9 @@ const portable = JSON.stringify(
     statementProof,
     optionalProof,
   },
-  (_, value) =>
-    typeof value === "string"
-      ? value
-          .replaceAll(work, "<work>")
-          .replaceAll(repo, "<repo>")
-          .replaceAll(work.replaceAll("\\", "/"), "<work>")
-          .replaceAll(repo.replaceAll("\\", "/"), "<repo>")
-      : value,
-  2,
+  [
+    [work, "<work>"],
+    [repo, "<repo>"],
+  ],
 );
-writeFileSync(output, portable + "\n");
 console.log(`Operator evidence: ${output}`);

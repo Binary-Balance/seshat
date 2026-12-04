@@ -2,29 +2,24 @@
 // With countTimeoutsAsKilled, a clean deadline at the mutant limit counts.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import {
+  assertScratchEmpty,
+  repo,
+  targetBinary,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { values } = parseArgs({ options: { cli: { type: "string" } } });
 const binary = resolve(
   values.cli ??
     process.env.SESHAT_CLI_BINARY ??
-    join(
-      repo,
-      `crates/seshat/target/debug/seshat${process.platform === "win32" ? ".exe" : ""}`,
-    ),
+    targetBinary("seshat", "debug"),
 );
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/job-deadlines-"));
+const work = workDirectory("job-deadlines");
 const project = join(work, "input"),
   scratch = join(work, "scratch");
 mkdirSync(project);
@@ -142,7 +137,7 @@ for (const counted of [false, true]) {
           null,
           "unresolved extreme mutants withhold the overall score",
         );
-      assert.deepEqual(readdirSync(scratch), []);
+      assertScratchEmpty(scratch);
       for (const [path, source] of Object.entries(inputs))
         assert.equal(readFileSync(join(project, path), "utf8"), source);
       results.push({ counted, workers, switching, report });
@@ -152,10 +147,7 @@ for (const counted of [false, true]) {
     }
   }
 }
-writeFileSync(
-  join(work, "result.json"),
-  JSON.stringify(results, null, 2).replaceAll(work, "<work>") + "\n",
-);
+writeEvidence(join(work, "result.json"), results, [[work, "<work>"]]);
 console.log(
   `Job deadline continuation passed. Results: ${relative(repo, join(work, "result.json"))}`,
 );

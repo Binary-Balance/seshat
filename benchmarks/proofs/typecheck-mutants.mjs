@@ -2,25 +2,24 @@
 // mutants as compile-error; without it they keep their runtime verdicts.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import {
+  repo,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { values } = parseArgs({ options: { cli: { type: "string" } } });
 const binary = resolve(
   values.cli ??
     process.env.SESHAT_CLI_BINARY ??
-    join(
-      repo,
-      `crates/seshat/target/debug/seshat${process.platform === "win32" ? ".exe" : ""}`,
-    ),
+    targetBinary("seshat", "debug"),
 );
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/typecheck-mutants-"),
-);
+const work = workDirectory("typecheck-mutants");
 const project = join(work, "input"),
   scratch = join(work, "scratch");
 mkdirSync(project);
@@ -78,7 +77,7 @@ for (const typecheckMutants of [false, true]) {
         typecheckMutants,
         typecheck: [
           process.execPath,
-          join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+          typescriptCompiler,
           "--project",
           "tsconfig.json",
         ],
@@ -143,10 +142,7 @@ for (const typecheckMutants of [false, true]) {
     `typecheckMutants=${typecheckMutants}: ${JSON.stringify(verdicts)}`,
   );
 }
-writeFileSync(
-  join(work, "result.json"),
-  JSON.stringify(results, null, 2) + "\n",
-);
+writeEvidence(join(work, "result.json"), results);
 console.log(
   `Typecheck mutant proof passed. Results: ${relative(repo, join(work, "result.json"))}`,
 );

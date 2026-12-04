@@ -3,25 +3,26 @@ import assert from "node:assert/strict";
 import {
   appendFileSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  readdirSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import {
+  assertScratchEmpty,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/switching-"));
+const work = workDirectory("switching");
 const project = join(work, "input");
 const scratch = join(work, "scratch");
 const events = join(work, "events.jsonl");
 const binary = resolve(
-  process.env.SESHAT_SWITCHING_BINARY ??
-    join(repo, "crates/seshat/target/debug/seshat"),
+  process.env.SESHAT_SWITCHING_BINARY ?? targetBinary("seshat", "debug"),
 );
 mkdirSync(join(project, "src"), { recursive: true });
 mkdirSync(join(project, "tests"));
@@ -80,7 +81,7 @@ const setup = (testFile) => ({
   timeoutMs: testFile === "tests/prepared-timeout.mjs" ? 2000 : 10000,
   typecheck: [
     process.execPath,
-    join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+    typescriptCompiler,
     "--project",
     "tsconfig.json",
   ],
@@ -148,9 +149,8 @@ function run(
     report.complete === true ? 0 : 2,
     child.stdout + child.stderr,
   );
-  assert.deepEqual(
-    readdirSync(scratch),
-    [],
+  assertScratchEmpty(
+    scratch,
     `${name}: captured directories must be cleaned up`,
   );
   for (const [path, source] of Object.entries(originals)) {
@@ -290,7 +290,7 @@ assert.match(
   JSON.parse(rejected.stdout).result.error,
   /only available for check or mutate/,
 );
-assert.deepEqual(readdirSync(scratch), []);
+assertScratchEmpty(scratch);
 console.log(
   `Switching checks passed: replace/switch verdicts at workers 1 and 2, global IDs, prepared baselines, failure/timeout handling, rejection and cleanup. Evidence: ${work}`,
 );

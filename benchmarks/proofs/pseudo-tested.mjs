@@ -1,25 +1,20 @@
 // Real Node coverage and tests; all application inputs are disposable.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import {
+  assertScratchEmpty,
+  cliBinary as binary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const binary =
-  process.env.SESHAT_CLI_BINARY ??
-  join(repo, "crates/seshat/target/release/seshat");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/pseudo-tested-"));
+const work = workDirectory("pseudo-tested");
 const input = join(work, "input"),
   scratch = join(work, "scratch");
 mkdirSync(input);
@@ -70,7 +65,7 @@ const setup = {
   timeoutMs: 15000,
   typecheck: [
     process.execPath,
-    join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+    typescriptCompiler,
     "--ignoreConfig",
     "--strict",
     "--noEmit",
@@ -114,7 +109,7 @@ function run(name, command = "check", change = () => {}, flags = []) {
     report.complete ? 0 : 2,
     child.stdout + child.stderr,
   );
-  assert.deepEqual(readdirSync(scratch), []);
+  assertScratchEmpty(scratch);
   assert.equal(readFileSync(join(input, "subject.ts"), "utf8"), source);
   results[name] = report;
   console.log(
@@ -312,7 +307,7 @@ if (process.platform !== "win32") {
       null,
     );
     assert.equal(report.result.mutation.jobsAttempted, 0);
-    assert.deepEqual(readdirSync(scratch), []);
+    assertScratchEmpty(scratch);
     assert.equal(readFileSync(join(input, "subject.ts"), "utf8"), source);
     results.cancellation = report;
     console.log(
@@ -324,9 +319,9 @@ if (process.platform !== "win32") {
   }
 }
 
-writeFileSync(
+writeEvidence(
   process.env.SESHAT_PROOF_OUTPUT ?? join(work, "result.json"),
-  JSON.stringify(results, null, 2) + "\n",
+  results,
 );
 console.log(
   `Pseudo-testing proof passed: ${Object.keys(results).length} scenarios.`,
