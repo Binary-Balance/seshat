@@ -467,7 +467,7 @@ struct CognitiveTraversal {
     stack: Vec<CognitiveContext>,
     parameter_decorators: BTreeMap<u32, CognitiveContext>,
     initializers: Vec<PendingInitializer>,
-    bodies: BTreeSet<(u32, u32)>,
+    bodies: BTreeSet<Span>,
     else_ifs: BTreeSet<u32>,
     logical_children: BTreeSet<u32>,
 }
@@ -491,7 +491,7 @@ impl CognitiveTraversal {
                 depth: 0,
             };
         }
-        if self.bodies.remove(&(span.start, span.end)) {
+        if self.bodies.remove(&span) {
             self.context.depth += 1;
         }
         if let AstKind::Function(f) = node
@@ -786,7 +786,7 @@ struct IfArms {
 #[derive(Default)]
 struct CoverageFacts {
     targets: BTreeMap<u32, CoverageTarget>,
-    next_targets: BTreeSet<(u32, u32)>,
+    next_targets: BTreeSet<Span>,
     method_functions: BTreeSet<u32>,
     hoisted_values: BTreeSet<u32>,
     expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
@@ -883,8 +883,7 @@ impl CoverageFacts {
             }
         };
         if subtree_target {
-            self.next_targets
-                .insert((node.span().start, node.span().end));
+            self.next_targets.insert(node.span());
         }
         if coverage_target {
             self.targets
@@ -1545,9 +1544,7 @@ impl Analysis {
             _ => None,
         };
         if let Some(statement) = required_statement {
-            self.coverage_facts
-                .next_targets
-                .insert((node.span().start, node.span().end));
+            self.coverage_facts.next_targets.insert(node.span());
             self.coverage_statements.push(statement);
         }
     }
@@ -2176,9 +2173,7 @@ impl Analysis {
             increment = 1 + self.cognitive.context.depth;
         }
         self.scopes[owner].cognitive_complexity += increment;
-        self.cognitive
-            .bodies
-            .extend(bodies.into_iter().map(|body| (body.start, body.end)));
+        self.cognitive.bodies.extend(bodies);
     }
 
     fn cognitive_recursion(&mut self) {
@@ -2322,7 +2317,7 @@ impl Analysis {
                 ) {
                     // Erased wrappers merge their leading comments onto one runtime node.
                     let target = result.coverage_runtime_target(target);
-                    last_coverage_hints.insert((target.start, target.end), comment.span.start);
+                    last_coverage_hints.insert(target, comment.span.start);
                 }
             }
         }
@@ -2375,7 +2370,7 @@ impl Analysis {
         source: &str,
         comments: &[Comment],
         comment: &Comment,
-        last_hints: &BTreeMap<(u32, u32), u32>,
+        last_hints: &BTreeMap<Span, u32>,
     ) {
         let span = comment.content_span();
         let Some((provider, kind)) = coverage_hint(&source[span.start as usize..span.end as usize])
@@ -2395,7 +2390,7 @@ impl Analysis {
             .flatten();
         let is_last = attached.is_none_or(|target| {
             let target = self.coverage_runtime_target(target);
-            last_hints.get(&(target.start, target.end)) == Some(&comment.span.start)
+            last_hints.get(&target) == Some(&comment.span.start)
         });
         let effective_istanbul =
             provider == "istanbul" && (file_level || (!self.coverage_ignored_file && is_last));
@@ -2434,11 +2429,10 @@ impl Analysis {
         });
         let runtime_target = target.map(|target| self.coverage_runtime_target(target));
         let visitor_target = !rewritten_value
-            && [target, runtime_target].into_iter().flatten().any(|span| {
-                self.coverage_facts
-                    .next_targets
-                    .contains(&(span.start, span.end))
-            });
+            && [target, runtime_target]
+                .into_iter()
+                .flatten()
+                .any(|span| self.coverage_facts.next_targets.contains(&span));
         let ignores_subtree =
             file_level || matches!(kind, "if" | "else") || (kind == "next" && visitor_target);
         let mut ignored_outcomes = Vec::new();
