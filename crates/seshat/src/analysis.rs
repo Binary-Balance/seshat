@@ -2343,97 +2343,8 @@ impl Analysis {
                 result.scopes[i].complexity += 1;
             }
         }
-        let mut operators = std::mem::take(&mut result.operators);
-        operators.retain(|site| {
-            let eligible = !source_type.is_typescript_definition()
-                && !result
-                    .operator_facts
-                    .non_runtime
-                    .iter()
-                    .any(|range| range.start <= site.span.start && site.span.end <= range.end)
-                && !(site.kind == MutationOperator::Arithmetic
-                    && result.operator_facts.string_operands.contains(&site.span))
-                && (site.kind != MutationOperator::Statement
-                    || (result
-                        .statement_owner(site.span.start)
-                        .is_some_and(|owner| {
-                            let scope = &result.scopes[owner];
-                            !scope.implicit
-                                && !result
-                                    .operator_facts
-                                    .statement_excluded_functions
-                                    .contains(&scope.span.start)
-                        })
-                        && !result.operator_facts.super_calls.iter().any(|call| {
-                            site.span.start <= call.start && call.end <= site.span.end
-                        })));
-            if enabled.contains(&site.kind) {
-                let counts =
-                    result
-                        .operator_sites
-                        .entry(site.original)
-                        .or_insert(OperatorSiteCounts {
-                            kind: site.kind,
-                            eligible: 0,
-                            excluded: 0,
-                        });
-                if eligible {
-                    counts.eligible += 1;
-                } else {
-                    counts.excluded += 1;
-                }
-            }
-            // Disabled families stay until declarations are matched, so a
-            // declaration for one is inactive rather than unmatched.
-            eligible
-        });
-        result.operators = operators;
-        result.operators.sort_by_key(|c| {
-            (
-                c.span.start,
-                std::cmp::Reverse(c.span.end),
-                c.kind != MutationOperator::Statement,
-                match c.expression {
-                    OperatorExpression::Optional { after } => after,
-                    _ => 0,
-                },
-            )
-        });
-        let mut id = 0;
-        for c in &mut result.operators {
-            let mut offset = c.offset;
-            let after = match c.expression {
-                OperatorExpression::Binary { left, .. } => Some(left.end),
-                OperatorExpression::Optional { after } => Some(after),
-                _ => None,
-            };
-            if let Some(after) = after {
-                offset = after as usize;
-                loop {
-                    let gap = &source[offset..];
-                    let trimmed = gap.trim_start_matches(javascript_whitespace);
-                    offset += gap.len() - trimmed.len();
-                    if let Some(body) = trimmed.strip_prefix("/*") {
-                        // Search after the opener: `/*/` does not close itself.
-                        offset += body.find("*/").ok_or("unclosed comment")? + 4;
-                    } else if trimmed.starts_with("//") {
-                        offset += trimmed
-                            .find(['\r', '\n', '\u{2028}', '\u{2029}'])
-                            .ok_or("missing comment end")?;
-                    } else {
-                        break;
-                    }
-                }
-            }
-            if c.kind != MutationOperator::Statement && !source[offset..].starts_with(c.original) {
-                return Err(format!("operator mismatch at {offset}"));
-            }
-            c.offset = offset;
-            if enabled.contains(&c.kind) {
-                c.first_id = id;
-                id += c.replacements.len();
-            }
-        }
+        result.retain_eligible_operators(source_type, enabled);
+        result.number_operators(source, enabled)?;
         // Mutated sources orphan their declarations, so only callers assessing
         // the original source reject them; see `inspect_declared`.
         match equivalent_declarations(source, &parsed.program.comments, &result.operators, enabled)
@@ -2743,6 +2654,105 @@ impl Analysis {
                 "fileLevel":file_level}));
             self.count_escape(owner, escape);
         }
+    }
+
+    fn retain_eligible_operators(&mut self, source_type: SourceType, enabled: &[MutationOperator]) {
+        let mut operators = std::mem::take(&mut self.operators);
+        operators.retain(|site| {
+            let eligible =
+                !source_type.is_typescript_definition()
+                    && !self
+                        .operator_facts
+                        .non_runtime
+                        .iter()
+                        .any(|range| range.start <= site.span.start && site.span.end <= range.end)
+                    && !(site.kind == MutationOperator::Arithmetic
+                        && self.operator_facts.string_operands.contains(&site.span))
+                    && (site.kind != MutationOperator::Statement
+                        || (self.statement_owner(site.span.start).is_some_and(|owner| {
+                            let scope = &self.scopes[owner];
+                            !scope.implicit
+                                && !self
+                                    .operator_facts
+                                    .statement_excluded_functions
+                                    .contains(&scope.span.start)
+                        }) && !self.operator_facts.super_calls.iter().any(|call| {
+                            site.span.start <= call.start && call.end <= site.span.end
+                        })));
+            if enabled.contains(&site.kind) {
+                let counts =
+                    self.operator_sites
+                        .entry(site.original)
+                        .or_insert(OperatorSiteCounts {
+                            kind: site.kind,
+                            eligible: 0,
+                            excluded: 0,
+                        });
+                if eligible {
+                    counts.eligible += 1;
+                } else {
+                    counts.excluded += 1;
+                }
+            }
+            // Disabled families stay until declarations are matched, so a
+            // declaration for one is inactive rather than unmatched.
+            eligible
+        });
+        self.operators = operators;
+    }
+
+    fn number_operators(
+        &mut self,
+        source: &str,
+        enabled: &[MutationOperator],
+    ) -> Result<(), String> {
+        self.operators.sort_by_key(|c| {
+            (
+                c.span.start,
+                std::cmp::Reverse(c.span.end),
+                c.kind != MutationOperator::Statement,
+                match c.expression {
+                    OperatorExpression::Optional { after } => after,
+                    _ => 0,
+                },
+            )
+        });
+        let mut id = 0;
+        for c in &mut self.operators {
+            let mut offset = c.offset;
+            let after = match c.expression {
+                OperatorExpression::Binary { left, .. } => Some(left.end),
+                OperatorExpression::Optional { after } => Some(after),
+                _ => None,
+            };
+            if let Some(after) = after {
+                offset = after as usize;
+                loop {
+                    let gap = &source[offset..];
+                    let trimmed = gap.trim_start_matches(javascript_whitespace);
+                    offset += gap.len() - trimmed.len();
+                    if let Some(body) = trimmed.strip_prefix("/*") {
+                        // Search after the opener: `/*/` does not close itself.
+                        offset += body.find("*/").ok_or("unclosed comment")? + 4;
+                    } else if trimmed.starts_with("//") {
+                        offset += trimmed
+                            .find(['\r', '\n', '\u{2028}', '\u{2029}'])
+                            .ok_or("missing comment end")?;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            if c.kind != MutationOperator::Statement && !source[offset..].starts_with(c.original) {
+                return Err(format!("operator mismatch at {offset}"));
+            }
+            c.offset = offset;
+            if enabled.contains(&c.kind) {
+                c.first_id = id;
+                id += c.replacements.len();
+            }
+        }
+        Ok(())
     }
 
     pub fn owner(&self, byte: u32) -> Option<usize> {
