@@ -6,9 +6,10 @@ use oxc_ast::{
     AstKind,
     ast::{
         AccessorPropertyType, ArrowFunctionBody, BinaryExpression, ClassType, Comment, Declaration,
-        ExportDefaultDeclarationKind, Expression, FormalParameters, FunctionType, JSXAttributeItem,
-        JSXAttributeValue, JSXChild, MethodDefinitionKind, PropertyDefinitionType, PropertyKind,
-        Statement, TSType, TSTypeName, VariableDeclaration, VariableDeclarationKind,
+        ExportDefaultDeclarationKind, Expression, FormalParameters, FunctionBody, FunctionType,
+        JSXAttributeItem, JSXAttributeValue, JSXChild, MethodDefinitionKind,
+        PropertyDefinitionType, PropertyKind, Statement, TSType, TSTypeName, VariableDeclaration,
+        VariableDeclarationKind,
     },
 };
 use oxc_ast_visit::{Visit, walk};
@@ -126,6 +127,40 @@ pub struct Scope {
     pub coverage_suppressions: u32,
     pub coverage_suppressed: bool,
     pub coverage_partial_suppression: bool,
+}
+
+impl Scope {
+    // Counts start at their base values; later passes add to them.
+    fn new(name: String, span: Span, body: Span) -> Self {
+        Self {
+            name,
+            span,
+            body,
+            complexity: 1,
+            cognitive_complexity: 0,
+            implicit: false,
+            empty: false,
+            extreme_skip: None,
+            returns_value: false,
+            type_safety: TypeSafety::default(),
+            coverage_suppressions: 0,
+            coverage_suppressed: false,
+            coverage_partial_suppression: false,
+        }
+    }
+
+    // Static blocks and field initializers run without a function of their own.
+    fn implicit(name: String, span: Span) -> Self {
+        Self {
+            implicit: true,
+            extreme_skip: Some("implicit-scope"),
+            ..Self::new(name, span, span)
+        }
+    }
+}
+
+fn empty_body(body: &FunctionBody<'_>) -> bool {
+    body.statements.is_empty() && body.directives.is_empty()
 }
 
 #[derive(PartialEq, Eq)]
@@ -997,95 +1032,7 @@ impl<'a> Visit<'a> for Analysis {
         {
             self.caught_blocks.push(statement.block.span);
         }
-        let field = match node {
-            AstKind::PropertyDefinition(p) => p.value.as_ref().map(|value| (p.span, value)),
-            AstKind::AccessorProperty(p) => p.value.as_ref().map(|value| (p.span, value)),
-            _ => None,
-        };
-        let scope = match node {
-            AstKind::Function(f) => f.body.as_ref().map(|b| Scope {
-                name: f
-                    .id
-                    .as_ref()
-                    .map(|id| id.name.to_string())
-                    .unwrap_or_else(|| format!("function@{}", f.span.start)),
-                span: f.span,
-                body: b.span,
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: false,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                // Only claim emptiness where parameter evaluation cannot hide work.
-                empty: b.statements.is_empty()
-                    && b.directives.is_empty()
-                    && plain_parameters(&f.params),
-                extreme_skip: self.excluded_methods.get(&f.span.start).copied()
-                    .or(if f.generator { Some("generator") } else if b.statements.is_empty() && b.directives.is_empty() { Some("empty") } else { None }),
-                returns_value: false,
-            }),
-            AstKind::ArrowFunctionExpression(f) => Some(Scope {
-                name: format!("arrow@{}", f.span.start),
-                span: f.span,
-                body: f.body.span(),
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: false,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                empty: matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if b.statements.is_empty() && b.directives.is_empty())
-                    && plain_parameters(&f.params),
-                extreme_skip: matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if b.statements.is_empty() && b.directives.is_empty()).then_some("empty"),
-                returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
-                    && !self.void_functions.contains(&f.span.start)
-                    && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
-            }),
-            AstKind::StaticBlock(b) => Some(Scope {
-                name: format!("static@{}", b.span.start),
-                span: b.span,
-                body: b.span,
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: true,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                empty: false,
-                extreme_skip: Some("implicit-scope"),
-                returns_value: false,
-            }),
-            _ => field.map(|(span, value)| Scope {
-                name: format!("field@{}", span.start),
-                span: value.span(),
-                body: value.span(),
-                complexity: 1,
-                cognitive_complexity: 0,
-                implicit: true,
-                type_safety: TypeSafety::default(),
-                coverage_suppressions: 0,
-                coverage_suppressed: false,
-                coverage_partial_suppression: false,
-                empty: false,
-                extreme_skip: Some("implicit-scope"),
-                returns_value: false,
-            }),
-        };
-        if let Some(scope) = scope {
-            if field.is_some() {
-                // Computed keys and decorators execute in the enclosing scope.
-                self.cognitive_initializers
-                    .push((scope.span, self.scopes.len()));
-            } else {
-                self.cognitive_owner = Some(self.scopes.len());
-                self.cognitive_depth = 0;
-            }
-            self.scopes.push(scope);
-        }
+        self.record_scope(node);
         self.cognitive_node(node);
         match node {
             AstKind::IfStatement(_)
@@ -1453,6 +1400,64 @@ impl Analysis {
             replacements,
             first_id: 0,
         });
+    }
+
+    fn record_scope(&mut self, node: AstKind<'_>) {
+        let field = match node {
+            AstKind::PropertyDefinition(p) => p.value.as_ref().map(|value| (p.span, value)),
+            AstKind::AccessorProperty(p) => p.value.as_ref().map(|value| (p.span, value)),
+            _ => None,
+        };
+        let scope = match node {
+            AstKind::Function(f) => f.body.as_ref().map(|b| Scope {
+                // Only claim emptiness where parameter evaluation cannot hide work.
+                empty: empty_body(b) && plain_parameters(&f.params),
+                extreme_skip: self.excluded_methods.get(&f.span.start).copied().or(
+                    if f.generator {
+                        Some("generator")
+                    } else if empty_body(b) {
+                        Some("empty")
+                    } else {
+                        None
+                    },
+                ),
+                ..Scope::new(
+                    f.id.as_ref()
+                        .map(|id| id.name.to_string())
+                        .unwrap_or_else(|| format!("function@{}", f.span.start)),
+                    f.span,
+                    b.span,
+                )
+            }),
+            AstKind::ArrowFunctionExpression(f) => {
+                let empty = matches!(&f.body, ArrowFunctionBody::FunctionBody(b) if empty_body(b));
+                Some(Scope {
+                    empty: empty && plain_parameters(&f.params),
+                    extreme_skip: empty.then_some("empty"),
+                    returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
+                        && !self.void_functions.contains(&f.span.start)
+                        && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
+                    ..Scope::new(format!("arrow@{}", f.span.start), f.span, f.body.span())
+                })
+            }
+            AstKind::StaticBlock(b) => {
+                Some(Scope::implicit(format!("static@{}", b.span.start), b.span))
+            }
+            _ => field.map(|(span, value)| {
+                Scope::implicit(format!("field@{}", span.start), value.span())
+            }),
+        };
+        if let Some(scope) = scope {
+            if field.is_some() {
+                // Computed keys and decorators execute in the enclosing scope.
+                self.cognitive_initializers
+                    .push((scope.span, self.scopes.len()));
+            } else {
+                self.cognitive_owner = Some(self.scopes.len());
+                self.cognitive_depth = 0;
+            }
+            self.scopes.push(scope);
+        }
     }
 }
 
