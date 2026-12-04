@@ -4,7 +4,6 @@ import {
   copyFileSync,
   cpSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   writeFileSync,
@@ -13,22 +12,25 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
-import { createHash } from "node:crypto";
+import {
+  repo,
+  sha256,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const binary = join(repo, "crates/seshat/target/release/seshat-proofs");
+const binary = targetBinary("seshat-proofs");
 const modules = join(here, "node_modules");
 const tsRoot = join(repo, "benchmarks/node_modules/typescript");
-const scratch = join(repo, "work/assurance-proofs");
-mkdirSync(scratch, { recursive: true });
-const work = mkdtempSync(join(scratch, "direct-"));
+const work = workDirectory("direct");
 const samples = Number(process.env.SESHAT_PROOF_SAMPLES ?? 3);
 assert.ok(Number.isInteger(samples) && samples >= 1 && samples <= 7);
 const json = (path, data) =>
   writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
-const hash = (path) =>
-  createHash("sha256").update(readFileSync(path)).digest("hex");
+const hash = (path) => sha256(readFileSync(path));
 const originalHash = hash(join(here, "mutation-subject.tsx"));
 const expected = Array.from({ length: 21 }, (_, id) => [
   id,
@@ -113,7 +115,7 @@ for (const runner of ["node", "jest", "vitest"]) {
     timeoutMs: 10000,
     typecheck: [
       process.execPath,
-      join(tsRoot, "bin/tsc"),
+      typescriptCompiler,
       "--ignoreConfig",
       "--strict",
       "--noEmit",
@@ -240,5 +242,5 @@ const destination = resolve(
   process.env.SESHAT_PROOF_OUTPUT ??
     join(repo, "outputs/direct-load-proofs.json"),
 );
-json(destination, results);
+writeEvidence(destination, results);
 console.log(`Results: ${destination}`);

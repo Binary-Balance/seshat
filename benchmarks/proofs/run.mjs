@@ -4,7 +4,6 @@ import {
   readFileSync,
   writeFileSync,
   mkdirSync,
-  mkdtempSync,
   copyFileSync,
   readdirSync,
   statSync,
@@ -13,14 +12,18 @@ import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
-import { createHash } from "node:crypto";
+import {
+  repo,
+  sha256,
+  targetBinary,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const binary = join(repo, "crates/seshat/target/release/seshat-proofs");
-const scratch = join(repo, "work/assurance-proofs");
-mkdirSync(scratch, { recursive: true });
-const work = mkdtempSync(join(scratch, "run-"));
+const binary = targetBinary("seshat-proofs");
+const work = workDirectory("run");
 const modules = join(here, "node_modules");
 const jest = join(modules, "jest/bin/jest.js");
 const vitest = join(modules, "vitest/vitest.mjs");
@@ -143,9 +146,9 @@ const results = {
 const coverageProject = template("coverage");
 const mutationProject = template("mutation");
 const coverageSource = join(coverageProject, "subject.tsx");
-const originalMutationHash = createHash("sha256")
-  .update(readFileSync(join(mutationProject, "subject.tsx")))
-  .digest("hex");
+const originalMutationHash = sha256(
+  readFileSync(join(mutationProject, "subject.tsx")),
+);
 const build = invoke(process.execPath, [
   compiler,
   coverageSource,
@@ -299,13 +302,12 @@ assert.equal(
   native(["prepare", join(mutationProject, "subject.tsx"), switched]).status,
   0,
 );
-const tsc = join(repo, "benchmarks/node_modules/typescript/bin/tsc");
 for (const [label, path] of [
   ["original", join(mutationProject, "subject.tsx")],
   ["switched", switched],
 ]) {
   const check = invoke(process.execPath, [
-    tsc,
+    typescriptCompiler,
     "--ignoreConfig",
     "--strict",
     "--noEmit",
@@ -406,14 +408,12 @@ if (!process.argv.includes("--coverage-only")) {
   results.negativeChecks.sessionCleanup = true;
 }
 assert.equal(
-  createHash("sha256")
-    .update(readFileSync(join(mutationProject, "subject.tsx")))
-    .digest("hex"),
+  sha256(readFileSync(join(mutationProject, "subject.tsx"))),
   originalMutationHash,
 );
 results.negativeChecks.sourcePreserved = true;
 const destination = resolve(
   process.env.SESHAT_PROOF_OUTPUT ?? join(repo, "outputs/bounded-proofs.json"),
 );
-json(destination, results);
+writeEvidence(destination, results);
 console.log(`Results: ${destination}`);
