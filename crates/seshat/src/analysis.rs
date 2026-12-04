@@ -1,4 +1,6 @@
-// Bounded experiment, not a production analyser.
+// Syntax facts for one source file, gathered in a single traversal: function
+// scopes and complexity, type-safety escapes, coverage targets and hints, and
+// mutation operator sites.
 use oxc_allocator::{Allocator, Vec as ArenaVec};
 use oxc_ast::{
     AstKind,
