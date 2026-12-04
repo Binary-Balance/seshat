@@ -548,65 +548,10 @@ retains its assessment reports under `work/assurance-proofs/cli-MB7XhE`.
 
 ## Linux library compatibility experiment
 
-The host-linked candidate cannot start with Debian's glibc 2.31: the loader
-rejects its newer version requirements, including 2.39. Weak references to
-optional newer functions do not remove that loader requirement.
-
-`linux-glibc.mjs` checks whether linking against older libraries is sufficient,
-without changing Seshat's Rust code, adding Rust/npm dependencies or bundling libc.
-It uses three fixed Debian archives, verifies their SHA-256 hashes, and extracts
-them into a fresh ignored directory. Nothing is installed on the host.
-
-With the existing local Rust environment and proof dependencies ready, obtain
-the archives once, then run the offline experiment from the repository root:
-
-```sh
-SESHAT_GLIBC_ARCHIVES=$(mktemp -d "$PWD/work/glibc-archives-XXXXXX")
-curl --max-time 60 -fSL https://deb.debian.org/debian/pool/main/g/glibc/libc6_2.31-13+deb11u11_amd64.deb -o "$SESHAT_GLIBC_ARCHIVES/libc6.deb"
-curl --max-time 60 -fSL https://deb.debian.org/debian/pool/main/g/glibc/libc6-dev_2.31-13+deb11u11_amd64.deb -o "$SESHAT_GLIBC_ARCHIVES/libc6-dev.deb"
-curl --max-time 60 -fSL https://deb.debian.org/debian/pool/main/g/gcc-10/libgcc-s1_10.2.1-6_amd64.deb -o "$SESHAT_GLIBC_ARCHIVES/libgcc-s1.deb"
-node benchmarks/proofs/linux-glibc.mjs "$SESHAT_GLIBC_ARCHIVES"
-```
-
-Requires Linux x64, GCC, `dpkg-deb`, `readelf`, the locked Rust dependencies and
-the original host-linked candidate as a negative control. The explicit Cargo
-target confines the old-library link arguments to target code. Absolute links
-inside the extracted development package are rewritten to stay inside it;
-otherwise they can silently select host libraries. Build products use a separate
-target directory, leaving the normal candidate and npm packaging unchanged.
-
-The checks reject any GLIBC requirement newer than 2.31 and verify that the
-older loader resolves every linked library inside the extracted directory.
-They run all 42 CLI scenarios with the rebuilt binary on both old and host
-libraries, plus the eleven parallel-worker scenarios on old libraries. A
-proof-only `exec` wrapper selects the old loader while preserving the process
-ID and signals; it is not an npm launcher or part of Seshat. The parallel proof
-accepts `SESHAT_CLI_BINARY` when `SESHAT_PARALLEL_CLI=1`, just like the CLI proof.
-
-This tests Seshat against older libraries on the **current host kernel**. Node,
-the typechecker and test runners still use host libraries. It does not establish
-an older-distribution/kernel support floor, glibc 2.30 execution, other CPU/OS
-support or a performance improvement. A complete older Linux environment and
-installed-package regression remain necessary before claiming release support.
-The downloaded libraries are test inputs, not redistributable package contents.
-
-Recorded verification: all 42 CLI scenarios passed with extracted glibc 2.31
-and again with host glibc 2.41; all eleven older-library parallel scenarios
-passed, including cancellation, deadlines and source-integrity failures. The
-rebuilt executable's highest GLIBC requirement is 2.30, but execution on 2.30
-has not been tested. Its size is 2,321,040 bytes, 1,104 bytes larger than the
-host-linked candidate. Two fresh builds produced identical bytes on this host:
-SHA-256 `92e5173443e787726b6843c729754bc1e95f499ae736bb2e894e251b87dea6c0`.
-No Rust implementation or Cargo dependency change was needed. This experiment
-left the default package build unchanged; the complete userspace verification
-below subsequently established the package baseline. These are compatibility
-results, not performance measurements.
-
-Final evidence: `work/glibc-proof-7xQqmK/result.json`; the CLI reports are in
-`work/assurance-proofs/cli-qK7Ukt` and `work/assurance-proofs/cli-AWzrWD`.
-An earlier run under `work/glibc-proof-VFrJJZ/checks.json` passed the assessments
-but failed the wrapper's final assertion because it expected the wrong parallel
-completion message. That harness check was corrected before the final full run.
+An earlier maintainer-only experiment linked the Linux x64 candidate against
+glibc 2.31 extracted from three pinned Debian 11 archives. Its script has been
+removed; the approach, with the same archives and hashes, lives in the Debian
+mode of [`packaging/pack.mjs`](../../packaging/pack.mjs).
 
 ## Debian 11 installed-package verification
 
