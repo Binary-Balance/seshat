@@ -1,25 +1,17 @@
 // Minimal native-executor regression: a comparison changes module initialisation.
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { runProcess } from "./process.mjs";
+import {
+  proofBinary as binary,
+  repo,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
-const binary = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    join(repo, "crates/seshat/target/release/seshat-proofs"),
-);
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/node-load-space 🎸-"),
-);
+const work = workDirectory("node-load-space 🎸");
 const project = join(work, "input");
 mkdirSync(project);
 const source =
@@ -61,12 +53,9 @@ async function execute(name, app, tests, expected, other) {
   assert.equal(run.overflow, false);
   const result = JSON.parse(run.stdout);
   results[name] = result;
-  writeFileSync(join(work, "result.json"), JSON.stringify(results, null, 2));
+  writeEvidence(join(work, "result.json"), results);
   if (process.env.SESHAT_PROOF_OUTPUT)
-    writeFileSync(
-      process.env.SESHAT_PROOF_OUTPUT,
-      JSON.stringify(results, null, 2),
-    );
+    writeEvidence(process.env.SESHAT_PROOF_OUTPUT, results);
   assert.equal(result.baseline.state, "passed", JSON.stringify(result));
   assert.equal(readFileSync(join(project, "subject.ts"), "utf8"), app);
   assert.ok(!readdirSync(work).some((name) => name.startsWith("session-")));

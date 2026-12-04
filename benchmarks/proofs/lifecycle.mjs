@@ -3,23 +3,24 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   writeFileSync,
   existsSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { alive } from "./liveness.mjs";
 import { until } from "./process.mjs";
+import {
+  proofBinary,
+  repo,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const proofBinary =
-  process.env.SESHAT_PROOF_BINARY ??
-  join(repo, "crates/seshat/target/release/seshat-proofs");
-const work = mkdtempSync(join(repo, "work/assurance-proofs/lifecycle-"));
+const work = workDirectory("lifecycle");
 const input = join(work, "input");
 mkdirSync(input);
 const json = (path, value) =>
@@ -82,7 +83,7 @@ for (const { name, phase, signal } of cases) {
     timeoutMs: ["timeout", "overflow"].includes(name) ? 1000 : 30000,
     typecheck: [
       process.execPath,
-      join(repo, "benchmarks/node_modules/typescript/bin/tsc"),
+      typescriptCompiler,
       "--ignoreConfig",
       "--strict",
       "--noEmit",
@@ -180,10 +181,10 @@ for (const { name, phase, signal } of cases) {
       remainingScratch: readdirSync(scratch),
     };
     results[name] = result;
-    json(join(work, "result.json"), results);
+    writeEvidence(join(work, "result.json"), results);
     // Keep the configured CI artifact when a later assertion stops the proof.
     if (process.env.SESHAT_PROOF_OUTPUT)
-      json(process.env.SESHAT_PROOF_OUTPUT, results);
+      writeEvidence(process.env.SESHAT_PROOF_OUTPUT, results);
     assert.equal(readFileSync(join(input, "subject.ts"), "utf8"), source);
     assert.equal(
       alive(sentinel.pid),
@@ -298,5 +299,5 @@ for (const { name, phase, signal } of cases) {
 }
 results.completed = true;
 const resultPath = process.env.SESHAT_PROOF_OUTPUT ?? join(work, "result.json");
-writeFileSync(resultPath, JSON.stringify(results, null, 2) + "\n");
+writeEvidence(resultPath, results);
 console.log("Lifecycle evidence: " + resultPath);
