@@ -629,6 +629,60 @@ struct OperatorFacts {
     chains: Vec<Span>,
 }
 
+// Facts that decide a function's extreme mutation: whether it is skipped,
+// and whether its replacement body must still return a value.
+#[derive(Default)]
+struct ExtremeFacts {
+    void_functions: BTreeSet<u32>,
+    excluded_methods: BTreeMap<u32, &'static str>,
+    return_values: Vec<Span>,
+}
+
+impl ExtremeFacts {
+    fn record(&mut self, node: AstKind<'_>) {
+        match node {
+            AstKind::Function(function) => {
+                if function.return_type.as_ref().is_some_and(|annotation| {
+                    matches!(annotation.type_annotation, TSType::TSVoidKeyword(_))
+                }) {
+                    self.void_functions.insert(function.span.start);
+                }
+            }
+            AstKind::ArrowFunctionExpression(function) => {
+                if function.return_type.as_ref().is_some_and(|annotation| {
+                    matches!(annotation.type_annotation, TSType::TSVoidKeyword(_))
+                }) {
+                    self.void_functions.insert(function.span.start);
+                }
+            }
+            AstKind::MethodDefinition(method) => {
+                let reason = match method.kind {
+                    MethodDefinitionKind::Constructor => Some("constructor"),
+                    MethodDefinitionKind::Get | MethodDefinitionKind::Set => Some("accessor"),
+                    MethodDefinitionKind::Method => None,
+                };
+                if let Some(reason) = reason {
+                    self.excluded_methods
+                        .insert(method.value.span.start, reason);
+                }
+            }
+            AstKind::ObjectProperty(property) if property.kind != PropertyKind::Init => {
+                self.excluded_methods
+                    .insert(property.value.span().start, "accessor");
+            }
+            AstKind::ReturnStatement(statement) => {
+                if let Some(argument) = &statement.argument {
+                    let returns_void = matches!(argument.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void");
+                    if !returns_void {
+                        self.return_values.push(statement.span);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -648,9 +702,7 @@ pub struct Analysis {
     throws: Vec<Span>,
     caught_blocks: Vec<Span>,
     switching_start: Option<u32>,
-    excluded_methods: std::collections::BTreeMap<u32, &'static str>,
-    return_values: Vec<Span>,
-    void_functions: std::collections::BTreeSet<u32>,
+    extreme: ExtremeFacts,
     escapes: Vec<(Span, Escape)>,
     unowned_type_safety: TypeSafety,
     suppressions: Vec<Value>,
@@ -761,46 +813,8 @@ impl<'a> Visit<'a> for Analysis {
         // Sets the owner that recursion facts record for calls in this node.
         self.cognitive.enter(node);
         self.recursion.enter(node, self.cognitive.context.owner);
-        match node {
-            AstKind::Function(function) => {
-                if function.return_type.as_ref().is_some_and(|annotation| {
-                    matches!(annotation.type_annotation, TSType::TSVoidKeyword(_))
-                }) {
-                    self.void_functions.insert(function.span.start);
-                }
-            }
-            AstKind::ArrowFunctionExpression(function) => {
-                if function.return_type.as_ref().is_some_and(|annotation| {
-                    matches!(annotation.type_annotation, TSType::TSVoidKeyword(_))
-                }) {
-                    self.void_functions.insert(function.span.start);
-                }
-            }
-            AstKind::MethodDefinition(method) => {
-                let reason = match method.kind {
-                    MethodDefinitionKind::Constructor => Some("constructor"),
-                    MethodDefinitionKind::Get | MethodDefinitionKind::Set => Some("accessor"),
-                    MethodDefinitionKind::Method => None,
-                };
-                if let Some(reason) = reason {
-                    self.excluded_methods
-                        .insert(method.value.span.start, reason);
-                }
-            }
-            AstKind::ObjectProperty(property) if property.kind != PropertyKind::Init => {
-                self.excluded_methods
-                    .insert(property.value.span().start, "accessor");
-            }
-            AstKind::ReturnStatement(statement) => {
-                if let Some(argument) = &statement.argument {
-                    let returns_void = matches!(argument.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void");
-                    if !returns_void {
-                        self.return_values.push(statement.span);
-                    }
-                }
-            }
-            _ => {}
-        }
+        // Before record_scope reads void_functions for this same arrow function.
+        self.extreme.record(node);
         let suppression_target = match node {
             AstKind::ExportDeclaration(export) => match &export.declaration {
                 Declaration::FunctionDeclaration(function) => Some(function.span.start),
@@ -1299,15 +1313,18 @@ impl Analysis {
             AstKind::Function(f) => f.body.as_ref().map(|b| Scope {
                 // Only claim emptiness where parameter evaluation cannot hide work.
                 empty: empty_body(b) && plain_parameters(&f.params),
-                extreme_skip: self.excluded_methods.get(&f.span.start).copied().or(
-                    if f.generator {
+                extreme_skip: self
+                    .extreme
+                    .excluded_methods
+                    .get(&f.span.start)
+                    .copied()
+                    .or(if f.generator {
                         Some("generator")
                     } else if empty_body(b) {
                         Some("empty")
                     } else {
                         None
-                    },
-                ),
+                    }),
                 ..Scope::new(
                     f.id.as_ref()
                         .map(|id| id.name.to_string())
@@ -1322,7 +1339,7 @@ impl Analysis {
                     empty: empty && plain_parameters(&f.params),
                     extreme_skip: empty.then_some("empty"),
                     returns_value: !matches!(f.body, ArrowFunctionBody::FunctionBody(_))
-                        && !self.void_functions.contains(&f.span.start)
+                        && !self.extreme.void_functions.contains(&f.span.start)
                         && !f.body.as_expression().is_some_and(|expression| matches!(expression.without_parentheses(), Expression::UnaryExpression(unary) if unary.operator.as_str() == "void")),
                     ..Scope::new(format!("arrow@{}", f.span.start), f.span, f.body.span())
                 })
@@ -2187,10 +2204,10 @@ impl Analysis {
             ..Self::default()
         };
         result.visit_program(&parsed.program);
-        for span in std::mem::take(&mut result.return_values) {
+        for span in std::mem::take(&mut result.extreme.return_values) {
             if let Some(index) = result.owner(span.start) {
                 let scope = &mut result.scopes[index];
-                if !result.void_functions.contains(&scope.span.start) {
+                if !result.extreme.void_functions.contains(&scope.span.start) {
                     scope.returns_value = true;
                 }
             }
