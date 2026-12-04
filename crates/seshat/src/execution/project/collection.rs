@@ -18,6 +18,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[cfg(test)]
+mod examples;
+
 struct Progress {
     enabled: bool,
     started: Instant,
@@ -117,17 +120,18 @@ struct MutantExecution {
 }
 
 /// A planned mutant and, once it has run, its evidence.
-struct Mutant {
+pub struct Mutant {
     /// Its position in the plan.
-    id: usize,
+    pub id: usize,
     source_index: usize,
     local_id: usize,
-    path: String,
-    offset: usize,
-    original: String,
-    replacement: &'static str,
+    pub path: String,
+    pub offset: usize,
+    pub original: String,
+    pub replacement: &'static str,
     kind: MutantKind,
-    setups: Vec<MutantSetup>,
+    /// One per configured setup, in configuration order.
+    pub setups: Vec<MutantSetup>,
     /// Absent until the mutant has run.
     execution_ms: Option<f64>,
     preparation_error: Option<String>,
@@ -155,6 +159,14 @@ struct Equivalence {
 }
 
 impl Mutant {
+    /// The function an extreme mutant replaces.
+    pub fn extreme_name(&self) -> Option<&str> {
+        match &self.kind {
+            MutantKind::Extreme { name, .. } => Some(name),
+            MutantKind::Operator { .. } => None,
+        }
+    }
+
     fn extreme(&self) -> bool {
         matches!(self.kind, MutantKind::Extreme { .. })
     }
@@ -178,14 +190,14 @@ impl Mutant {
 }
 
 /// One setup's part in a mutant: a row of the mutant's `setups`.
-struct MutantSetup {
+pub struct MutantSetup {
     name: String,
     tests: MutantTests,
     /// The mutant's opted-in typecheck. The tests do not run if it fails.
     typecheck: Option<CommandEvidence>,
 }
 
-enum MutantTests {
+pub enum MutantTests {
     NotRun,
     /// This setup's tests executed nothing in the source.
     NoCoverage,
@@ -197,7 +209,7 @@ enum MutantTests {
 }
 
 impl MutantSetup {
-    fn not_run(name: &str) -> Self {
+    pub fn not_run(name: &str) -> Self {
         Self {
             name: name.into(),
             tests: MutantTests::NotRun,
@@ -211,6 +223,38 @@ impl MutantSetup {
             MutantTests::Ran { evidence, .. } => Some(evidence),
             MutantTests::NotRun | MutantTests::NoCoverage => None,
         }
+    }
+
+    /// A failed typecheck stopped the tests, so it is the setup's state.
+    /// `None` when this setup's tests executed nothing in the source.
+    pub fn state(&self) -> Option<TestState> {
+        if let Some(typecheck) = &self.typecheck
+            && typecheck.state != TestState::Passed
+        {
+            return Some(typecheck.state);
+        }
+        match &self.tests {
+            MutantTests::NotRun => Some(TestState::NotRun),
+            MutantTests::NoCoverage => None,
+            MutantTests::Ran { evidence, .. } => Some(evidence.state),
+        }
+    }
+
+    pub fn timed_out(&self) -> bool {
+        matches!(
+            self.state(),
+            Some(TestState::TimedOut | TestState::CountedTimeout)
+        )
+    }
+
+    /// The test job reached its deadline.
+    pub fn job_timed_out(&self) -> bool {
+        self.tests().and_then(CommandEvidence::job_timed_out) == Some(true)
+    }
+
+    /// The runner reported a test timeout before any deadline.
+    pub fn test_timed_out(&self) -> bool {
+        self.tests().is_some_and(CommandEvidence::test_timed_out)
     }
 
     /// Absent when nothing was tried for this setup.
@@ -228,10 +272,10 @@ impl MutantSetup {
 
     fn json(self) -> Value {
         let jobs_attempted = self.jobs_attempted();
+        let state = self.state().map_or("no-coverage", TestState::label);
         let mut row = match self.tests {
-            MutantTests::NotRun => json!({"state":"not-run"}),
-            MutantTests::NoCoverage => json!({"state":"no-coverage",
-                "selection":selection::Selection::NoCoverage.json()}),
+            MutantTests::NotRun => json!({}),
+            MutantTests::NoCoverage => json!({"selection":selection::Selection::NoCoverage.json()}),
             MutantTests::Ran {
                 evidence,
                 selection,
@@ -243,14 +287,11 @@ impl MutantSetup {
             }
         };
         row["name"] = json!(self.name);
+        row["state"] = json!(state);
         if let Some(jobs) = jobs_attempted {
             row["jobsAttempted"] = json!(jobs);
         }
         if let Some(typecheck) = self.typecheck {
-            // A failed typecheck stopped the tests, so it is the setup's state.
-            if typecheck.state != TestState::Passed {
-                row["state"] = json!(typecheck.state.label());
-            }
             row["typecheck"] = typecheck.into_json();
         }
         row
@@ -258,9 +299,9 @@ impl MutantSetup {
 }
 
 /// A mutant with its verdict: a row of a report's `outcomes`.
-struct MutantOutcome {
-    mutant: Mutant,
-    verdict: Verdict,
+pub struct MutantOutcome {
+    pub mutant: Mutant,
+    pub verdict: Verdict,
 }
 
 impl MutantOutcome {
@@ -333,92 +374,131 @@ impl MutantOutcome {
 
 /// One mutation phase's result: the report's `mutation`, or the base of its
 /// `pseudoTesting`.
-struct MutationReport {
-    switching: bool,
+pub struct MutationReport {
+    pub switching: bool,
     complete: bool,
-    killed: usize,
-    survived: usize,
-    counted_timeouts: usize,
-    equivalent: usize,
-    compile_errors: usize,
-    /// Reported only while the phase is complete.
+    pub killed: usize,
+    pub survived: usize,
+    pub counted_timeouts: usize,
+    pub equivalent: usize,
+    pub compile_errors: usize,
     score: Option<f64>,
-    outcomes: Vec<MutantOutcome>,
+    pub outcomes: Vec<MutantOutcome>,
     jobs_attempted: usize,
     execution_ms: f64,
-    workers_requested: usize,
-    workers_used: usize,
+    pub workers_requested: usize,
+    pub workers_used: usize,
     worker_baselines: Vec<WorkerCheck>,
-    worker_preparation_ms: f64,
-    mutation_wall_ms: f64,
-    worker_cleanup_ms: f64,
-    error: Option<String>,
+    pub worker_preparation_ms: f64,
+    pub mutation_wall_ms: f64,
+    pub worker_cleanup_ms: f64,
+    pub error: Option<String>,
     /// Reported only when switching.
     prepared_baselines: Vec<WorkerCheck>,
-    switch_preparation_ms: Option<f64>,
-    prepared_baseline_ms: Option<f64>,
+    pub switch_preparation_ms: Option<f64>,
+    pub prepared_baseline_ms: Option<f64>,
     /// The operator phase's counts; absent for extreme mutation.
-    operators: Option<OperatorSummary>,
+    pub operators: Option<OperatorSummary>,
 }
 
-struct OperatorSummary {
+pub struct OperatorSummary {
     enabled: Vec<MutationOperator>,
-    counts: Vec<OperatorCount>,
+    pub counts: Vec<OperatorCount>,
 }
 
 impl MutationReport {
-    fn completed(&self) -> usize {
+    pub fn strategy(&self) -> &'static str {
+        if self.switching { "switch" } else { "replace" }
+    }
+
+    pub fn complete(&self) -> bool {
+        self.complete
+    }
+
+    /// Reported only while the phase is complete.
+    pub fn score(&self) -> Option<f64> {
+        self.score.filter(|_| self.complete)
+    }
+
+    pub fn planned(&self) -> usize {
+        self.outcomes.len()
+    }
+
+    pub fn completed(&self) -> usize {
         self.outcomes
             .iter()
             .filter(|outcome| outcome.mutant.execution_ms.is_some())
             .count()
     }
 
-    fn resolved(&self) -> usize {
-        self.killed + self.survived + self.counted_timeouts + self.equivalent + self.compile_errors
+    pub fn not_run(&self) -> usize {
+        self.planned() - self.completed()
     }
 
-    /// Every job the phase ran, including worker and prepared baselines.
-    fn jobs(&self) -> usize {
-        self.jobs_attempted + attempts(&self.worker_baselines) + attempts(&self.prepared_baselines)
+    pub fn unresolved(&self) -> usize {
+        self.planned()
+            - (self.killed
+                + self.survived
+                + self.counted_timeouts
+                + self.equivalent
+                + self.compile_errors)
     }
 
-    fn json(self) -> Value {
-        let planned = self.outcomes.len();
-        let completed = self.completed();
-        let resolved = self.resolved();
-        let diagnostics = mutation_diagnostics(
-            &self.outcomes,
-            completed,
-            self.jobs_attempted,
-            self.mutation_wall_ms,
-        );
-        let stale_declarations = self
-            .outcomes
+    /// Declared equivalents that the tests killed.
+    pub fn stale_declarations(&self) -> usize {
+        self.outcomes
             .iter()
             .filter(|outcome| {
                 outcome.mutant.declared()
                     && outcome.verdict.declaration_status() == assessment::DeclarationStatus::Stale
             })
-            .count();
-        let restoration_error = self
-            .outcomes
+            .count()
+    }
+
+    pub fn restoration_error(&self) -> Option<&str> {
+        self.outcomes
             .iter()
-            .find_map(|outcome| outcome.mutant.restoration_error.clone());
-        let mut result = json!({"strategy":if self.switching {"switch"} else {"replace"},
-            "complete":self.complete,"planned":planned,
+            .find_map(|outcome| outcome.mutant.restoration_error.as_deref())
+    }
+
+    pub fn worker_baseline_jobs(&self) -> usize {
+        attempts(&self.worker_baselines)
+    }
+
+    pub fn prepared_baseline_jobs(&self) -> usize {
+        attempts(&self.prepared_baselines)
+    }
+
+    /// Every job the phase ran, including worker and prepared baselines.
+    fn jobs(&self) -> usize {
+        self.jobs_attempted + self.worker_baseline_jobs() + self.prepared_baseline_jobs()
+    }
+
+    pub fn diagnostics(&self) -> MutationDiagnostics<'_> {
+        MutationDiagnostics::of(&self.outcomes, self.jobs_attempted, self.mutation_wall_ms)
+    }
+
+    fn json(self) -> Value {
+        let diagnostics = self.diagnostics().json();
+        let mut result = json!({"strategy":self.strategy(),
+            "complete":self.complete,"planned":self.planned(),
             "killed":self.killed,"survived":self.survived,"countedTimeouts":self.counted_timeouts,
-            "score":if self.complete {self.score} else {None},
-            "outcomes":self.outcomes.into_iter().map(MutantOutcome::json).collect::<Vec<_>>(),
+            "score":self.score(),
             "jobsAttempted":self.jobs_attempted,"executionMs":self.execution_ms,
             "workersRequested":self.workers_requested,"workersUsed":self.workers_used,
-            "workerBaselineJobs":attempts(&self.worker_baselines),
-            "workerBaselines":self.worker_baselines.into_iter().map(WorkerCheck::json).collect::<Vec<_>>(),
+            "workerBaselineJobs":self.worker_baseline_jobs(),
             "workerPreparationMs":self.worker_preparation_ms,"mutationWallMs":self.mutation_wall_ms,
-            "workerCleanupMs":self.worker_cleanup_ms,"completed":completed,
-            "notRun":planned-completed,"unresolved":planned-resolved,
+            "workerCleanupMs":self.worker_cleanup_ms,"completed":self.completed(),
+            "notRun":self.not_run(),"unresolved":self.unresolved(),
             "diagnostics":diagnostics,
-            "error":self.error,"restorationError":restoration_error});
+            "error":self.error,"restorationError":self.restoration_error()});
+        let stale_declarations = self.stale_declarations();
+        result["outcomes"] = self.outcomes.into_iter().map(MutantOutcome::json).collect();
+        result["workerBaselines"] = self
+            .worker_baselines
+            .into_iter()
+            .map(WorkerCheck::json)
+            .collect();
         if self.switching {
             result["preparedBaselineJobs"] = json!(attempts(&self.prepared_baselines));
             result["preparedBaselines"] = self
@@ -453,11 +533,11 @@ fn attempts(checks: &[WorkerCheck]) -> usize {
 
 /// The report's `pseudoTesting`: the extreme phase and its findings for
 /// the functions it planned.
-struct PseudoTestingReport {
-    extreme: MutationReport,
-    pseudo_tested: usize,
-    checked: usize,
-    unknown: usize,
+pub struct PseudoTestingReport {
+    pub extreme: MutationReport,
+    pub pseudo_tested: usize,
+    pub checked: usize,
+    pub unknown: usize,
 }
 
 impl PseudoTestingReport {
@@ -473,16 +553,16 @@ impl PseudoTestingReport {
 }
 
 /// One operator's row of the report's `perOperator`.
-struct OperatorCount {
-    operator: &'static str,
+pub struct OperatorCount {
+    pub operator: &'static str,
     kind: MutationOperator,
-    eligible_sites: usize,
-    excluded_sites: usize,
-    planned: usize,
-    equivalent: usize,
-    compile_errors: usize,
-    completed: usize,
-    jobs_attempted: usize,
+    pub eligible_sites: usize,
+    pub excluded_sites: usize,
+    pub planned: usize,
+    pub equivalent: usize,
+    pub compile_errors: usize,
+    pub completed: usize,
+    pub jobs_attempted: usize,
     execution_ms: f64,
 }
 
@@ -604,34 +684,61 @@ struct CompilerFindings {
 }
 
 /// One setup's checks of the unchanged sources: a row of the report's `setups`.
-struct SetupCheck {
-    name: String,
+pub struct SetupCheck {
+    pub name: String,
     /// The compiler findings helper's receipt, with its job.
-    compiler_strictness: Value,
+    pub compiler_strictness: Value,
     /// The helper's inferred-any summary, without its per-source findings.
-    inferred_any: Value,
-    typecheck: Check,
-    baseline: Check,
-    coverage: Check,
-    selection: Value,
-    timings: SetupTimings,
-    mutant_timeout_ms: Option<u64>,
-    uncapped_mutant_timeout_ms: Option<u64>,
+    pub inferred_any: Value,
+    pub typecheck: Check,
+    pub baseline: Check,
+    pub coverage: Check,
+    pub selection: SetupSelection,
+    pub timings: SetupTimings,
+    pub mutant_timeout_ms: Option<u64>,
+    pub uncapped_mutant_timeout_ms: Option<u64>,
 }
 
-enum Check {
+pub enum Check {
     NotRun,
     /// The compiler findings helper already ran every check this typecheck would.
     Reused,
-    Ran(CommandEvidence),
+    Ran(Box<CommandEvidence>),
+}
+
+/// Whether this setup's mutants can run selected test files.
+pub enum SetupSelection {
+    NotRequested,
+    NotRun,
+    Available,
+    Unavailable(selection::Unavailable),
+}
+
+impl SetupSelection {
+    /// Why mutants run the full test command, and the option that prevented selection.
+    pub fn unavailable(&self) -> Option<(&str, Option<&str>)> {
+        match self {
+            Self::Unavailable(fallback) => Some((&fallback.reason, fallback.option.as_deref())),
+            Self::NotRequested | Self::NotRun | Self::Available => None,
+        }
+    }
+
+    fn json(&self) -> Value {
+        match self {
+            Self::NotRequested => json!({"state":"not-requested"}),
+            Self::NotRun => json!({"state":"not-run"}),
+            Self::Available => json!({"state":"available"}),
+            Self::Unavailable(fallback) => fallback.json(),
+        }
+    }
 }
 
 #[derive(Default)]
-struct SetupTimings {
-    compiler_strictness_ms: Option<f64>,
-    typecheck_ms: Option<f64>,
-    baseline_ms: Option<f64>,
-    coverage_ms: Option<f64>,
+pub struct SetupTimings {
+    pub compiler_strictness_ms: Option<f64>,
+    pub typecheck_ms: Option<f64>,
+    pub baseline_ms: Option<f64>,
+    pub coverage_ms: Option<f64>,
 }
 
 impl SetupCheck {
@@ -643,7 +750,11 @@ impl SetupCheck {
             typecheck: Check::NotRun,
             baseline: Check::NotRun,
             coverage: Check::NotRun,
-            selection: json!({"state":if mutate { "not-run" } else { "not-requested" }}),
+            selection: if mutate {
+                SetupSelection::NotRun
+            } else {
+                SetupSelection::NotRequested
+            },
             timings: SetupTimings::default(),
             mutant_timeout_ms: None,
             uncapped_mutant_timeout_ms: None,
@@ -655,7 +766,7 @@ impl SetupCheck {
         json!({"name":self.name,"compilerStrictness":self.compiler_strictness,
             "inferredAny":self.inferred_any,"typecheck":self.typecheck.json(),
             "baseline":self.baseline.json(),"coverage":self.coverage.json(),
-            "selection":self.selection,"timings":{"compilerStrictnessMs":timings.compiler_strictness_ms,
+            "selection":self.selection.json(),"timings":{"compilerStrictnessMs":timings.compiler_strictness_ms,
                 "typecheckMs":timings.typecheck_ms,"baselineMs":timings.baseline_ms,
                 "coverageMs":timings.coverage_ms},
             "mutantTimeoutMs":self.mutant_timeout_ms,
@@ -669,6 +780,24 @@ impl Check {
             Check::Ran(evidence) => Some(evidence),
             Check::NotRun | Check::Reused => None,
         }
+    }
+
+    pub fn state(&self) -> TestState {
+        match self {
+            Check::NotRun => TestState::NotRun,
+            Check::Reused => TestState::Passed,
+            Check::Ran(evidence) => evidence.state,
+        }
+    }
+
+    /// Why the runner's receipt could not be used.
+    pub fn evidence_error(&self) -> Option<&str> {
+        self.evidence()?.evidence_error.as_deref()
+    }
+
+    /// The Vitest browser setup file's own failure, from the receipt.
+    pub fn adapter_error(&self) -> Option<&str> {
+        self.evidence()?.report()?["adapterError"].as_str()
     }
 
     fn json(self) -> Value {
@@ -690,9 +819,9 @@ struct OriginalChecks {
 }
 
 // A source's coverage, or why it could not be analyzed.
-struct SourceAttribution {
-    path: String,
-    result: Result<coverage::CoverageResult, String>,
+pub struct SourceAttribution {
+    pub path: String,
+    pub result: Result<coverage::CoverageResult, String>,
 }
 
 impl SourceAttribution {
@@ -730,21 +859,87 @@ pub struct Assessment {
     cleanup_error: Option<String>,
     /// Absent for `crap`.
     phases: Option<MutationAssessment>,
+    /// Set when configured, after quality thresholds are evaluated.
+    ranking: Option<history::Ranking>,
 }
 
 /// The report's `phaseTimings`. A phase that did not run has no time.
-struct PhaseTimings {
-    analysis_ms: f64,
-    preparation_ms: f64,
-    compiler_strictness_ms: Option<f64>,
-    typecheck_ms: Option<f64>,
-    baseline_ms: Option<f64>,
-    coverage_ms: Option<f64>,
-    attribution_ms: f64,
-    cleanup_ms: f64,
+pub struct PhaseTimings {
+    pub analysis_ms: f64,
+    pub preparation_ms: f64,
+    pub compiler_strictness_ms: Option<f64>,
+    pub typecheck_ms: Option<f64>,
+    pub baseline_ms: Option<f64>,
+    pub coverage_ms: Option<f64>,
+    pub attribution_ms: f64,
+    pub cleanup_ms: f64,
 }
 
 impl Assessment {
+    pub fn complete(&self) -> bool {
+        self.complete
+    }
+
+    pub fn sources(&self) -> &[SourceAttribution] {
+        &self.sources
+    }
+
+    pub fn setups(&self) -> &[SetupCheck] {
+        &self.setups
+    }
+
+    pub fn execution_ms(&self) -> f64 {
+        self.execution_ms
+    }
+
+    pub fn jobs_attempted(&self) -> u64 {
+        self.jobs_attempted
+    }
+
+    pub fn timings(&self) -> &PhaseTimings {
+        &self.timings
+    }
+
+    pub fn diagnostics(&self) -> &Diagnostics {
+        &self.diagnostics
+    }
+
+    pub fn cleanup_error(&self) -> Option<&str> {
+        self.cleanup_error.as_deref()
+    }
+
+    /// Absent for `crap`.
+    pub fn mutation(&self) -> Option<&MutationReport> {
+        self.phases.as_ref().map(|phases| &phases.mutation)
+    }
+
+    /// Absent for `crap`.
+    pub fn pseudo_testing(&self) -> Option<&PseudoTestingReport> {
+        self.phases.as_ref().map(|phases| &phases.pseudo_testing)
+    }
+
+    /// The operator mutation score, absent for `crap` or an incomplete phase.
+    pub fn mutation_score(&self) -> Option<f64> {
+        self.mutation().and_then(MutationReport::score)
+    }
+
+    pub fn ranking(&self) -> Option<&history::Ranking> {
+        self.ranking.as_ref()
+    }
+
+    /// Orders sources by how many examined commits changed them, most first.
+    pub fn rank(&mut self, ranking: history::Ranking) {
+        if let Some(changes) = ranking.changes() {
+            self.sources.sort_by(|left, right| {
+                changes
+                    .get(&right.path)
+                    .cmp(&changes.get(&left.path))
+                    .then_with(|| left.path.cmp(&right.path))
+            });
+        }
+        self.ranking = Some(ranking);
+    }
+
     /// Cancellation leaves every phase incomplete, so no score is reported.
     pub fn cancel(&mut self) {
         self.complete = false;
@@ -762,7 +957,13 @@ impl Assessment {
                 AssessmentMode::Mutate => "mutate",
             },
             "complete":self.complete,"jobsAttempted":self.jobs_attempted,
-            "sources":self.sources.iter().map(SourceAttribution::json).collect::<Vec<_>>(),
+            "sources":self.sources.iter().map(|source| {
+                let mut row = source.json();
+                if let Some(changes) = self.ranking.as_ref().and_then(history::Ranking::changes) {
+                    row["changedCommits"] = json!(changes.get(&source.path));
+                }
+                row
+            }).collect::<Vec<_>>(),
             "setups":self.setups.into_iter().map(SetupCheck::json).collect::<Vec<_>>(),
             "phaseTimings":{"analysisMs":timings.analysis_ms,"preparationMs":timings.preparation_ms,
                 "compilerStrictnessMs":timings.compiler_strictness_ms,
@@ -772,6 +973,9 @@ impl Assessment {
             "diagnostics":self.diagnostics.json(),"executionMs":self.execution_ms});
         if let Some(error) = self.cleanup_error {
             result["cleanupError"] = json!(error);
+        }
+        if let Some(ranking) = &self.ranking {
+            result["historyRanking"] = ranking.json();
         }
         if let Some(phases) = self.phases {
             result["mutation"] = phases.mutation.json();
@@ -1035,23 +1239,19 @@ fn browser_setup(browser: &Value) -> Result<(), String> {
     Ok(())
 }
 
-fn per_second(count: usize, wall_ms: f64) -> Value {
-    if wall_ms.is_finite() && wall_ms > 0.0 {
-        json!(count as f64 / (wall_ms / 1000.0))
-    } else {
-        Value::Null
-    }
+fn per_second(count: usize, wall_ms: f64) -> Option<f64> {
+    (wall_ms.is_finite() && wall_ms > 0.0).then(|| count as f64 / (wall_ms / 1000.0))
 }
 
 // Keep raw timeout verdict totals; the counted subset is reported separately.
-struct UnresolvedBreakdown {
-    timed_out: usize,
-    test_timed_out: usize,
+pub struct UnresolvedBreakdown {
+    pub timed_out: usize,
+    pub test_timed_out: usize,
     counted_timeouts: usize,
-    execution_errors: usize,
-    cancelled: usize,
-    not_run: usize,
-    unassessed: usize,
+    pub execution_errors: usize,
+    pub cancelled: usize,
+    pub not_run: usize,
+    pub unassessed: usize,
 }
 
 impl UnresolvedBreakdown {
@@ -1095,42 +1295,52 @@ impl UnresolvedBreakdown {
     }
 }
 
-fn slowest_executions(outcomes: &[MutantOutcome]) -> Value {
-    let mut rows: Vec<_> = outcomes
-        .iter()
-        .filter_map(|outcome| Some((outcome.mutant.execution_ms?, outcome)))
-        .collect();
-    rows.sort_by(|(left, _), (right, _)| right.total_cmp(left));
-    json!(
-        rows.into_iter()
-            .take(5)
-            .map(
-                |(ms, outcome)| json!({"id":outcome.mutant.id,"path":outcome.mutant.path,
-                "executionMs":ms,"verdict":outcome.verdict.label()})
-            )
-            .collect::<Vec<_>>()
-    )
+/// A mutation phase's `diagnostics`: its pace and what it left unresolved.
+pub struct MutationDiagnostics<'a> {
+    /// Absent without a measured wall time.
+    pub mutants_per_second: Option<f64>,
+    pub jobs_per_second: Option<f64>,
+    pub worker_time_ms: f64,
+    /// At most five, slowest first, with their execution times.
+    pub slowest: Vec<(f64, &'a MutantOutcome)>,
+    pub unresolved: UnresolvedBreakdown,
 }
 
-fn mutation_diagnostics(
-    outcomes: &[MutantOutcome],
-    completed: usize,
-    jobs: usize,
-    wall_ms: f64,
-) -> Value {
-    let worker_time_ms: f64 = outcomes
-        .iter()
-        .filter_map(|outcome| outcome.mutant.execution_ms)
-        .sum();
-    json!({
-        "throughput": {
-            "completedMutantsPerSecond": per_second(completed, wall_ms),
-            "jobsPerSecond": per_second(jobs, wall_ms),
-        },
-        "workerTimeMs": worker_time_ms,
-        "slowestExecutions": slowest_executions(outcomes),
-        "unresolvedBreakdown": UnresolvedBreakdown::of(outcomes).json(),
-    })
+impl<'a> MutationDiagnostics<'a> {
+    fn of(outcomes: &'a [MutantOutcome], jobs: usize, wall_ms: f64) -> Self {
+        // Completed mutants are those with an execution time.
+        let mut slowest: Vec<_> = outcomes
+            .iter()
+            .filter_map(|outcome| Some((outcome.mutant.execution_ms?, outcome)))
+            .collect();
+        let completed = slowest.len();
+        slowest.sort_by(|(left, _), (right, _)| right.total_cmp(left));
+        slowest.truncate(5);
+        Self {
+            mutants_per_second: per_second(completed, wall_ms),
+            jobs_per_second: per_second(jobs, wall_ms),
+            worker_time_ms: outcomes
+                .iter()
+                .filter_map(|outcome| outcome.mutant.execution_ms)
+                .sum(),
+            slowest,
+            unresolved: UnresolvedBreakdown::of(outcomes),
+        }
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "throughput": {
+                "completedMutantsPerSecond": self.mutants_per_second,
+                "jobsPerSecond": self.jobs_per_second,
+            },
+            "workerTimeMs": self.worker_time_ms,
+            "slowestExecutions": self.slowest.iter().map(|(ms, outcome)| json!({
+                "id":outcome.mutant.id,"path":outcome.mutant.path,
+                "executionMs":ms,"verdict":outcome.verdict.label()})).collect::<Vec<_>>(),
+            "unresolvedBreakdown": self.unresolved.json(),
+        })
+    }
 }
 
 fn operator_counts(
@@ -1817,6 +2027,7 @@ impl CapturedProject {
                 browser_never_connected: false,
                 browser_retry: None,
                 source_error: None,
+                evidence_error: None,
                 details: json!({"cancelled":true}),
             });
         }
@@ -1964,6 +2175,7 @@ impl CapturedProject {
         // The Vitest reporter removes this once the page queues a test file.
         let browser_never_connected =
             fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok();
+        let mut evidence_error = None;
         let mut state = if matches!(kind, JobKind::Typecheck) {
             // A compiler's exit code is validation evidence, never a mutant kill.
             job_failure(&job).unwrap_or(if job.exit == Some(0) {
@@ -1988,7 +2200,7 @@ impl CapturedProject {
                     )
                 }
                 Err(error) => {
-                    result["evidenceError"] = json!(error);
+                    evidence_error = Some(error);
                     job_failure(&job).unwrap_or(TestState::ExecutionError)
                 }
             }
@@ -2003,6 +2215,7 @@ impl CapturedProject {
             browser_never_connected,
             browser_retry: None,
             source_error,
+            evidence_error,
             details: result,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -2955,15 +3168,15 @@ impl CapturedProject {
             operators,
         };
         let completed = report.completed();
-        let resolved = report.resolved();
+        let unresolved = report.unresolved();
         let breakdown = UnresolvedBreakdown::of(&report.outcomes);
         progress.phase(format_args!(
             "{label} finished: completed {}/{}, running 0, not run {}, resolved {}, unresolved {} (timed-out {}, execution-error {}, cancelled {}, not-run {}, unassessed {})",
             completed,
             planned,
-            planned - completed,
-            resolved,
-            planned - resolved,
+            report.not_run(),
+            planned - unresolved,
+            unresolved,
             breakdown.timed_out - assessed.counted_timeouts,
             breakdown.execution_errors,
             breakdown.cancelled,
@@ -3099,7 +3312,7 @@ impl CapturedProject {
                     .run_job(setup, args, evidence, &id, JobKind::Typecheck)
                     .unwrap_or_else(CommandEvidence::error);
                 complete = checked.state == TestState::Passed;
-                setups[index].typecheck = Check::Ran(checked);
+                setups[index].typecheck = Check::Ran(Box::new(checked));
                 setups[index].timings.typecheck_ms =
                     Some(phase_started.elapsed().as_secs_f64() * 1000.0);
                 if !complete {
@@ -3120,7 +3333,7 @@ impl CapturedProject {
                 Some(phase_started.elapsed().as_secs_f64() * 1000.0);
             baselines[index] = baseline.state;
             commands_run += baseline.attempts() as u64;
-            setups[index].baseline = Check::Ran(baseline);
+            setups[index].baseline = Check::Ran(Box::new(baseline));
             if baselines[index] != TestState::Passed {
                 complete = false;
                 break;
@@ -3180,8 +3393,8 @@ impl CapturedProject {
                             &report,
                         );
                         setups[index].selection = match &self.test_selection[index] {
-                            Ok(_) => json!({"state":"available"}),
-                            Err(fallback) => fallback.json(),
+                            Ok(_) => SetupSelection::Available,
+                            Err(fallback) => SetupSelection::Unavailable(fallback.clone()),
                         };
                     }
                     if complete {
@@ -3195,7 +3408,7 @@ impl CapturedProject {
                 }
             };
             commands_run += coverage.attempts() as u64;
-            setups[index].coverage = Check::Ran(coverage);
+            setups[index].coverage = Check::Ran(Box::new(coverage));
             setups[index].timings.coverage_ms =
                 Some(phase_started.elapsed().as_secs_f64() * 1000.0);
         }
@@ -3287,7 +3500,7 @@ impl CapturedProject {
                     let reason = scope
                         .extreme_skip
                         .or_else(|| {
-                            (function.status == coverage::CoverageStatus::Suppressed)
+                            (function.status() == coverage::CoverageStatus::Suppressed)
                                 .then_some("coverage-suppressed")
                         })
                         .or_else(|| {
@@ -3556,6 +3769,7 @@ impl CapturedProject {
             execution_ms,
             cleanup_error,
             phases,
+            ranking: None,
         })
     }
 }
@@ -5885,14 +6099,15 @@ mod tests {
     }
 
     fn reported(report: Value) -> Check {
-        Check::Ran(CommandEvidence {
+        Check::Ran(Box::new(CommandEvidence {
             state: TestState::Passed,
             job: None,
             browser_never_connected: false,
             browser_retry: None,
             source_error: None,
+            evidence_error: None,
             details: json!({"report":report}),
-        })
+        }))
     }
 
     #[test]
@@ -6171,7 +6386,7 @@ mod tests {
             outcome(1, Verdict::NotRun, Some(5.0), Vec::new()),
             outcome(2, Verdict::Killed, Some(10.0), Vec::new()),
         ];
-        let diagnostics = mutation_diagnostics(&outcomes, 3, 4, 100.0);
+        let diagnostics = MutationDiagnostics::of(&outcomes, 4, 100.0).json();
         assert_eq!(diagnostics["unresolvedBreakdown"]["cancelled"], 1);
         assert_eq!(diagnostics["unresolvedBreakdown"]["notRun"], 1);
         assert_eq!(diagnostics["slowestExecutions"][0]["id"], 0);

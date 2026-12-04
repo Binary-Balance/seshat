@@ -17,9 +17,9 @@ struct SourceEvidence {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Unavailable {
+pub(crate) struct Unavailable {
     pub(super) reason: String,
-    option: Option<String>,
+    pub(super) option: Option<String>,
 }
 
 impl From<String> for Unavailable {

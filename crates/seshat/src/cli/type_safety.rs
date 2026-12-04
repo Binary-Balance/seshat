@@ -1,113 +1,109 @@
-use super::{Thresholds, Value, array, json};
+use super::{Amount, Assessment, QualityCheck, State, Thresholds, json};
+use crate::coverage::{InferredAny, InferredAnyFindings};
 
-fn count_check(metric: &str, limit: u64, total: Result<Option<u64>, String>) -> Value {
-    match total {
-        Ok(Some(actual)) => json!({"metric":metric,"limit":limit,"actual":actual,
-            "state":if actual > limit { "failed" } else { "passed" }}),
-        Ok(None) => json!({"metric":metric,"limit":limit,"actual":null,"state":"not-applicable"}),
-        Err(error) => {
-            json!({"metric":metric,"limit":limit,"actual":null,"state":"incomplete","error":error})
-        }
+fn findings(rows: &Option<Vec<InferredAny>>) -> &[InferredAny] {
+    rows.as_deref().unwrap_or_default()
+}
+
+fn count_check(
+    metric: &'static str,
+    limit: u64,
+    total: Result<Option<u64>, String>,
+) -> QualityCheck {
+    let (actual, state, error) = match total {
+        Ok(Some(actual)) => (
+            Some(Amount::Count(actual)),
+            if actual > limit {
+                State::Failed
+            } else {
+                State::Passed
+            },
+            None,
+        ),
+        Ok(None) => (None, State::NotApplicable, None),
+        Err(error) => (None, State::Incomplete, Some(error)),
+    };
+    QualityCheck {
+        metric,
+        setup: None,
+        limit: Amount::Count(limit),
+        actual,
+        state,
+        error,
     }
 }
 
-fn escape_total(result: &Value) -> Result<Option<u64>, String> {
-    let sources = result["sources"]
-        .as_array()
-        .ok_or("missing selected source")?;
-    let mut total = 0_u64;
+// Paths and setup names appear in errors as JSON strings.
+fn escape_total(result: Option<&Assessment>) -> Result<Option<u64>, String> {
+    let sources = result.ok_or("missing selected source")?.sources();
+    let mut total = 0;
     for source in sources {
-        let functions = source["result"]["functions"]
-            .as_array()
-            .ok_or_else(|| format!("missing syntax findings for {}", source["path"]))?;
-        let rows = functions
+        let measured = source
+            .result
+            .as_ref()
+            .map_err(|_| format!("missing syntax findings for {}", json!(source.path)))?;
+        let rows = measured
+            .functions
             .iter()
-            .map(|function| &function["typeSafety"])
-            .chain(std::iter::once(&source["result"]["typeSafety"]["unowned"]));
+            .map(|function| &function.type_safety)
+            .chain([&measured.type_safety.unowned]);
         for row in rows {
-            for field in ["explicitAny", "tsIgnore", "tsExpectError", "tsNocheck"] {
-                total = row[field]
-                    .as_u64()
-                    .and_then(|count| total.checked_add(count))
-                    .ok_or_else(|| {
-                        format!("missing or invalid {field} count for {}", source["path"])
-                    })?;
-            }
+            total += [
+                row.explicit_any,
+                row.ts_ignore,
+                row.ts_expect_error,
+                row.ts_nocheck,
+            ]
+            .into_iter()
+            .map(u64::from)
+            .sum::<u64>();
         }
     }
     Ok((!sources.is_empty()).then_some(total))
 }
 
-fn inferred_total(result: &Value, setup: &Value) -> Result<Option<u64>, String> {
-    if setup["inferredAny"]["state"] != "known" {
+// Collection gives every row one finding per setup, in configuration order,
+// and the same state within a source.
+fn inferred_total(result: &Assessment, index: usize) -> Result<Option<u64>, String> {
+    let setup = &result.setups()[index];
+    let name = json!(setup.name);
+    // The compiler helper's summary, as received.
+    if setup.inferred_any["state"] != "known" {
         return Err(format!(
-            "inferred any unavailable for setup {}: {}",
-            setup["name"], setup["inferredAny"]["error"]
+            "inferred any unavailable for setup {name}: {}",
+            setup.inferred_any["error"]
         ));
     }
-    let sources = result["sources"]
-        .as_array()
-        .ok_or("missing selected source")?;
-    let setups = array(&result["setups"]);
-    let mut total = 0_u64;
+    let mut total = 0;
     let mut applicable = false;
-    for source in sources {
-        let unowned = &source["result"]["typeSafety"];
+    for source in result.sources() {
+        let path = json!(source.path);
+        let measured = source.result.as_ref().ok();
         // A package may be absent from one program, but selected source must be measured somewhere.
-        if !array(&unowned["inferredAny"]).iter().any(|finding| {
-            finding["state"] == "known"
-                && setups.iter().any(|setup| setup["name"] == finding["setup"])
-        }) {
-            return Err(format!(
-                "selected source {} has no known inferred-any findings in any setup",
-                source["path"]
-            ));
-        }
-        let functions = source["result"]["functions"]
-            .as_array()
-            .ok_or_else(|| format!("missing inferred-any findings for {}", source["path"]))?;
-        let source_state = array(&unowned["inferredAny"])
-            .iter()
-            .find(|finding| finding["setup"] == setup["name"])
-            .map(|finding| &finding["state"]);
-        for row in functions
-            .iter()
-            .map(|function| &function["typeSafety"])
-            .chain(std::iter::once(unowned))
-        {
-            let finding = array(&row["inferredAny"])
+        let Some(measured) = measured.filter(|measured| {
+            findings(&measured.type_safety.inferred_any)
                 .iter()
-                .find(|finding| finding["setup"] == setup["name"])
-                .ok_or_else(|| {
-                    format!(
-                        "missing inferred-any findings for {} in setup {}",
-                        source["path"], setup["name"]
-                    )
-                })?;
-            if source_state != Some(&finding["state"]) {
-                return Err(format!(
-                    "inconsistent inferred-any findings for {} in setup {}",
-                    source["path"], setup["name"]
-                ));
-            }
-            match finding["state"].as_str() {
-                Some("known") => {
+                .any(|finding| finding.count().is_some())
+        }) else {
+            return Err(format!(
+                "selected source {path} has no known inferred-any findings in any setup"
+            ));
+        };
+        let rows = measured
+            .functions
+            .iter()
+            .map(|function| &function.inferred_any)
+            .chain([&measured.type_safety.inferred_any]);
+        for row in rows {
+            match &findings(row)[index].findings {
+                InferredAnyFindings::Known(locations) => {
                     applicable = true;
-                    total = finding["count"]
-                        .as_u64()
-                        .and_then(|count| total.checked_add(count))
-                        .ok_or_else(|| {
-                            format!(
-                                "missing or invalid inferred-any count for {} in setup {}",
-                                source["path"], setup["name"]
-                            )
-                        })?;
+                    total += locations.len() as u64;
                 }
-                Some("not-in-program") => {}
-                _ => {
+                InferredAnyFindings::Unavailable(state) if state == "not-in-program" => {}
+                InferredAnyFindings::Unavailable(_) => {
                     return Err(format!(
-                        "unknown inferred-any findings for {} in setup {}",
-                        source["path"], setup["name"]
+                        "unknown inferred-any findings for {path} in setup {name}"
                     ));
                 }
             }
@@ -116,10 +112,10 @@ fn inferred_total(result: &Value, setup: &Value) -> Result<Option<u64>, String> 
     Ok(applicable.then_some(total))
 }
 
-pub(super) fn checks(result: &Value, limits: Thresholds) -> Vec<Value> {
+pub(super) fn checks(result: Option<&Assessment>, limits: Thresholds) -> Vec<QualityCheck> {
     let mut checks = Vec::new();
     if let Some(limit) = limits.max_inferred_any {
-        let setups = array(&result["setups"]);
+        let setups = result.map_or(&[][..], Assessment::setups);
         if setups.is_empty() {
             checks.push(count_check(
                 "maxInferredAny",
@@ -127,9 +123,10 @@ pub(super) fn checks(result: &Value, limits: Thresholds) -> Vec<Value> {
                 Err("missing inferred-any setups".into()),
             ));
         }
-        for setup in setups {
-            let mut check = count_check("maxInferredAny", limit, inferred_total(result, setup));
-            check["setup"] = setup["name"].clone();
+        for (index, setup) in setups.iter().enumerate() {
+            let total = inferred_total(result.unwrap(), index);
+            let mut check = count_check("maxInferredAny", limit, total);
+            check.setup = Some(setup.name.clone());
             checks.push(check);
         }
     }
@@ -141,43 +138,100 @@ pub(super) fn checks(result: &Value, limits: Thresholds) -> Vec<Value> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{readable, report};
+    use super::super::{array, evaluate};
     use super::*;
-    use crate::execution::AssessmentMode;
+    use crate::{
+        analysis::TypeSafety,
+        coverage::{CoverageResult, CoverageStatus, FunctionCoverage},
+        execution::{
+            AssessmentMode, MutationReport, PseudoTestingReport, SetupCheck, SourceAttribution,
+        },
+    };
 
-    fn fixture() -> Value {
-        let findings = |one: Option<u64>, two: u64| {
-            json!([
-                {"setup":"one","state":if one.is_some() { "known" } else { "not-in-program" },"count":one},
-                {"setup":"two","state":"known","count":two},
-                {"setup":"unused","state":"not-in-program","count":null}
-            ])
+    fn inferred(setup: &str, count: Option<usize>) -> InferredAny {
+        InferredAny {
+            setup: setup.into(),
+            findings: match count {
+                Some(count) => InferredAnyFindings::Known(vec![json!({}); count]),
+                None => InferredAnyFindings::Unavailable("not-in-program".into()),
+            },
+        }
+    }
+
+    fn findings(one: Option<usize>, two: usize) -> Option<Vec<InferredAny>> {
+        Some(vec![
+            inferred("one", one),
+            inferred("two", Some(two)),
+            inferred("unused", None),
+        ])
+    }
+
+    fn sources() -> Vec<SourceAttribution> {
+        let syntax = TypeSafety {
+            explicit_any: 1,
+            ts_ignore: 1,
+            ts_expect_error: 1,
+            ts_nocheck: 1,
+            type_assertions: 99,
+            double_assertions: 99,
+            non_null_assertions: 99,
         };
-        let syntax = json!({"explicitAny":1,"tsIgnore":1,"tsExpectError":1,"tsNocheck":1,
-            "typeAssertions":99,"doubleAssertions":99,"nonNullAssertions":99});
-        let functions: Vec<_> = [1, 2]
+        let functions = [1, 2]
             .into_iter()
             .map(|count| {
-                let mut row = syntax.clone();
-                row["inferredAny"] = findings(Some(count), count);
-                json!({"typeSafety":row,"status":if count == 2 { "complexity-only" } else { "measured" }})
+                let mut row = if count == 2 {
+                    FunctionCoverage::example("f", CoverageStatus::ComplexityOnly, None)
+                } else {
+                    FunctionCoverage::example("f", CoverageStatus::Measured, Some(1.0))
+                };
+                row.type_safety = syntax;
+                row.inferred_any = findings(Some(count), count);
+                row
             })
             .collect();
-        json!({"complete":true,"sources":[
-            {"path":"a.ts","result":{"functions":functions,
-                "typeSafety":{"unowned":syntax,"inferredAny":findings(Some(3),3)}}},
-            {"path":"b.ts","result":{"functions":[],
-                "typeSafety":{"unowned":syntax,"inferredAny":findings(None,4)}}}
-        ],"setups":[
-            {"name":"one","inferredAny":{"state":"known"}},
-            {"name":"two","inferredAny":{"state":"known"}},
-            {"name":"unused","inferredAny":{"state":"known"}}
-        ],"mutation":{"complete":true,"score":75}})
+        let mut a = CoverageResult::example(functions);
+        a.type_safety.unowned = syntax;
+        a.type_safety.inferred_any = findings(Some(3), 3);
+        let mut b = CoverageResult::example(Vec::new());
+        b.type_safety.unowned = syntax;
+        b.type_safety.inferred_any = findings(None, 4);
+        vec![
+            SourceAttribution {
+                path: "a.ts".into(),
+                result: Ok(a),
+            },
+            SourceAttribution {
+                path: "b.ts".into(),
+                result: Ok(b),
+            },
+        ]
+    }
+
+    fn setups() -> Vec<SetupCheck> {
+        ["one", "two", "unused"]
+            .into_iter()
+            .map(|name| {
+                let mut setup = SetupCheck::example(name);
+                setup.inferred_any = json!({"state":"known"});
+                setup
+            })
+            .collect()
+    }
+
+    fn assess(sources: Vec<SourceAttribution>, setups: Vec<SetupCheck>) -> Assessment {
+        let extreme = MutationReport::example(Vec::new(), true, None);
+        Assessment::example(AssessmentMode::Check, sources, setups).with_phases(
+            PseudoTestingReport::example(extreme),
+            MutationReport::example(Vec::new(), true, Some(75.0)),
+        )
+    }
+
+    fn fixture() -> Assessment {
+        assess(sources(), setups())
     }
 
     #[test]
     fn totals_include_all_rows_and_unowned_source_without_summing_setups() {
-        let result = fixture();
         for mode in [
             AssessmentMode::Check,
             AssessmentMode::Crap,
@@ -189,14 +243,7 @@ mod tests {
                     max_type_escapes: Some(escapes),
                     ..Thresholds::default()
                 };
-                let (value, code) = report(
-                    Some(mode),
-                    Value::Null,
-                    result.clone(),
-                    0.0,
-                    None,
-                    Some(limits),
-                );
+                let (value, rendered, code) = evaluate(Some(mode), Ok(fixture()), Some(limits));
                 assert_eq!(code, status);
                 assert_eq!(value["complete"], true);
                 let checks = array(&value["quality"]["checks"]);
@@ -214,17 +261,19 @@ mod tests {
                     checks[3]["state"],
                     if escapes < 16 { "failed" } else { "passed" }
                 );
-                assert_eq!(value["result"], result);
-                assert!(readable(&value).contains("maxInferredAny, setup \"two\""));
+                assert_eq!(value["result"], fixture().json());
+                assert!(rendered.contains("maxInferredAny, setup \"two\""));
             }
         }
     }
 
     #[test]
     fn unknown_compiler_blocks_only_requested_inferred_checks_and_preserves_evidence() {
-        let mut result = fixture();
-        result["setups"][1]["inferredAny"] =
-            json!({"state":"unknown","error":"compiler unavailable"});
+        let result = || {
+            let mut setups = setups();
+            setups[1].inferred_any = json!({"state":"unknown","error":"compiler unavailable"});
+            assess(sources(), setups)
+        };
         for limits in [
             Thresholds::default(),
             Thresholds {
@@ -232,14 +281,8 @@ mod tests {
                 ..Thresholds::default()
             },
         ] {
-            let (value, code) = report(
-                Some(AssessmentMode::Check),
-                Value::Null,
-                result.clone(),
-                0.0,
-                None,
-                Some(limits),
-            );
+            let (value, _, code) =
+                evaluate(Some(AssessmentMode::Check), Ok(result()), Some(limits));
             assert_eq!(code, 0);
             assert_eq!(value["complete"], true);
         }
@@ -248,14 +291,8 @@ mod tests {
             min_mutation_score: Some(100.0),
             ..Thresholds::default()
         };
-        let (value, code) = report(
-            Some(AssessmentMode::Check),
-            Value::Null,
-            result.clone(),
-            0.0,
-            None,
-            Some(limits),
-        );
+        let (value, rendered, code) =
+            evaluate(Some(AssessmentMode::Check), Ok(result()), Some(limits));
         assert_eq!(code, 2);
         assert_eq!(value["complete"], false);
         assert_eq!(value["quality"]["state"], "incomplete");
@@ -264,60 +301,42 @@ mod tests {
                 .iter()
                 .all(|check| check["state"] == "incomplete" && check["actual"].is_null())
         );
-        assert_eq!(value["result"]["sources"], result["sources"]);
-        assert_eq!(value["result"]["mutation"], result["mutation"]);
-        assert!(readable(&value).contains("compiler unavailable"));
+        let expected = result().json();
+        assert_eq!(value["result"]["sources"], expected["sources"]);
+        assert_eq!(value["result"]["mutation"], expected["mutation"]);
+        assert!(rendered.contains("compiler unavailable"));
     }
 
     #[test]
     fn missing_unknown_and_unmeasured_source_cannot_pass_as_zero() {
-        let original = fixture();
         let limits = Thresholds {
             max_inferred_any: Some(100),
             ..Thresholds::default()
         };
-        for (pointer, malformed) in [
-            (
-                "/sources/0/result/functions/0/typeSafety/inferredAny",
-                json!([]),
-            ),
-            (
-                "/sources/0/result/functions/0/typeSafety/inferredAny/0/count",
-                Value::Null,
-            ),
-            (
-                "/sources/0/result/functions/0/typeSafety/inferredAny/0/count",
-                json!(-1),
-            ),
-            (
-                "/sources/0/result/functions/0/typeSafety/inferredAny/0/count",
-                json!(1.5),
-            ),
-            (
-                "/sources/0/result/functions/0/typeSafety/inferredAny/0/count",
-                json!(u64::MAX),
-            ),
-            (
-                "/sources/0/result/functions/0/typeSafety/inferredAny/0/state",
-                json!("unknown"),
-            ),
-            (
-                "/sources/1/result/typeSafety/inferredAny/1/state",
-                json!("not-in-program"),
-            ),
-            ("/setups", json!([])),
+        // Collection gives a source's rows one state per setup, so the
+        // rows' JSON shape can no longer be malformed; these states can occur.
+        let unknown_function = || {
+            let mut sources = sources();
+            let measured = sources[0].result.as_mut().unwrap();
+            measured.functions[0].inferred_any.as_mut().unwrap()[0] = InferredAny {
+                setup: "one".into(),
+                findings: InferredAnyFindings::Unavailable("unknown".into()),
+            };
+            assess(sources, setups())
+        };
+        let unmeasured_source = || {
+            let mut sources = sources();
+            let measured = sources[1].result.as_mut().unwrap();
+            measured.type_safety.inferred_any.as_mut().unwrap()[1] = inferred("two", None);
+            assess(sources, setups())
+        };
+        for (case, result) in [
+            ("unknown function findings", unknown_function()),
+            ("source not in any program", unmeasured_source()),
+            ("no setups", assess(sources(), Vec::new())),
         ] {
-            let mut result = original.clone();
-            *result.pointer_mut(pointer).unwrap() = malformed;
-            let (value, code) = report(
-                Some(AssessmentMode::Crap),
-                Value::Null,
-                result,
-                0.0,
-                None,
-                Some(limits),
-            );
-            assert_eq!(code, 2, "accepted {pointer}");
+            let (value, _, code) = evaluate(Some(AssessmentMode::Crap), Ok(result), Some(limits));
+            assert_eq!(code, 2, "accepted {case}");
             assert_eq!(value["quality"]["state"], "incomplete");
             assert!(
                 value["result"]["error"]
@@ -325,63 +344,36 @@ mod tests {
                     .is_some_and(|error| !error.is_empty())
             );
         }
-        let syntax_limits = Thresholds {
-            max_type_escapes: Some(100),
-            ..Thresholds::default()
-        };
-        for malformed in [Value::Null, json!(-1), json!("0"), json!(u64::MAX)] {
-            let mut result = original.clone();
-            result["sources"][1]["result"]["typeSafety"]["unowned"]["explicitAny"] = malformed;
-            assert_eq!(
-                report(
-                    Some(AssessmentMode::Crap),
-                    Value::Null,
-                    result,
-                    0.0,
-                    None,
-                    Some(syntax_limits)
-                )
-                .1,
-                2
-            );
-        }
     }
 
     #[test]
     fn zero_counts_pass_and_existing_incompleteness_takes_precedence() {
-        let mut result = fixture();
-        result["sources"] = json!([{"path":"empty.ts","result":{"functions":[],"typeSafety":{
-            "unowned":{"explicitAny":0,"tsIgnore":0,"tsExpectError":0,"tsNocheck":0},
-            "inferredAny":[{"setup":"one","state":"known","count":0}]
-        }}}]);
-        result["setups"] = json!([{"name":"one","inferredAny":{"state":"known"}}]);
+        let mut empty = CoverageResult::example(Vec::new());
+        empty.type_safety.inferred_any = Some(vec![inferred("one", Some(0))]);
+        let mut setup = SetupCheck::example("one");
+        setup.inferred_any = json!({"state":"known"});
+        let result = assess(
+            vec![SourceAttribution {
+                path: "empty.ts".into(),
+                result: Ok(empty),
+            }],
+            vec![setup],
+        );
         let limits = Thresholds {
             max_type_escapes: Some(0),
             max_inferred_any: Some(0),
             ..Thresholds::default()
         };
-        let (value, code) = report(
-            Some(AssessmentMode::Crap),
-            Value::Null,
-            result.clone(),
-            0.0,
-            None,
-            Some(limits),
-        );
+        let (value, _, code) = evaluate(Some(AssessmentMode::Crap), Ok(result), Some(limits));
         assert_eq!(code, 0);
         assert!(
             array(&value["quality"]["checks"])
                 .iter()
                 .all(|check| check["state"] == "passed" && check["actual"] == 0)
         );
-        result["complete"] = json!(false);
-        result["error"] = json!("original failure");
-        let (value, code) = report(
+        let (value, _, code) = evaluate(
             Some(AssessmentMode::Crap),
-            Value::Null,
-            result,
-            0.0,
-            None,
+            Err("original failure".into()),
             Some(limits),
         );
         assert_eq!(code, 2);

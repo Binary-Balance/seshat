@@ -101,7 +101,12 @@ fn finish(mut value: Value) -> (Value, u8) {
             *score = Value::Null;
         }
     }
-    let status = if signal != 0 {
+    let status = exit_status(signal, value["complete"] != false);
+    (value, status)
+}
+
+fn exit_status(signal: usize, complete: bool) -> u8 {
+    if signal != 0 {
         #[cfg(unix)]
         {
             128 + signal as u8
@@ -111,12 +116,11 @@ fn finish(mut value: Value) -> (Value, u8) {
             // Windows console control events do not have POSIX signal exit codes.
             2
         }
-    } else if value["complete"] == false {
-        2
-    } else {
+    } else if complete {
         0
-    };
-    (value, status)
+    } else {
+        2
+    }
 }
 
 pub fn proof_main() -> ExitCode {

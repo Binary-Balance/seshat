@@ -33,33 +33,46 @@ impl CoverageStatus {
 }
 
 pub struct FunctionCoverage {
-    name: String,
+    pub name: String,
     start: u32,
-    complexity: u32,
-    cognitive_complexity: u32,
-    pub status: CoverageStatus,
+    pub complexity: u32,
+    pub cognitive_complexity: u32,
+    status: CoverageStatus,
     pub type_safety: TypeSafety,
     /// Set by collection, per setup.
     pub inferred_any: Option<Vec<InferredAny>>,
-    coverage_suppressions: u32,
-    covered: usize,
-    total: usize,
+    pub coverage_suppressions: u32,
+    pub covered: usize,
+    pub total: usize,
     pub coverage: Option<f64>,
-    branch_covered: usize,
-    branch_total: usize,
-    branch_coverage: Option<f64>,
+    pub branch_covered: usize,
+    pub branch_total: usize,
+    pub branch_coverage: Option<f64>,
+    /// Present exactly for measured functions.
     crap: Option<f64>,
     // Set only when mutation runs; absent otherwise.
     pub pseudo_test: Option<assessment::PseudoTest>,
 }
 
 impl FunctionCoverage {
-    fn json(&self) -> Value {
-        let basis = (self.status == CoverageStatus::Measured).then_some(if self.branch_total > 0 {
+    pub fn status(&self) -> CoverageStatus {
+        self.status
+    }
+
+    pub fn crap(&self) -> Option<f64> {
+        self.crap
+    }
+
+    /// What CRAP was computed from; absent for unmeasured functions.
+    pub fn coverage_basis(&self) -> Option<&'static str> {
+        (self.status == CoverageStatus::Measured).then_some(if self.branch_total > 0 {
             "branch"
         } else {
             "statement"
-        });
+        })
+    }
+
+    fn json(&self) -> Value {
         let mut row = json!({"name":self.name,"start":self.start,"complexity":self.complexity,
             "cognitiveComplexity":self.cognitive_complexity,"status":self.status.label(),
             "typeSafety":with_inferred_any(json!(self.type_safety), &self.inferred_any),
@@ -67,7 +80,7 @@ impl FunctionCoverage {
             "covered":self.covered,"total":self.total,"coverage":self.coverage,
             "branchCovered":self.branch_covered,"branchTotal":self.branch_total,
             "branchCoverage":self.branch_coverage,
-            "coverageBasis":basis,
+            "coverageBasis":self.coverage_basis(),
             "crap":self.crap});
         if let Some(test) = self.pseudo_test {
             row["pseudoTested"] = json!(match test {
@@ -154,6 +167,12 @@ pub struct CoverageResult {
 pub struct DeclarationRow {
     pub declaration: EquivalentDeclaration,
     resolved: Option<assessment::DeclarationStatus>,
+}
+
+impl DeclarationRow {
+    pub fn status(&self) -> &'static str {
+        self.declaration.status(self.resolved)
+    }
 }
 
 impl CoverageResult {
@@ -795,13 +814,16 @@ fn function_row(
         CoverageStatus::Measured | CoverageStatus::PartiallySuppressed
     ) && branch_total > 0)
         .then(|| branch_covered as f64 / branch_total as f64);
-    let crap = if status != CoverageStatus::Measured {
-        None
-    } else if branch_total > 0 {
-        assessment::score(scope.complexity, branch_covered, branch_total)
-    } else {
+    let crap = (status == CoverageStatus::Measured).then(|| {
+        let (covered, total) = if branch_total > 0 {
+            (branch_covered, branch_total)
+        } else {
+            (covered, total)
+        };
+        // Measured functions have statements, and every scope's complexity is at least 1.
         assessment::score(scope.complexity, covered, total)
-    };
+            .expect("a measured function has a CRAP score")
+    });
     FunctionCoverage {
         name: scope.name.clone(),
         start: scope.span.start,
@@ -920,6 +942,59 @@ pub fn attribute<'a>(
                 resolved: None,
             })
             .collect(),
+    }
+}
+
+// Typed rows for report tests.
+#[cfg(test)]
+impl FunctionCoverage {
+    /// A row with no coverage counts. Only a measured row has a CRAP score.
+    pub fn example(name: &str, status: CoverageStatus, crap: Option<f64>) -> Self {
+        assert_eq!(status == CoverageStatus::Measured, crap.is_some());
+        Self {
+            name: name.into(),
+            start: 0,
+            complexity: 1,
+            cognitive_complexity: 0,
+            status,
+            type_safety: TypeSafety::default(),
+            inferred_any: None,
+            coverage_suppressions: 0,
+            covered: 0,
+            total: 0,
+            coverage: None,
+            branch_covered: 0,
+            branch_total: 0,
+            branch_coverage: None,
+            crap,
+            pseudo_test: None,
+        }
+    }
+}
+
+#[cfg(test)]
+impl CoverageResult {
+    /// A complete result with these rows and no file-level findings.
+    pub fn example(functions: Vec<FunctionCoverage>) -> Self {
+        Self {
+            complete: true,
+            functions,
+            problems: Vec::new(),
+            type_safety: SourceTypeSafety {
+                unowned: TypeSafety::default(),
+                suppressions: Vec::new(),
+                inferred_any: None,
+            },
+            coverage_suppressions: Vec::new(),
+            equivalent_declarations: Vec::new(),
+        }
+    }
+
+    pub fn declare(&mut self, declaration: EquivalentDeclaration) {
+        self.equivalent_declarations.push(DeclarationRow {
+            declaration,
+            resolved: None,
+        });
     }
 }
 

@@ -1,6 +1,13 @@
 // Trusted, quiescent local projects only. This is source isolation, not a sandbox.
 mod collection;
 pub(crate) use collection::SUPPORTED_VERSIONS;
+pub use collection::{
+    Assessment, Diagnostics, MutantOutcome, MutantSetup, MutationReport, PseudoTestingReport,
+    RunnerVersion, SetupCheck, SourceAttribution, UnresolvedBreakdown,
+};
+#[cfg(test)]
+pub use collection::{Check, OperatorCount, SetupSelection};
+pub use history::Ranking;
 mod history;
 mod selection;
 
@@ -752,6 +759,22 @@ fn load_config(path: &Path) -> Result<(PathBuf, Config), String> {
     Ok((path, config))
 }
 
+/// The report's `scope`: the configured source patterns, the selected files
+/// and the setups.
+pub struct Scope {
+    include: Vec<String>,
+    exclude: Vec<String>,
+    pub files: Vec<String>,
+    pub setups: Vec<Value>,
+}
+
+impl Scope {
+    pub fn json(&self) -> Value {
+        json!({"include":self.include,"exclude":self.exclude,"files":self.files,
+            "setups":self.setups})
+    }
+}
+
 pub struct CapturedProject {
     directory: OwnedDirectory,
     config: Config,
@@ -784,10 +807,22 @@ impl CapturedProject {
         self.config.thresholds
     }
 
-    pub fn scope(&self) -> Value {
-        json!({"include":self.config.source.include,"exclude":self.config.source.exclude,
-            "files":self.sources.iter().map(|(path, _)| stable_path(path)).collect::<Vec<_>>(),
-            "setups":self.config.setups.iter().map(|s| json!({"name":s.name,"runner":s.runner.label(),"cwd":s.cwd})).collect::<Vec<_>>()})
+    pub fn scope(&self) -> Scope {
+        Scope {
+            include: self.config.source.include.clone(),
+            exclude: self.config.source.exclude.clone(),
+            files: self
+                .sources
+                .iter()
+                .map(|(path, _)| stable_path(path))
+                .collect(),
+            setups: self
+                .config
+                .setups
+                .iter()
+                .map(|s| json!({"name":s.name,"runner":s.runner.label(),"cwd":s.cwd}))
+                .collect(),
+        }
     }
 
     // Reuse the checked execution copy, never reread the developer's checkout.
@@ -1814,9 +1849,9 @@ mod tests {
             .unwrap();
         }
         let captured = fixture.capture().unwrap();
-        let files = captured.scope()["files"].as_array().unwrap().clone();
+        let files = captured.scope().files;
         for name in ["src/value-🎸.ts", "src/value-�.ts"] {
-            assert!(files.contains(&json!(name)));
+            assert!(files.iter().any(|file| file == name));
         }
         #[cfg(unix)]
         {
