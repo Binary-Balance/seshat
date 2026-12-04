@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { installTarball } from "./diagnostics-overhead.mjs";
+import { sha256 } from "./proof-support.mjs";
 
 for (const nativeOnly of [true, false]) {
   test(
@@ -76,7 +76,7 @@ for (const nativeOnly of [true, false]) {
       assert.equal(installed.artifact.buildMetadata.cargoDependencies.count, 1);
       assert.equal(
         installed.artifact.installedBinary.sha256,
-        createHash("sha256").update(executableBytes).digest("hex"),
+        sha256(executableBytes),
       );
     },
   );
