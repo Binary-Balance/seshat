@@ -448,6 +448,70 @@ fn equivalent_declarations(
     Ok(declarations)
 }
 
+// The scope that owns cognitive complexity at a node, and its nesting depth.
+#[derive(Clone, Copy, Default)]
+struct CognitiveContext {
+    owner: Option<usize>,
+    depth: u32,
+}
+
+// A field initializer's scope, which takes ownership when its value is entered.
+struct PendingInitializer {
+    span: Span,
+    scope: usize,
+}
+
+#[derive(Default)]
+struct CognitiveTraversal {
+    context: CognitiveContext,
+    stack: Vec<CognitiveContext>,
+    parameter_decorators: BTreeMap<u32, CognitiveContext>,
+    initializers: Vec<PendingInitializer>,
+    bodies: BTreeSet<(u32, u32)>,
+    else_ifs: BTreeSet<u32>,
+    logical_children: BTreeSet<u32>,
+}
+
+impl CognitiveTraversal {
+    // Switches context where a parent node arranged it: decorators and field
+    // initializers run outside the code around them, and bodies nest.
+    fn enter(&mut self, node: AstKind<'_>) {
+        let span = node.span();
+        if let AstKind::Decorator(decorator) = node
+            && let Some(context) = self.parameter_decorators.remove(&decorator.span.start)
+        {
+            self.context = context;
+        }
+        if let Some(initializer) = self
+            .initializers
+            .pop_if(|initializer| initializer.span == span)
+        {
+            self.context = CognitiveContext {
+                owner: Some(initializer.scope),
+                depth: 0,
+            };
+        }
+        if self.bodies.remove(&(span.start, span.end)) {
+            self.context.depth += 1;
+        }
+        if let AstKind::Function(f) = node
+            && f.body.is_some()
+        {
+            // Parameter decorators execute when the enclosing scope defines the class.
+            for decorator in f
+                .params
+                .items
+                .iter()
+                .flat_map(|p| &p.decorators)
+                .chain(f.params.rest.iter().flat_map(|p| &p.decorators))
+            {
+                self.parameter_decorators
+                    .insert(decorator.span.start, self.context);
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -491,14 +555,7 @@ pub struct Analysis {
     pub coverage_hint_errors: Vec<String>,
     pub coverage_statements: Vec<CoverageStatement>,
     coverage_if_arms: BTreeMap<u32, (Span, Option<Span>)>,
-    cognitive_owner: Option<usize>,
-    cognitive_depth: u32,
-    cognitive_stack: Vec<(Option<usize>, u32)>,
-    cognitive_parameter_decorators: BTreeMap<u32, (Option<usize>, u32)>,
-    cognitive_initializers: Vec<(Span, usize)>,
-    cognitive_bodies: BTreeSet<(u32, u32)>,
-    else_ifs: BTreeSet<u32>,
-    logical_children: BTreeSet<u32>,
+    cognitive: CognitiveTraversal,
     lexical_scopes: Vec<Span>,
     bindings: BTreeMap<String, usize>,
     functions: Vec<(String, Span, Span)>,
@@ -588,8 +645,7 @@ impl<'a> Visit<'a> for Analysis {
     }
 
     fn enter_node(&mut self, node: AstKind<'a>) {
-        self.cognitive_stack
-            .push((self.cognitive_owner, self.cognitive_depth));
+        self.cognitive.stack.push(self.cognitive.context);
         let span = node.span();
         let declaration_only = match node {
             AstKind::VariableDeclaration(declaration) => declaration.declare,
@@ -705,42 +761,13 @@ impl<'a> Visit<'a> for Analysis {
                 self.switching_reference_sites.insert(unary.span.start);
             }
         }
-        if let AstKind::Decorator(decorator) = node
-            && let Some(context) = self
-                .cognitive_parameter_decorators
-                .remove(&decorator.span.start)
-        {
-            (self.cognitive_owner, self.cognitive_depth) = context;
-        }
-        if self
-            .cognitive_initializers
-            .last()
-            .is_some_and(|(initializer, _)| *initializer == span)
-        {
-            self.cognitive_owner = Some(self.cognitive_initializers.pop().unwrap().1);
-            self.cognitive_depth = 0;
-        }
-        if self.cognitive_bodies.remove(&(span.start, span.end)) {
-            self.cognitive_depth += 1;
-        }
+        // Sets the owner that recursion facts record for calls in this node.
+        self.cognitive.enter(node);
         match node {
             AstKind::BindingIdentifier(id) => {
                 *self.bindings.entry(id.name.to_string()).or_default() += 1;
             }
             AstKind::Function(f) if f.body.is_some() => {
-                // Parameter decorators execute when the enclosing scope defines the class.
-                for decorator in f
-                    .params
-                    .items
-                    .iter()
-                    .flat_map(|p| &p.decorators)
-                    .chain(f.params.rest.iter().flat_map(|p| &p.decorators))
-                {
-                    self.cognitive_parameter_decorators.insert(
-                        decorator.span.start,
-                        (self.cognitive_owner, self.cognitive_depth),
-                    );
-                }
                 if let Some(id) = &f.id {
                     let visibility = if f.r#type == FunctionType::FunctionDeclaration {
                         *self.lexical_scopes.last().unwrap()
@@ -786,7 +813,7 @@ impl<'a> Visit<'a> for Analysis {
             AstKind::CallExpression(call) => {
                 if let Expression::Identifier(id) = call.callee.without_parentheses() {
                     self.dynamic_bindings |= id.name == "eval";
-                    if let Some(owner) = self.cognitive_owner {
+                    if let Some(owner) = self.cognitive.context.owner {
                         self.calls.push((owner, id.name.to_string(), call.span));
                     }
                 }
@@ -1044,7 +1071,7 @@ impl<'a> Visit<'a> for Analysis {
         if lexical_boundary(node) {
             self.lexical_scopes.pop();
         }
-        (self.cognitive_owner, self.cognitive_depth) = self.cognitive_stack.pop().unwrap();
+        self.cognitive.context = self.cognitive.stack.pop().unwrap();
     }
 }
 
@@ -1380,11 +1407,15 @@ impl Analysis {
         if let Some(scope) = scope {
             if field.is_some() {
                 // Computed keys and decorators execute in the enclosing scope.
-                self.cognitive_initializers
-                    .push((scope.span, self.scopes.len()));
+                self.cognitive.initializers.push(PendingInitializer {
+                    span: scope.span,
+                    scope: self.scopes.len(),
+                });
             } else {
-                self.cognitive_owner = Some(self.scopes.len());
-                self.cognitive_depth = 0;
+                self.cognitive.context = CognitiveContext {
+                    owner: Some(self.scopes.len()),
+                    depth: 0,
+                };
             }
             self.scopes.push(scope);
         }
@@ -1887,22 +1918,22 @@ fn cognitive_recursion_requires_unambiguous_visible_bindings() {
 
 impl Analysis {
     fn cognitive_node(&mut self, node: AstKind<'_>) {
-        let Some(owner) = self.cognitive_owner else {
+        let Some(owner) = self.cognitive.context.owner else {
             return;
         };
         let mut increment = 0;
         let mut bodies = Vec::new();
         match node {
             AstKind::IfStatement(statement) => {
-                increment = if self.else_ifs.remove(&statement.span.start) {
+                increment = if self.cognitive.else_ifs.remove(&statement.span.start) {
                     1
                 } else {
-                    1 + self.cognitive_depth
+                    1 + self.cognitive.context.depth
                 };
                 bodies.push(statement.consequent.span());
                 if let Some(alternate) = &statement.alternate {
                     if let Statement::IfStatement(next) = alternate {
-                        self.else_ifs.insert(next.span.start);
+                        self.cognitive.else_ifs.insert(next.span.start);
                     } else {
                         increment += 1;
                         bodies.push(alternate.span());
@@ -1916,7 +1947,7 @@ impl Analysis {
             AstKind::DoWhileStatement(statement) => bodies.push(statement.body.span()),
             AstKind::CatchClause(clause) => bodies.push(clause.body.span),
             AstKind::SwitchStatement(statement) => {
-                increment = 1 + self.cognitive_depth;
+                increment = 1 + self.cognitive.context.depth;
                 bodies.extend(statement.cases.iter().map(GetSpan::span));
             }
             AstKind::ConditionalExpression(expression) => {
@@ -1931,7 +1962,10 @@ impl Analysis {
             }
             AstKind::LogicalExpression(expression)
                 if expression.operator.as_str() != "??"
-                    && !self.logical_children.contains(&expression.span.start) =>
+                    && !self
+                        .cognitive
+                        .logical_children
+                        .contains(&expression.span.start) =>
             {
                 fn operators(
                     expression: &Expression<'_>,
@@ -1949,9 +1983,17 @@ impl Analysis {
                     }
                 }
                 let mut sequence = Vec::new();
-                operators(&expression.left, &mut sequence, &mut self.logical_children);
+                operators(
+                    &expression.left,
+                    &mut sequence,
+                    &mut self.cognitive.logical_children,
+                );
                 sequence.push(expression.operator.as_str());
-                operators(&expression.right, &mut sequence, &mut self.logical_children);
+                operators(
+                    &expression.right,
+                    &mut sequence,
+                    &mut self.cognitive.logical_children,
+                );
                 increment = 1 + sequence
                     .windows(2)
                     .filter(|pair| pair[0] != pair[1])
@@ -1960,10 +2002,11 @@ impl Analysis {
             _ => {}
         }
         if increment == 0 && !bodies.is_empty() {
-            increment = 1 + self.cognitive_depth;
+            increment = 1 + self.cognitive.context.depth;
         }
         self.scopes[owner].cognitive_complexity += increment;
-        self.cognitive_bodies
+        self.cognitive
+            .bodies
             .extend(bodies.into_iter().map(|body| (body.start, body.end)));
     }
 
