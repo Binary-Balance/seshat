@@ -1668,6 +1668,14 @@ fn counted_statement(node: AstKind<'_>) -> bool {
     )
 }
 
+// Nested inline arms duplicate text; fail explicitly before growth is unbounded.
+fn check_switching_size(rendered: &str) -> Result<(), String> {
+    if rendered.len() > 8 * 1024 * 1024 {
+        return Err("experimental switching source exceeds 8 MiB; use source replacement".into());
+    }
+    Ok(())
+}
+
 fn lexical_boundary(node: AstKind<'_>) -> bool {
     matches!(
         node,
@@ -3073,9 +3081,7 @@ impl Analysis {
                                 "(__seshat_active === {} ? ({alternative}) : ({chain}))",
                                 site.first_id + id_offset
                             );
-                            if chain.len() > 8 * 1024 * 1024 {
-                                return Err("experimental switching source exceeds 8 MiB; use source replacement".into());
-                            }
+                            check_switching_size(&chain)?;
                         }
                         out.push_str(&chain);
                     }
@@ -3113,21 +3119,11 @@ impl Analysis {
                         }
                     }
                 }
-                // Nested inline arms duplicate text; fail explicitly before growth is unbounded.
-                if out.len() > 8 * 1024 * 1024 {
-                    return Err(
-                        "experimental switching source exceeds 8 MiB; use source replacement"
-                            .into(),
-                    );
-                }
+                check_switching_size(&out)?;
                 cursor = c.span.end;
             }
             out.push_str(&source[cursor as usize..end as usize]);
-            if out.len() > 8 * 1024 * 1024 {
-                return Err(
-                    "experimental switching source exceeds 8 MiB; use source replacement".into(),
-                );
-            }
+            check_switching_size(&out)?;
             Ok(out)
         }
         let mut alternatives = vec![Value::Null; id_offset];
