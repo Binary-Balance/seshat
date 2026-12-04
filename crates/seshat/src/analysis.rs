@@ -512,6 +512,113 @@ impl CognitiveTraversal {
     }
 }
 
+// A function bound to a name, and the range where that name is visible.
+struct NamedFunction {
+    name: String,
+    span: Span,
+    visibility: Span,
+}
+
+// A call by plain name from the scope that owns it.
+struct Call {
+    caller: usize,
+    callee: String,
+    span: Span,
+}
+
+// Syntax-only facts for finding direct recursion; see `cognitive_recursion`.
+#[derive(Default)]
+struct RecursionFacts {
+    lexical_scopes: Vec<Span>,
+    bindings: BTreeMap<String, usize>,
+    functions: Vec<NamedFunction>,
+    calls: Vec<Call>,
+    write_ranges: Vec<Span>,
+    writes: BTreeSet<String>,
+    dynamic_bindings: bool,
+}
+
+impl RecursionFacts {
+    fn enter(&mut self, node: AstKind<'_>, owner: Option<usize>) {
+        let span = node.span();
+        match node {
+            AstKind::BindingIdentifier(id) => {
+                *self.bindings.entry(id.name.to_string()).or_default() += 1;
+            }
+            AstKind::Function(f) if f.body.is_some() => {
+                if let Some(id) = &f.id {
+                    let visibility = if f.r#type == FunctionType::FunctionDeclaration {
+                        *self.lexical_scopes.last().unwrap()
+                    } else {
+                        f.span
+                    };
+                    self.functions.push(NamedFunction {
+                        name: id.name.to_string(),
+                        span: f.span,
+                        visibility,
+                    });
+                }
+            }
+            AstKind::VariableDeclaration(declaration)
+                if declaration.kind == VariableDeclarationKind::Const =>
+            {
+                for binding in &declaration.declarations {
+                    if let Some(id) = binding.id.get_binding_identifier()
+                        && let Some(init) = &binding.init
+                        && matches!(
+                            init.without_parentheses(),
+                            Expression::FunctionExpression(_)
+                                | Expression::ArrowFunctionExpression(_)
+                        )
+                    {
+                        self.functions.push(NamedFunction {
+                            name: id.name.to_string(),
+                            span: init.without_parentheses().span(),
+                            visibility: *self.lexical_scopes.last().unwrap(),
+                        });
+                    }
+                }
+            }
+            AstKind::AssignmentExpression(a) => self.write_ranges.push(a.left.span()),
+            AstKind::UpdateExpression(a) => self.write_ranges.push(a.argument.span()),
+            AstKind::ForInStatement(a) => self.write_ranges.push(a.left.span()),
+            AstKind::ForOfStatement(a) => self.write_ranges.push(a.left.span()),
+            AstKind::IdentifierReference(id)
+                if self
+                    .write_ranges
+                    .iter()
+                    .any(|range| range.start <= span.start && span.end <= range.end) =>
+            {
+                self.writes.insert(id.name.to_string());
+            }
+            AstKind::CallExpression(call) => {
+                if let Expression::Identifier(id) = call.callee.without_parentheses() {
+                    self.dynamic_bindings |= id.name == "eval";
+                    if let Some(caller) = owner {
+                        self.calls.push(Call {
+                            caller,
+                            callee: id.name.to_string(),
+                            span: call.span,
+                        });
+                    }
+                }
+            }
+            AstKind::WithStatement(_) => self.dynamic_bindings = true,
+            _ => {}
+        }
+        if lexical_boundary(node) {
+            // Case bindings are not visible while evaluating the discriminant.
+            let visibility = match node {
+                AstKind::SwitchStatement(statement) => {
+                    Span::new(statement.discriminant.span().end, span.end)
+                }
+                _ => span,
+            };
+            self.lexical_scopes.push(visibility);
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -556,13 +663,7 @@ pub struct Analysis {
     pub coverage_statements: Vec<CoverageStatement>,
     coverage_if_arms: BTreeMap<u32, (Span, Option<Span>)>,
     cognitive: CognitiveTraversal,
-    lexical_scopes: Vec<Span>,
-    bindings: BTreeMap<String, usize>,
-    functions: Vec<(String, Span, Span)>,
-    calls: Vec<(usize, String, Span)>,
-    write_ranges: Vec<Span>,
-    writes: BTreeSet<String>,
-    dynamic_bindings: bool,
+    recursion: RecursionFacts,
 }
 
 // Plain bindings do not execute user code. Other parameter forms may evaluate
@@ -763,74 +864,7 @@ impl<'a> Visit<'a> for Analysis {
         }
         // Sets the owner that recursion facts record for calls in this node.
         self.cognitive.enter(node);
-        match node {
-            AstKind::BindingIdentifier(id) => {
-                *self.bindings.entry(id.name.to_string()).or_default() += 1;
-            }
-            AstKind::Function(f) if f.body.is_some() => {
-                if let Some(id) = &f.id {
-                    let visibility = if f.r#type == FunctionType::FunctionDeclaration {
-                        *self.lexical_scopes.last().unwrap()
-                    } else {
-                        f.span
-                    };
-                    self.functions
-                        .push((id.name.to_string(), f.span, visibility));
-                }
-            }
-            AstKind::VariableDeclaration(declaration)
-                if declaration.kind == VariableDeclarationKind::Const =>
-            {
-                for binding in &declaration.declarations {
-                    if let Some(id) = binding.id.get_binding_identifier()
-                        && let Some(init) = &binding.init
-                        && matches!(
-                            init.without_parentheses(),
-                            Expression::FunctionExpression(_)
-                                | Expression::ArrowFunctionExpression(_)
-                        )
-                    {
-                        self.functions.push((
-                            id.name.to_string(),
-                            init.without_parentheses().span(),
-                            *self.lexical_scopes.last().unwrap(),
-                        ));
-                    }
-                }
-            }
-            AstKind::AssignmentExpression(a) => self.write_ranges.push(a.left.span()),
-            AstKind::UpdateExpression(a) => self.write_ranges.push(a.argument.span()),
-            AstKind::ForInStatement(a) => self.write_ranges.push(a.left.span()),
-            AstKind::ForOfStatement(a) => self.write_ranges.push(a.left.span()),
-            AstKind::IdentifierReference(id)
-                if self
-                    .write_ranges
-                    .iter()
-                    .any(|range| range.start <= span.start && span.end <= range.end) =>
-            {
-                self.writes.insert(id.name.to_string());
-            }
-            AstKind::CallExpression(call) => {
-                if let Expression::Identifier(id) = call.callee.without_parentheses() {
-                    self.dynamic_bindings |= id.name == "eval";
-                    if let Some(owner) = self.cognitive.context.owner {
-                        self.calls.push((owner, id.name.to_string(), call.span));
-                    }
-                }
-            }
-            AstKind::WithStatement(_) => self.dynamic_bindings = true,
-            _ => {}
-        }
-        if lexical_boundary(node) {
-            // Case bindings are not visible while evaluating the discriminant.
-            let visibility = match node {
-                AstKind::SwitchStatement(statement) => {
-                    Span::new(statement.discriminant.span().end, span.end)
-                }
-                _ => span,
-            };
-            self.lexical_scopes.push(visibility);
-        }
+        self.recursion.enter(node, self.cognitive.context.owner);
         match node {
             AstKind::Function(function) => {
                 if function.return_type.as_ref().is_some_and(|annotation| {
@@ -1069,7 +1103,7 @@ impl<'a> Visit<'a> for Analysis {
 
     fn leave_node(&mut self, node: AstKind<'a>) {
         if lexical_boundary(node) {
-            self.lexical_scopes.pop();
+            self.recursion.lexical_scopes.pop();
         }
         self.cognitive.context = self.cognitive.stack.pop().unwrap();
     }
@@ -2011,30 +2045,32 @@ impl Analysis {
     }
 
     fn cognitive_recursion(&mut self) {
-        if self.dynamic_bindings {
+        if self.recursion.dynamic_bindings {
             return;
         }
         // Syntax alone cannot resolve aliases or shadowing. Only unique, unwritten bindings qualify.
         let functions: BTreeMap<_, _> = self
+            .recursion
             .functions
             .iter()
-            .filter(|(name, _, _)| {
-                self.bindings.get(name) == Some(&1) && !self.writes.contains(name)
+            .filter(|function| {
+                self.recursion.bindings.get(&function.name) == Some(&1)
+                    && !self.recursion.writes.contains(&function.name)
             })
-            .filter_map(|(name, target, visibility)| {
+            .filter_map(|function| {
                 self.scopes
                     .iter()
-                    .position(|scope| !scope.implicit && scope.span == *target)
-                    .map(|index| (name.as_str(), (index, *visibility)))
+                    .position(|scope| !scope.implicit && scope.span == function.span)
+                    .map(|index| (function.name.as_str(), (index, function.visibility)))
             })
             .collect();
         let mut edges = vec![BTreeSet::new(); self.scopes.len()];
-        for (caller, name, span) in &self.calls {
-            if let Some((callee, visibility)) = functions.get(name.as_str())
-                && visibility.start <= span.start
-                && span.end <= visibility.end
+        for call in &self.recursion.calls {
+            if let Some((callee, visibility)) = functions.get(call.callee.as_str())
+                && visibility.start <= call.span.start
+                && call.span.end <= visibility.end
             {
-                edges[*caller].insert(*callee);
+                edges[call.caller].insert(*callee);
             }
         }
         // shortcut: reachability per function, use strongly connected components if call graphs grow large.
