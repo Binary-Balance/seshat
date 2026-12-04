@@ -1587,3 +1587,43 @@ fn line_separators_cannot_inflate_coverage() {
         }
     }
 }
+
+#[test]
+fn pseudo_test_fields_appear_only_once_mutation_sets_them() {
+    let source = "function f() { return 1; }";
+    let analysis = Analysis::inspect("source.ts", source).unwrap();
+    let mut result = super::attribute(&analysis, "source.ts", source, std::iter::empty());
+    assert_eq!(result.json()["functions"][0].get("pseudoTestStatus"), None);
+    for (test, tested, status, reason) in [
+        (
+            assessment::PseudoTest::NotApplicable("empty"),
+            Value::Null,
+            "not-applicable",
+            json!("empty"),
+        ),
+        (
+            assessment::PseudoTest::Unknown,
+            Value::Null,
+            "unknown",
+            Value::Null,
+        ),
+        (
+            assessment::PseudoTest::PseudoTested,
+            json!(true),
+            "pseudo-tested",
+            Value::Null,
+        ),
+        (
+            assessment::PseudoTest::Checked,
+            json!(false),
+            "checked",
+            Value::Null,
+        ),
+    ] {
+        result.functions[0].pseudo_test = Some(test);
+        let row = &result.json()["functions"][0];
+        assert_eq!(row["pseudoTested"], tested, "{status}");
+        assert_eq!(row["pseudoTestStatus"], status);
+        assert_eq!(row["pseudoTestReason"], reason, "{status}");
+    }
+}
