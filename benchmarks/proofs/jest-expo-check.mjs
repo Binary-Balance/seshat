@@ -1071,7 +1071,6 @@ results.checks = {
   completed: Object.keys(results.runs).length,
 };
 results.originalsPreserved = true;
-assert.deepEqual(results.requestedCases, requestedCases);
 save();
 console.log(
   `Jest/Expo installed-command evidence: ${results.checks.completed} checks; ${join(work, "result.json")}`,

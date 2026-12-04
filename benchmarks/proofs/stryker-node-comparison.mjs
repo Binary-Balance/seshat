@@ -41,10 +41,6 @@ const compiler = join(repo, "benchmarks/node_modules/typescript/bin/tsc");
 const collector = join(proofHere, "collect-node.mjs");
 const strykerBinary = join(strykerHere, "node_modules/.bin/stryker");
 const nodeCommand = process.execPath;
-const defaultTarball = join(
-  repo,
-  "work/npm-pack-BR2zxn/binary-balance-seshat-0.0.0.tgz",
-);
 const defaultTimeoutMs = 180000;
 const equalityOnlyExclusions = [
   "ArithmeticOperator",
@@ -73,7 +69,7 @@ const cli = parseArgs({
     output: { type: "string" },
     repo: { type: "string", default: repo },
     "seshat-binary": { type: "string" },
-    "seshat-tarball": { type: "string", default: defaultTarball },
+    "seshat-tarball": { type: "string" },
     tool: { type: "string", default: "both" },
     workers: { type: "string", default: "1" },
     samples: { type: "string", default: "5" },
@@ -943,6 +939,10 @@ function runSelfCheck() {
 }
 
 function assertUsage() {
+  assert.ok(
+    cli["seshat-tarball"] || cli["seshat-binary"],
+    "--seshat-tarball PATH or --seshat-binary PATH is required",
+  );
   assert.ok(existsSync(compiler), `TypeScript compiler missing: ${compiler}`);
   assert.ok(existsSync(strykerBinary), `Stryker CLI missing: ${strykerBinary}`);
   assert.ok(existsSync(collector), `coverage collector missing: ${collector}`);
@@ -960,14 +960,13 @@ function main() {
   }
   assertUsage();
   const workRoot = mkdtempSync(join(root, "work/stryker-node-comparison-"));
-  const tarball = resolve(cli["seshat-tarball"]);
   const seshat = cli["seshat-binary"]
     ? {
         binary: resolve(cli["seshat-binary"]),
         version: "provided",
         artifact: null,
       }
-    : installSeshat(tarball, workRoot);
+    : installSeshat(resolve(cli["seshat-tarball"]), workRoot);
   assert.ok(
     statSync(seshat.binary).isFile(),
     `Seshat binary missing: ${seshat.binary}`,
