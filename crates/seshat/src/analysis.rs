@@ -1034,63 +1034,7 @@ impl<'a> Visit<'a> for Analysis {
         }
         self.record_scope(node);
         self.cognitive_node(node);
-        match node {
-            AstKind::IfStatement(_)
-            | AstKind::ForStatement(_)
-            | AstKind::ForInStatement(_)
-            | AstKind::ForOfStatement(_)
-            | AstKind::WhileStatement(_)
-            | AstKind::DoWhileStatement(_)
-            | AstKind::SwitchStatement(_)
-            | AstKind::ReturnStatement(_)
-            | AstKind::ThrowStatement(_)
-            | AstKind::TryStatement(_)
-            | AstKind::BreakStatement(_)
-            | AstKind::ContinueStatement(_)
-            | AstKind::ExpressionStatement(_)
-            | AstKind::LabeledStatement(_)
-            | AstKind::DebuggerStatement(_)
-            | AstKind::VariableDeclaration(_) => {
-                self.statement_starts.insert(node.span().start);
-            }
-            AstKind::VariableDeclarator(v) => {
-                self.statement_starts.insert(v.span.start);
-                if let Some(value) = &v.init {
-                    self.statement_starts.insert(value.span().start);
-                    // Source maps may omit the initializer's parentheses.
-                    self.statement_starts
-                        .insert(value.without_parentheses().span().start);
-                }
-            }
-            AstKind::FormalParameter(p) => {
-                if let Some(v) = &p.initializer {
-                    self.parameter_values.push(v.span());
-                    self.statement_starts.insert(v.span().start);
-                }
-            }
-            AstKind::AssignmentPattern(p) => {
-                self.parameter_values.push(p.right.span());
-                self.statement_starts.insert(p.right.span().start);
-            }
-            AstKind::BindingProperty(p) if p.computed => {
-                self.parameter_values.push(p.key.span());
-            }
-            AstKind::Decorator(decorator) => {
-                self.parameter_values.push(decorator.expression.span());
-            }
-            AstKind::ArrowFunctionExpression(f)
-                if !matches!(f.body, ArrowFunctionBody::FunctionBody(_)) =>
-            {
-                self.statement_starts.insert(f.body.span().start);
-                // Source-map tooling can omit parentheses around a concise return.
-                // Recognise its AST expression, not arbitrary interior coordinates.
-                if let Some(expression) = f.body.as_expression() {
-                    self.statement_starts
-                        .insert(expression.without_parentheses().span().start);
-                }
-            }
-            _ => {}
-        }
+        self.record_statement_starts(node);
         self.record_coverage_statement(node);
         self.record_decision(node);
         self.record_operator_site(node);
@@ -1278,21 +1222,7 @@ impl Analysis {
 
     fn record_coverage_statement(&mut self, node: AstKind<'_>) {
         let required_statement = match node {
-            AstKind::IfStatement(_)
-            | AstKind::ForStatement(_)
-            | AstKind::ForInStatement(_)
-            | AstKind::ForOfStatement(_)
-            | AstKind::WhileStatement(_)
-            | AstKind::DoWhileStatement(_)
-            | AstKind::SwitchStatement(_)
-            | AstKind::ReturnStatement(_)
-            | AstKind::ThrowStatement(_)
-            | AstKind::TryStatement(_)
-            | AstKind::BreakStatement(_)
-            | AstKind::ContinueStatement(_)
-            | AstKind::ExpressionStatement(_)
-            | AstKind::LabeledStatement(_)
-            | AstKind::DebuggerStatement(_) => Some(CoverageStatement {
+            _ if counted_statement(node) => Some(CoverageStatement {
                 span: node.span(),
                 unwrapped: node.span(),
                 kind: CoverageStatementKind::Statement,
@@ -1459,6 +1389,51 @@ impl Analysis {
             self.scopes.push(scope);
         }
     }
+
+    fn record_statement_starts(&mut self, node: AstKind<'_>) {
+        if counted_statement(node) || matches!(node, AstKind::VariableDeclaration(_)) {
+            self.statement_starts.insert(node.span().start);
+        }
+        match node {
+            AstKind::VariableDeclarator(v) => {
+                self.statement_starts.insert(v.span.start);
+                if let Some(value) = &v.init {
+                    self.statement_starts.insert(value.span().start);
+                    // Source maps may omit the initializer's parentheses.
+                    self.statement_starts
+                        .insert(value.without_parentheses().span().start);
+                }
+            }
+            AstKind::FormalParameter(p) => {
+                if let Some(v) = &p.initializer {
+                    self.parameter_values.push(v.span());
+                    self.statement_starts.insert(v.span().start);
+                }
+            }
+            AstKind::AssignmentPattern(p) => {
+                self.parameter_values.push(p.right.span());
+                self.statement_starts.insert(p.right.span().start);
+            }
+            AstKind::BindingProperty(p) if p.computed => {
+                self.parameter_values.push(p.key.span());
+            }
+            AstKind::Decorator(decorator) => {
+                self.parameter_values.push(decorator.expression.span());
+            }
+            AstKind::ArrowFunctionExpression(f)
+                if !matches!(f.body, ArrowFunctionBody::FunctionBody(_)) =>
+            {
+                self.statement_starts.insert(f.body.span().start);
+                // Source-map tooling can omit parentheses around a concise return.
+                // Recognise its AST expression, not arbitrary interior coordinates.
+                if let Some(expression) = f.body.as_expression() {
+                    self.statement_starts
+                        .insert(expression.without_parentheses().span().start);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 // Follows Stryker: arithmetic on a string literal is concatenation or
@@ -1477,6 +1452,28 @@ fn has_string_operand(b: &BinaryExpression<'_>) -> bool {
         left => left,
     };
     string(left) || string(&b.right)
+}
+
+// Statements that carry their own coverage statement counter.
+fn counted_statement(node: AstKind<'_>) -> bool {
+    matches!(
+        node,
+        AstKind::IfStatement(_)
+            | AstKind::ForStatement(_)
+            | AstKind::ForInStatement(_)
+            | AstKind::ForOfStatement(_)
+            | AstKind::WhileStatement(_)
+            | AstKind::DoWhileStatement(_)
+            | AstKind::SwitchStatement(_)
+            | AstKind::ReturnStatement(_)
+            | AstKind::ThrowStatement(_)
+            | AstKind::TryStatement(_)
+            | AstKind::BreakStatement(_)
+            | AstKind::ContinueStatement(_)
+            | AstKind::ExpressionStatement(_)
+            | AstKind::LabeledStatement(_)
+            | AstKind::DebuggerStatement(_)
+    )
 }
 
 fn lexical_boundary(node: AstKind<'_>) -> bool {
