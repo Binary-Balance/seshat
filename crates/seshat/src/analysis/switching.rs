@@ -1,0 +1,216 @@
+// The experimental switching transform: all mutants in one prepared source.
+use super::{Analysis, MutationOperator, OperatorExpression};
+use oxc_ast::{AstKind, ast::Expression};
+use serde_json::{Value, json};
+
+// Nested inline arms duplicate text; fail explicitly before growth is unbounded.
+fn check_switching_size(rendered: &str) -> Result<(), String> {
+    if rendered.len() > 8 * 1024 * 1024 {
+        return Err("experimental switching source exceeds 8 MiB; use source replacement".into());
+    }
+    Ok(())
+}
+
+impl Analysis {
+    pub(super) fn record_switching_references(&mut self, node: AstKind<'_>) {
+        let chain_reference = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary) if unary.operator.as_str() == "delete" => {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = chain_reference
+            && let Expression::ChainExpression(chain) = expression.get_inner_expression()
+        {
+            self.switching_chain_references.insert(chain.span.start);
+        }
+        let reference_context = match node {
+            AstKind::CallExpression(call) => Some(&call.callee),
+            AstKind::TaggedTemplateExpression(template) => Some(&template.tag),
+            AstKind::UnaryExpression(unary)
+                if matches!(unary.operator.as_str(), "delete" | "typeof") =>
+            {
+                Some(&unary.argument)
+            }
+            _ => None,
+        };
+        if let Some(expression) = reference_context
+            && let Expression::UnaryExpression(unary) = expression.get_inner_expression()
+            && unary.operator.as_str() == "!"
+        {
+            let argument = unary.argument.get_inner_expression();
+            if argument.is_identifier_reference()
+                || argument.is_member_expression()
+                || matches!(argument, Expression::ChainExpression(_))
+            {
+                self.switching_reference_sites.insert(unary.span.start);
+            }
+        }
+    }
+
+    pub fn switched(&self, source: &str) -> Result<String, String> {
+        self.switched_with_offset(source, 0)
+    }
+
+    pub fn switched_with_offset(&self, source: &str, id_offset: usize) -> Result<String, String> {
+        let start = self
+            .switching_start
+            .ok_or("experimental switching requires a non-declaration TypeScript source")?;
+        if source.contains("__seshat_") {
+            return Err("proof helper name collision".into());
+        }
+        // Conditional arms produce values, so they cannot expose an operand's reference.
+        if self.operators.iter().any(|site| {
+            site.kind == MutationOperator::Boolean
+                && self.switching_reference_sites.contains(&site.span.start)
+        }) {
+            return Err("experimental switching cannot remove ! in call/tag targets or delete/typeof operands that expose references; use source replacement".into());
+        }
+        if self.operators.iter().any(|site| {
+            matches!(site.expression, OperatorExpression::Optional { .. })
+                && self.switching_chain_references.contains(&site.span.start)
+        }) {
+            return Err("experimental switching cannot wrap optional chains in call/tag targets or delete operands; use source replacement".into());
+        }
+        fn render(
+            a: &Analysis,
+            source: &str,
+            start: u32,
+            end: u32,
+            id_offset: usize,
+            first_site: usize,
+        ) -> Result<String, String> {
+            let mut out = String::new();
+            let mut cursor = start;
+            for (index, c) in a.operators.iter().enumerate().skip(first_site) {
+                if c.span.start < cursor || c.span.end > end {
+                    continue;
+                }
+                out.push_str(&source[cursor as usize..c.span.start as usize]);
+                if matches!(
+                    c.kind,
+                    MutationOperator::Logical | MutationOperator::Optional
+                ) || matches!(
+                    c.expression,
+                    OperatorExpression::BooleanLiteral | OperatorExpression::LogicalNot
+                ) {
+                    out.push_str(a.statement_separator(c.span.start, start));
+                }
+                match c.expression {
+                    OperatorExpression::Statement => {
+                        let statement =
+                            render(a, source, c.span.start, c.span.end, id_offset, index + 1)?;
+                        // A block prevents a generated if from capturing an existing else.
+                        out.push_str(&format!(
+                            "{{ if (__seshat_active !== {}) {{\n{statement}\n;}} }}",
+                            c.first_id + id_offset
+                        ));
+                    }
+                    OperatorExpression::BooleanLiteral => {
+                        out.push_str(&format!(
+                            "(__seshat_active === {} ? {} : {})",
+                            c.first_id + id_offset,
+                            c.replacements[0],
+                            c.original
+                        ));
+                    }
+                    OperatorExpression::Optional { .. } => {
+                        let next = a
+                            .operators
+                            .iter()
+                            .enumerate()
+                            .skip(index + 1)
+                            .find(|(_, site)| {
+                                site.span != c.span
+                                    || !matches!(
+                                        site.expression,
+                                        OperatorExpression::Optional { .. }
+                                    )
+                            })
+                            .map_or(a.operators.len(), |(index, _)| index);
+                        let mut chain =
+                            render(a, source, c.span.start, c.span.end, id_offset, next)?;
+                        for site in a.operators[index..next].iter().rev() {
+                            // Keep offsets valid for nested operators while rendering each arm.
+                            let mut changed = source.to_owned();
+                            changed.replace_range(
+                                site.offset..site.offset + 2,
+                                if site.replacements[0] == "." {
+                                    " ."
+                                } else {
+                                    "  "
+                                },
+                            );
+                            let alternative =
+                                render(a, &changed, c.span.start, c.span.end, id_offset, next)?;
+                            chain = format!(
+                                "(__seshat_active === {} ? ({alternative}) : ({chain}))",
+                                site.first_id + id_offset
+                            );
+                            check_switching_size(&chain)?;
+                        }
+                        out.push_str(&chain);
+                    }
+                    OperatorExpression::LogicalNot => {
+                        let argument = render(
+                            a,
+                            source,
+                            c.span.start + 1,
+                            c.span.end,
+                            id_offset,
+                            index + 1,
+                        )?;
+                        out.push_str(&format!(
+                            "(__seshat_active === {} ? ({argument}) : !({argument}))",
+                            c.first_id + id_offset
+                        ));
+                    }
+                    OperatorExpression::Binary { left, right } => {
+                        let left = render(a, source, left.start, left.end, id_offset, index + 1)?;
+                        let right =
+                            render(a, source, right.start, right.end, id_offset, index + 1)?;
+                        if matches!(
+                            c.kind,
+                            MutationOperator::Logical | MutationOperator::Optional
+                        ) {
+                            // Inline arms preserve short-circuiting, await/yield and direct eval scope.
+                            out.push_str(&format!("(__seshat_active === {} ? (({left}) {} ({right})) : (({left}) {} ({right})))",
+                        c.first_id + id_offset, c.replacements[0], c.original));
+                        } else {
+                            out.push_str(&format!(
+                                "__seshat_compare({}, ({left}), ({right}), {:?})",
+                                c.first_id + id_offset,
+                                c.original
+                            ));
+                        }
+                    }
+                }
+                check_switching_size(&out)?;
+                cursor = c.span.end;
+            }
+            out.push_str(&source[cursor as usize..end as usize]);
+            check_switching_size(&out)?;
+            Ok(out)
+        }
+        let mut alternatives = vec![Value::Null; id_offset];
+        alternatives.extend(self.operators.iter().flat_map(|c| {
+            c.replacements
+                .iter()
+                .enumerate()
+                .map(move |(i, op)| json!([c.first_id + id_offset + i, c.first_id + id_offset, op]))
+        }));
+        // This helper proof intentionally measures transpile-only execution. Strict type checking
+        // and syntax that observes transformed function text are separate compatibility checks.
+        let prefix = format!(
+            "\nif (!(globalThis as any).process?.env) throw new Error('experimental switching requires globalThis.process.env');\nconst __seshat_active = Number((globalThis as any).process.env.SESHAT_MUTANT_ID ?? -1);\nconst __seshat_alternatives = {};\n",
+            json!(alternatives)
+        );
+        let helper = "function __seshat_compare(site: number, a: any, b: any, op: string) {\n  const alternative = __seshat_alternatives[__seshat_active];\n  if (alternative && alternative[1] === site) op = alternative[2] as string;\n  switch(op) { case '<': return a < b; case '<=': return a <= b; case '>': return a > b; case '>=': return a >= b; case '==': return a == b; case '!=': return a != b; case '===': return a === b; case '!==': return a !== b; case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return a / b; default: throw Error('unknown operator'); }\n}\n";
+        Ok(source[..start as usize].to_owned()
+            + &prefix
+            + helper
+            + &render(self, source, start, source.len() as u32, id_offset, 0)?)
+    }
+}
