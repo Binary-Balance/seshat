@@ -14,6 +14,12 @@ coordinates and mutation edits, including the experimental switching transform.
 Nested functions have independent complexity counts. Class initialisers and
 static blocks receive complexity results but are outside CRAP scoring.
 
+`analysis.rs` is the module root and holds the types other modules use. The work
+is split by concern under `analysis/`: `inspection.rs` (the single traversal and
+scope recording), `complexity.rs`, `type_safety.rs`, `coverage_hints.rs`,
+`mutation.rs` (operator sites, edits and equivalence declarations) and
+`switching.rs`.
+
 Function rows also report [cognitive complexity](cognitive-complexity.md),
 calculated in the same syntax-tree traversal. It starts at zero, accounts for
 nesting and never replaces the cyclomatic input to CRAP.
