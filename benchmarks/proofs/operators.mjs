@@ -13,18 +13,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 import ts from "../node_modules/typescript/lib/typescript.js";
+import { cliBinary as binary, proofBinary as proof } from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
-const suffix = process.platform === "win32" ? ".exe" : "";
-const binary = resolve(
-  process.env.SESHAT_CLI_BINARY ??
-    `crates/seshat/target/release/seshat${suffix}`,
-);
-const proof = resolve(
-  process.env.SESHAT_PROOF_BINARY ??
-    `crates/seshat/target/release/seshat-proofs${suffix}`,
-);
 mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
 const work = mkdtempSync(join(repo, "work/assurance-proofs/operators-"));
 const project = join(work, "input");

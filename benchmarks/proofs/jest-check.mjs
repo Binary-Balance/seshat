@@ -1,23 +1,27 @@
 // Plain Jest: resolved environments, coverage locations, verdict parity and rejection controls.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  readdirSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { npmCommand } from "../../packaging/npm.mjs";
 import { runProcess } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  removeAfterSuccess,
+  repo,
+  sanitize,
+  sha256,
+  targetBinary,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const [npm, ...npmArgs] = npmCommand();
 const { values } = parseArgs({
   options: { cli: { type: "string" }, deps: { type: "string" } },
@@ -25,11 +29,10 @@ const { values } = parseArgs({
 const cli = resolve(
   values.cli ??
     process.env.SESHAT_CLI_BINARY ??
-    "crates/seshat/target/debug/seshat",
+    targetBinary("seshat", "debug"),
 );
 const fixture = join(repo, "examples/jest");
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/jest-check-"));
+const work = workDirectory("jest-check");
 const project = join(work, "input 🎸"),
   scratch = join(work, "scratch");
 cpSync(fixture, project, {
@@ -84,26 +87,11 @@ const originalTests = readFileSync(
   "utf8",
 );
 const source = readFileSync(join(project, "src/rules.ts"));
-const portable = (value) => {
-  if (typeof value === "string")
-    return value
-      .replaceAll(repo, "<repo>")
-      .replaceAll(repo.replaceAll("\\", "/"), "<repo>");
-  if (Array.isArray(value)) return value.map(portable);
-  if (value && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [
-        portable(key),
-        portable(entry),
-      ]),
-    );
-  return value;
-};
 const evidence = {
   node: process.versions.node,
   platform: process.platform,
   arch: process.arch,
-  cliSha256: createHash("sha256").update(readFileSync(cli)).digest("hex"),
+  cliSha256: sha256(readFileSync(cli)),
   cases: {},
 };
 function config(extra = {}) {
@@ -134,7 +122,7 @@ async function run(
   if (switching) args.push("--experimental-switching");
   const child = await runProcess(cli, args, repo, {}, 180000);
   assert.equal(
-    createHash("sha256").update(readFileSync(cli)).digest("hex"),
+    sha256(readFileSync(cli)),
     evidence.cliSha256,
     "proof executable changed during the run",
   );
@@ -164,8 +152,8 @@ async function run(
     source,
     "original source changed",
   );
-  assert.deepEqual(readdirSync(scratch), [], "capture was not removed");
-  evidence.cases[name] = portable(report);
+  assertScratchEmpty(scratch, "capture was not removed");
+  evidence.cases[name] = sanitize(report, [[repo, "<repo>"]]);
   console.log(`${name}: exit ${child.status}, complete=${report.complete}`);
   return report;
 }
@@ -323,12 +311,8 @@ for (const [name, relative] of [
 const output = resolve(
   process.env.SESHAT_PROOF_OUTPUT ?? join(work, "result.json"),
 );
-mkdirSync(dirname(output), { recursive: true });
-writeFileSync(output, JSON.stringify(evidence, null, 2) + "\n");
+writeEvidence(output, evidence);
 console.log(
   `Plain Jest checks passed: ${Object.keys(evidence.cases).length} cases; ${output}`,
 );
-// Success keeps the result; dependency copies and scratch are large and
-// reproducible. A failure exits before this and keeps everything.
-for (const path of [join(project, "node_modules"), scratch])
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+removeAfterSuccess([join(project, "node_modules"), scratch]);

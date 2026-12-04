@@ -1,15 +1,12 @@
 // Native combined assessment of the checked-in React, Fastify and Vitest fixture.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -18,9 +15,18 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { npmCommand } from "../../packaging/npm.mjs";
 import { nodeCommand, noRustProof, runProcess } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  removeAfterSuccess,
+  repo,
+  sanitize,
+  sha256,
+  targetBinary,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
 const [npm, ...npmArgs] = npmCommand();
 const sourceVersion = readFileSync(
   join(repo, "crates/seshat/Cargo.toml"),
@@ -104,8 +110,7 @@ assert.ok(
 const wantedCases = new Set(requestedCases);
 const wanted = (name) => wantedCases.has(name);
 const installed = Boolean(tarballArg || cliArg);
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/vitest-check-"));
+const work = workDirectory("vitest-check");
 const project = join(work, "input 🎸");
 const scratch = join(work, "scratch");
 mkdirSync(project);
@@ -120,8 +125,6 @@ const rustProof = installed
   ? await noRustProof(repo)
   : { env: {}, evidence: null };
 const portable = (path) => relative(repo, path) || ".";
-const sha256 = (path) =>
-  createHash("sha256").update(readFileSync(path)).digest("hex");
 const writeJson = (path, value) =>
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 const packageVersion = (path) => JSON.parse(readFileSync(path, "utf8")).version;
@@ -165,13 +168,11 @@ function fixtureVersions(root) {
   );
 }
 
-function sanitize(value) {
-  return JSON.parse(
-    JSON.stringify(value)
-      .replaceAll(work, "<work>")
-      .replaceAll(project, "<project>"),
-  );
-}
+const withPlaceholders = (value) =>
+  sanitize(value, [
+    [work, "<work>"],
+    [project, "<project>"],
+  ]);
 
 const dependencyRoot = values.deps ? resolve(values.deps) : here;
 const dependencyModules = dependencyNodeModules(dependencyRoot);
@@ -257,9 +258,9 @@ const config = {
 };
 const resultPath = process.env.SESHAT_PROOF_OUTPUT;
 const save = () => {
-  const output = sanitize(results);
-  writeJson(join(work, "result.json"), output);
-  if (resultPath) writeJson(resultPath, output);
+  const output = withPlaceholders(results);
+  writeEvidence(join(work, "result.json"), output);
+  if (resultPath) writeEvidence(resultPath, output);
 };
 
 let cli;
@@ -304,13 +305,16 @@ if (tarballArg) {
   assert.ok(packageName, "npm did not install a native Seshat payload");
   const native = join(scope, packageName, "bin", executable);
   cli = realpathSync(native);
-  cliEvidence = { source: "tarball", tarballSha256: sha256(tarball) };
+  cliEvidence = {
+    source: "tarball",
+    tarballSha256: sha256(readFileSync(tarball)),
+  };
 } else if (cliArg) {
   cli = realpathSync(resolve(cliArg));
   assert.ok(statSync(cli).isFile(), "CLI executable is missing");
   cliEvidence = { source: "executable" };
 } else {
-  cli = join(repo, "crates/seshat/target/release/seshat-proofs");
+  cli = targetBinary("seshat-proofs");
   assert.ok(statSync(cli).isFile(), "legacy proof executable is missing");
   cliEvidence = { source: "legacy-proof" };
 }
@@ -323,7 +327,11 @@ if (installed) {
         .version
     : sourceVersion;
   assert.equal(version, `seshat ${expectedVersion}`);
-  cliEvidence = { ...cliEvidence, version, binarySha256: sha256(cli) };
+  cliEvidence = {
+    ...cliEvidence,
+    version,
+    binarySha256: sha256(readFileSync(cli)),
+  };
 }
 const results = {
   version: 1,
@@ -365,13 +373,13 @@ async function check(name, input, flags = []) {
   results.runs[name] = {
     config: input,
     execution: { status: run.status, signal: run.signal, stderr: run.stderr },
-    result: sanitize(result),
-    ...(installed ? { report: sanitize(report) } : {}),
+    result: withPlaceholders(result),
+    ...(installed ? { report: withPlaceholders(report) } : {}),
     wallMs: run.ms,
   };
   save();
   assert.equal(run.status, result.complete ? 0 : 2, run.stderr);
-  assert.deepEqual(readdirSync(scratch), [], "Native session must clean up");
+  assertScratchEmpty(scratch, "Native session must clean up");
   const phases = [result.pseudoTesting, result.mutation].filter(Boolean);
   if (
     result.setups?.[0].coverage.state === "passed" &&
@@ -962,12 +970,9 @@ save();
 console.log(
   `Vitest ${installed ? "installed-command" : "native"} evidence: ${results.checks.completed} checks; ${join(work, "result.json")}`,
 );
-// Success keeps the result; dependency copies and scratch are large and
-// reproducible. A failure exits before this and keeps everything.
-for (const path of [
+removeAfterSuccess([
   join(project, "node_modules"),
   join(work, "cli-consumer", "node_modules"),
   join(work, "npm-cache"),
   scratch,
-])
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+]);

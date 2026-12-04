@@ -6,7 +6,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   readlinkSync,
@@ -19,10 +18,17 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { killTree, nodeCommand, runProcess } from "./process.mjs";
+import {
+  assertScratchEmpty,
+  removeAfterSuccess,
+  repo,
+  sanitize,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const windows = process.platform === "win32";
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
 const fixture = join(here, "fixtures/vitest-browser");
 const { values } = parseArgs({
   options: {
@@ -248,10 +254,7 @@ assert.ok(
   `--cases and --skip must name: ${allCases.join(", ")}`,
 );
 
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(
-  join(repo, "work/assurance-proofs/vitest-browser-check-"),
-);
+const work = workDirectory("vitest-browser-check");
 const project = join(work, "input");
 const scratch = join(work, "scratch");
 // Playwright creates browser profiles under TMPDIR; a private one makes leaks visible.
@@ -330,24 +333,9 @@ const results = {
   cases,
   runs: {},
 };
-// JSON escapes Windows path separators, and Vite prints them as forward
-// slashes, so replace those forms too.
-const sanitize = (value) =>
-  JSON.parse(
-    [
-      JSON.stringify(work).slice(1, -1),
-      work.replaceAll("\\", "/"),
-      work,
-    ].reduce(
-      (text, path) => text.replaceAll(path, "<work>"),
-      JSON.stringify(value),
-    ),
-  );
+const withPlaceholders = (value) => sanitize(value, [[work, "<work>"]]);
 const save = () =>
-  writeFileSync(
-    join(work, "result.json"),
-    JSON.stringify(sanitize(results), null, 2) + "\n",
-  );
+  writeEvidence(join(work, "result.json"), withPlaceholders(results));
 
 function vitestConfig({
   include = ["meter.test.tsx", "gain.test.ts"],
@@ -588,7 +576,7 @@ async function assertCleanedUp(name) {
     [],
     `${name}: browser files escaped the job's temp directory`,
   );
-  assert.deepEqual(readdirSync(scratch), [], `${name}: scratch retained`);
+  assertScratchEmpty(scratch, `${name}: scratch retained`);
 }
 
 async function check(name, config, flags = []) {
@@ -619,7 +607,7 @@ async function check(name, config, flags = []) {
     status: run.status,
     stderr: run.stderr,
     wallMs: run.ms,
-    result: sanitize(result),
+    result: withPlaceholders(result),
   };
   save();
   assert.equal(run.status, result.complete ? 0 : 2, run.stderr);
@@ -1241,7 +1229,7 @@ if (cases.includes("cancellation")) {
     status: exit.status,
     stderr,
     wallMs: performance.now() - started,
-    result: sanitize(result),
+    result: withPlaceholders(result),
   };
   assert.equal(exit.status, windows ? 2 : 130, stderr);
   assert.equal(result.mutation.outcomes[0].verdict, "cancelled");
@@ -1298,16 +1286,10 @@ const summary = {
     }),
   ),
 };
-writeFileSync(
-  join(work, "summary.json"),
-  JSON.stringify(summary, null, 2) + "\n",
-);
+writeEvidence(join(work, "summary.json"), summary);
 if (process.env.SESHAT_PROOF_OUTPUT)
   cpSync(join(work, "summary.json"), process.env.SESHAT_PROOF_OUTPUT);
 console.log(
   `vitest-browser-check: ${cases.length} cases passed; ${relative(repo, work)}`,
 );
-// Success keeps the result; dependency copies and scratch are large and
-// reproducible. A failure exits before this and keeps everything.
-for (const path of [join(project, "node_modules"), scratch, tmp])
-  rmSync(path, { recursive: true, force: true, maxRetries: 3 });
+removeAfterSuccess([join(project, "node_modules"), scratch, tmp]);

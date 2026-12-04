@@ -28,6 +28,7 @@ on:
       - benchmarks/proofs/optional-operators.mjs
       - benchmarks/proofs/parallel.mjs
       - benchmarks/proofs/process.mjs
+      - benchmarks/proofs/proof-support.mjs
       - benchmarks/proofs/liveness.mjs
       - benchmarks/proofs/collect-node.mjs
       - benchmarks/proofs/repeat-proof.mjs
