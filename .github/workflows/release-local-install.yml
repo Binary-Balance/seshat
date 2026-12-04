@@ -15,6 +15,7 @@ defaults:
 jobs:
   release-set:
     runs-on: ubuntu-22.04
+    timeout-minutes: 10
     outputs:
       musl: ${{ steps.targets.outputs.musl }}
     steps:
