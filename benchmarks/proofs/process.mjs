@@ -137,7 +137,7 @@ export async function runProcess(
   cwd,
   extraEnv = {},
   timeoutMs = 30000,
-  { onStderr } = {},
+  { onStderr, detached = true } = {},
 ) {
   const start = performance.now();
   const env = { ...process.env };
@@ -147,7 +147,7 @@ export async function runProcess(
     const child = spawn(command, args, {
       cwd,
       env: { ...env, ...extraEnv },
-      detached: true,
+      detached,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "",
