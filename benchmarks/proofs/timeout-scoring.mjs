@@ -3,9 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -14,29 +12,29 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import {
+  assertScratchEmpty,
+  repo,
+  typescriptCompiler,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "../..");
 assert.ok(
   process.env.SESHAT_CLI_BINARY,
   "Set SESHAT_CLI_BINARY to the binary under test",
 );
 const binary = resolve(process.env.SESHAT_CLI_BINARY);
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/timeout-scoring-"));
+const work = workDirectory("timeout-scoring");
 const runs = {};
 const dependencies = [];
-const save = () => {
-  let json = JSON.stringify({ node: process.version, runs }, null, 2);
-  for (const [path, replacement] of [
+const save = () =>
+  writeEvidence(join(work, "result.json"), { node: process.version, runs }, [
     [work, "<work>"],
     ...dependencies.map((path) => [path, "<dependencies>"]),
     [repo, "<repo>"],
-  ]) {
-    json = json.replaceAll(path, replacement);
-  }
-  writeFileSync(join(work, "result.json"), json + "\n");
-};
+  ]);
 
 const { values } = parseArgs({ options: { runner: { type: "string" } } });
 assert.ok(
@@ -124,7 +122,7 @@ for (const runner of values.runner ? [values.runner] : ["vitest", "jest"]) {
     timeoutMs: runner === "jest" ? 60000 : 15000,
     typecheck: [
       process.execPath,
-      resolve(here, "../node_modules/typescript/bin/tsc"),
+      typescriptCompiler,
       "--ignoreConfig",
       "--strict",
       "--noEmit",
@@ -191,7 +189,7 @@ for (const runner of values.runner ? [values.runner] : ["vitest", "jest"]) {
       report.complete ? (report.quality.state === "failed" ? 1 : 0) : 2,
       child.stdout + child.stderr,
     );
-    assert.deepEqual(readdirSync(scratch), [], "scratch cleanup");
+    assertScratchEmpty(scratch, "scratch cleanup");
     assert.equal(
       readFileSync(join(input, "subject.ts"), "utf8"),
       source,
