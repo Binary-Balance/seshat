@@ -725,7 +725,7 @@ pub struct Assessment {
     sources: Vec<SourceAttribution>,
     setups: Vec<SetupCheck>,
     timings: PhaseTimings,
-    diagnostics: Value,
+    diagnostics: Diagnostics,
     execution_ms: f64,
     cleanup_error: Option<String>,
     /// Absent for `crap`.
@@ -769,7 +769,7 @@ impl Assessment {
                 "typecheckMs":timings.typecheck_ms,"baselineMs":timings.baseline_ms,
                 "coverageMs":timings.coverage_ms,"attributionMs":timings.attribution_ms,
                 "cleanupMs":timings.cleanup_ms},
-            "diagnostics":self.diagnostics,"executionMs":self.execution_ms});
+            "diagnostics":self.diagnostics.json(),"executionMs":self.execution_ms});
         if let Some(error) = self.cleanup_error {
             result["cleanupError"] = json!(error);
         }
@@ -1276,29 +1276,24 @@ fn unknown_strictness(error: &str) -> Value {
     "unsupported":[],"enabledBypassOptions":null,"error":error})
 }
 
-/// Flags browser setups outside the ones the browser proof covers (#293).
-/// They still run; the flag is their warning.
-fn browser_support(report: Option<&Value>) -> Value {
+/// The receipt's browser entry, and whether the browser proof covers it
+/// (#293). Other setups still run; the flag is their warning.
+fn browser_support(report: Option<&Value>) -> Option<(Value, bool)> {
     // Only Vitest receipts have this entry's shape validated.
-    let Some(browser) = report
+    let browser = report
         .and_then(|report| report["browser"].get(0))
-        .filter(|browser| browser.is_object())
-    else {
-        return Value::Null;
-    };
-    let mut browser = browser.clone();
-    browser["supported"] = json!(
-        browser["provider"] == "playwright"
-            && matches!(browser["name"].as_str(), Some("chromium" | "firefox"))
-            && browser["headless"] == true
-            && browser["defaultLaunch"] == true
-    );
-    browser
+        .filter(|browser| browser.is_object())?;
+    let supported = browser["provider"] == "playwright"
+        && matches!(browser["name"].as_str(), Some("chromium" | "firefox"))
+        && browser["headless"] == true
+        && browser["defaultLaunch"] == true;
+    Some((browser.clone(), supported))
 }
 
-fn import_failure_observer(runner: Runner, node: Option<&str>) -> Value {
+/// Why the import-failure observer is inactive, if it is.
+fn observer_inactive(runner: Runner, node: Option<&str>) -> Option<&'static str> {
     // Match node-load-observer.mjs; latest-node CI verifies the attribution route.
-    let reason = if !matches!(runner, Runner::Node) {
+    if !matches!(runner, Runner::Node) {
         Some("runner")
     } else if !node
         .and_then(stable_version)
@@ -1307,8 +1302,129 @@ fn import_failure_observer(runner: Runner, node: Option<&str>) -> Value {
         Some("node-version")
     } else {
         None
-    };
-    json!({"state":if reason.is_none() { "active" } else { "inactive" },"reason":reason})
+    }
+}
+
+/// The report's `diagnostics`: each setup's runner versions and concurrency.
+pub struct Diagnostics {
+    pub runner_versions: Vec<RunnerVersion>,
+    pub configured_workers: usize,
+    /// Absent when mutation was not requested.
+    pub workers_used: Option<usize>,
+    /// Each setup's test command, then its coverage command.
+    pub runners: Vec<RunnerConcurrency>,
+}
+
+/// One row of `runnerVersions`.
+pub struct RunnerVersion {
+    pub setup: String,
+    runner: &'static str,
+    /// As the runner's receipt reported it.
+    pub node: Option<String>,
+    node_declared: Option<String>,
+    pub packages: Vec<PackageVersion>,
+    /// Why the import-failure observer is inactive, if it is.
+    pub observer_inactive: Option<&'static str>,
+    /// The receipt's browser entry, and whether the browser proof covers it.
+    pub browser: Option<(Value, bool)>,
+}
+
+pub struct PackageVersion {
+    pub name: &'static str,
+    pub actual: Option<String>,
+    pub declared: Option<String>,
+    pub locked: Option<String>,
+}
+
+/// One row of `concurrency.runners`.
+pub struct RunnerConcurrency {
+    pub setup: String,
+    runner: &'static str,
+    pub command: &'static str,
+    pub effective: Option<usize>,
+    /// The option or configuration the count came from.
+    source: Option<&'static str>,
+}
+
+impl PackageVersion {
+    pub fn declared_comparison(&self) -> &'static str {
+        version_comparison(self.actual.as_deref(), self.declared.as_deref())
+    }
+
+    pub fn locked_comparison(&self) -> &'static str {
+        version_comparison(self.actual.as_deref(), self.locked.as_deref())
+    }
+}
+
+impl RunnerConcurrency {
+    pub fn state(&self) -> &'static str {
+        if self.effective.is_some() {
+            "known"
+        } else {
+            "unavailable"
+        }
+    }
+}
+
+impl Diagnostics {
+    pub fn seshat_state(&self) -> &'static str {
+        if self.workers_used.is_some() {
+            "known"
+        } else {
+            "not-requested"
+        }
+    }
+
+    fn json(&self) -> Value {
+        let runner_versions: Vec<_> = self
+            .runner_versions
+            .iter()
+            .map(|version| {
+                let node = version.node.as_deref();
+                let declared = version.node_declared.as_deref();
+                let packages: Vec<_> = version
+                    .packages
+                    .iter()
+                    .map(|package| {
+                        json!({"name":package.name,"actual":package.actual,
+                            "declared":package.declared,"locked":package.locked,
+                            "declaredComparison":package.declared_comparison(),
+                            "lockedComparison":package.locked_comparison()})
+                    })
+                    .collect();
+                let browser = version.browser.as_ref().map(|(browser, supported)| {
+                    let mut browser = browser.clone();
+                    browser["supported"] = json!(supported);
+                    browser
+                });
+                json!({"setup":version.setup,"runner":version.runner,
+                    "runtime":{"node":node,"declared":declared,
+                        "declaredComparison":version_comparison(node, declared)},
+                    "packages":packages,
+                    "importFailureObserver":{
+                        "state":if version.observer_inactive.is_none() { "active" } else { "inactive" },
+                        "reason":version.observer_inactive},
+                    "browser":browser})
+            })
+            .collect();
+        let runners: Vec<_> = self
+            .runners
+            .iter()
+            .map(|runner| {
+                json!({"setup":runner.setup,"runner":runner.runner,"command":runner.command,
+                    "effectiveWorkers":runner.effective,"state":runner.state(),
+                    "source":runner.source})
+            })
+            .collect();
+        json!({
+            "runnerVersions":runner_versions,
+            "concurrency":{
+                "seshat":{"configuredWorkers":self.configured_workers,
+                    "effectiveWorkers":self.workers_used,"state":self.seshat_state()},
+                "runners":runners,
+            }
+        })
+    }
 }
 
 fn numeric_flag(args: &[String], name: &str) -> Option<Option<usize>> {
@@ -1450,9 +1566,9 @@ fn direct_runner_args<'a>(runner: &Runner, args: &'a [String]) -> Option<&'a [St
 fn runner_concurrency(
     setup: &Setup,
     args: &[String],
-    command: &str,
+    command: &'static str,
     report: Option<&Value>,
-) -> Value {
+) -> RunnerConcurrency {
     let (value, source) = if let Some(runner_args) = direct_runner_args(&setup.runner, args) {
         match setup.runner {
             Runner::Node => (
@@ -1500,17 +1616,20 @@ fn runner_concurrency(
     } else {
         (None, None)
     };
-    let effective = value.flatten();
-    json!({"setup":setup.name,"runner":setup.runner.label(),"command":command,
-        "effectiveWorkers":effective,"state":if effective.is_some() {"known"} else {"unavailable"},
-        "source":if value.is_some() {source} else {None}})
+    RunnerConcurrency {
+        setup: setup.name.clone(),
+        runner: setup.runner.label(),
+        command,
+        effective: value.flatten(),
+        source: value.and(source),
+    }
 }
 
 impl CapturedProject {
     /// `workers_used` is absent when mutation was not requested.
-    fn diagnostics(&self, setups: &[SetupCheck], workers_used: Option<usize>) -> Value {
+    fn diagnostics(&self, setups: &[SetupCheck], workers_used: Option<usize>) -> Diagnostics {
         let mut runner_versions = Vec::new();
-        let mut concurrency = Vec::new();
+        let mut runners = Vec::new();
         for (config, result) in self.config.setups.iter().zip(setups) {
             let test_report = result.baseline.evidence().and_then(CommandEvidence::report);
             let coverage_report = result.coverage.evidence().and_then(CommandEvidence::report);
@@ -1518,57 +1637,51 @@ impl CapturedProject {
             let package = nearest_json(&self.directory.0, &config.cwd, "package.json");
             let lock = nearest_json(&self.directory.0, &config.cwd, "package-lock.json");
             let node = report.and_then(|value| value["node"].as_str());
-            let node_declared = package
-                .as_ref()
-                .and_then(|(_, value)| value["engines"]["node"].as_str());
             let packages = runner_packages(config.runner.clone(), report)
                 .iter()
-                .map(|name| {
-                    let actual = actual_version(report, config.runner.clone(), name);
-                    let declared = package
+                .map(|name| PackageVersion {
+                    name,
+                    actual: actual_version(report, config.runner.clone(), name).map(str::to_owned),
+                    declared: package
                         .as_ref()
-                        .and_then(|(_, value)| declared_version(value, name));
-                    let locked = lock.as_ref().and_then(|(directory, value)| {
+                        .and_then(|(_, value)| declared_version(value, name))
+                        .map(str::to_owned),
+                    locked: lock.as_ref().and_then(|(directory, value)| {
                         locked_version(&self.directory.0, &config.cwd, directory, value, name)
-                    });
-                    json!({"name":name,"actual":actual,"declared":declared,"locked":locked,
-                        "declaredComparison":version_comparison(actual, declared),
-                        "lockedComparison":version_comparison(actual, locked.as_deref())})
+                    }),
                 })
-                .collect::<Vec<_>>();
-            runner_versions.push(json!({
-                "setup":config.name,
-                "runner":config.runner.label(),
-                "runtime":{"node":node,"declared":node_declared,
-                    "declaredComparison":version_comparison(node,node_declared)},
-                "packages":packages,
-                "importFailureObserver":import_failure_observer(config.runner.clone(), node),
-                "browser":browser_support(report),
-            }));
-            concurrency.push(runner_concurrency(
+                .collect();
+            runner_versions.push(RunnerVersion {
+                setup: config.name.clone(),
+                runner: config.runner.label(),
+                node: node.map(str::to_owned),
+                node_declared: package
+                    .as_ref()
+                    .and_then(|(_, value)| value["engines"]["node"].as_str())
+                    .map(str::to_owned),
+                packages,
+                observer_inactive: observer_inactive(config.runner.clone(), node),
+                browser: browser_support(report),
+            });
+            runners.push(runner_concurrency(
                 config,
                 &config.test,
                 "test",
                 test_report,
             ));
-            concurrency.push(runner_concurrency(
+            runners.push(runner_concurrency(
                 config,
                 &config.coverage.command,
                 "coverage",
                 coverage_report,
             ));
         }
-        let (effective, state) = workers_used.map_or((Value::Null, "not-requested"), |workers| {
-            (json!(workers), "known")
-        });
-        json!({
-            "runnerVersions":runner_versions,
-            "concurrency":{
-                "seshat":{"configuredWorkers":self.config.workers,
-                    "effectiveWorkers":effective,"state":state},
-                "runners":concurrency,
-            }
-        })
+        Diagnostics {
+            runner_versions,
+            configured_workers: self.config.workers,
+            workers_used,
+            runners,
+        }
     }
 
     fn prepare_evidence(&self) -> Result<OwnedDirectory, String> {
@@ -3847,7 +3960,7 @@ mod tests {
 
     #[test]
     fn malformed_browser_and_helper_receipts_stay_unknown() {
-        assert_eq!(browser_support(Some(&json!({"browser":[1]}))), Value::Null);
+        assert_eq!(browser_support(Some(&json!({"browser":[1]}))), None);
         for (receipt, error) in [
             ("[1]", "compiler strictness receipt is not an object"),
             (r#"{"state":"known","inferredAny":[1]}"#, ""),
@@ -5483,11 +5596,8 @@ mod tests {
 
     #[test]
     fn unverified_browser_setups_are_flagged_not_rejected() {
-        assert_eq!(browser_support(None), Value::Null);
-        assert_eq!(
-            browser_support(Some(&json!({"node":"24.21.0"}))),
-            Value::Null
-        );
+        assert_eq!(browser_support(None), None);
+        assert_eq!(browser_support(Some(&json!({"node":"24.21.0"}))), None);
         for (provider, name, headless, default_launch, supported) in [
             ("playwright", "chromium", true, true, true),
             ("playwright", "firefox", true, true, true),
@@ -5498,12 +5608,26 @@ mod tests {
         ] {
             let browser = json!({"provider":provider,"name":name,"version":null,
                 "isolate":true,"headless":headless,"defaultLaunch":default_launch});
-            let mut expected = browser.clone();
+            let flagged = browser_support(Some(&json!({"browser":[browser.clone()]})));
+            assert_eq!(flagged, Some((browser.clone(), supported)));
+            // The report keeps the receipt's entry and adds the flag to it.
+            let diagnostics = Diagnostics {
+                runner_versions: vec![RunnerVersion {
+                    setup: "web".into(),
+                    runner: "vitest",
+                    node: None,
+                    node_declared: None,
+                    packages: Vec::new(),
+                    observer_inactive: None,
+                    browser: flagged,
+                }],
+                configured_workers: 1,
+                workers_used: None,
+                runners: Vec::new(),
+            };
+            let mut expected = browser;
             expected["supported"] = json!(supported);
-            assert_eq!(
-                browser_support(Some(&json!({"browser":[browser]}))),
-                expected
-            );
+            assert_eq!(diagnostics.json()["runnerVersions"][0]["browser"], expected);
         }
     }
 
@@ -5800,7 +5924,7 @@ mod tests {
                 baseline: reported(json!({"node":node})),
                 ..SetupCheck::not_run("", false)
             });
-            let diagnostics = captured.diagnostics(&setups, None);
+            let diagnostics = captured.diagnostics(&setups, None).json();
             let versions = diagnostics["runnerVersions"].as_array().unwrap();
             assert_eq!(versions.len(), 3);
             assert_eq!(versions[0]["setup"], "unit");
@@ -5816,23 +5940,26 @@ mod tests {
                 );
             }
         }
-        let diagnostics = captured.diagnostics(
-            &[
-                SetupCheck {
-                    coverage: reported(json!({"node":"24.21.0"})),
-                    ..SetupCheck::not_run("", false)
-                },
-                SetupCheck::not_run("", false),
-                SetupCheck::not_run("", false),
-            ],
-            None,
-        );
+        let diagnostics = captured
+            .diagnostics(
+                &[
+                    SetupCheck {
+                        coverage: reported(json!({"node":"24.21.0"})),
+                        ..SetupCheck::not_run("", false)
+                    },
+                    SetupCheck::not_run("", false),
+                    SetupCheck::not_run("", false),
+                ],
+                None,
+            )
+            .json();
         assert_eq!(
             diagnostics["runnerVersions"][0]["importFailureObserver"]["state"],
             "active"
         );
-        let diagnostics =
-            captured.diagnostics(&[(); 3].map(|()| SetupCheck::not_run("", false)), None);
+        let diagnostics = captured
+            .diagnostics(&[(); 3].map(|()| SetupCheck::not_run("", false)), None)
+            .json();
         assert_eq!(
             diagnostics["runnerVersions"][0]["importFailureObserver"],
             json!({"state":"inactive","reason":"node-version"})
@@ -5912,17 +6039,17 @@ mod tests {
             mutant_timeout_min_ms: 30_000,
         };
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["effectiveWorkers"],
-            1
+            runner_concurrency(&setup, &setup.test, "test", None).effective,
+            Some(1)
         );
         setup.test.push("--maxWorkers=1".into());
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
         setup.test.pop();
         assert_eq!(
-            runner_concurrency(&setup, &setup.coverage.command, "coverage", None)["state"],
+            runner_concurrency(&setup, &setup.coverage.command, "coverage", None).state(),
             "unavailable"
         );
         setup.test = vec![
@@ -5932,12 +6059,12 @@ mod tests {
             "--maxWorkers=2".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
         setup.test = vec!["npm".into(), "test".into()];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
         setup.test = vec![
@@ -5947,7 +6074,7 @@ mod tests {
             "--maxWorkers=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
 
@@ -5958,8 +6085,8 @@ mod tests {
             "--test-concurrency=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["effectiveWorkers"],
-            7
+            runner_concurrency(&setup, &setup.test, "test", None).effective,
+            Some(7)
         );
         setup.test = vec![
             "node".into(),
@@ -5968,7 +6095,7 @@ mod tests {
             "--test-concurrency=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
         setup.test = vec![
@@ -5978,7 +6105,7 @@ mod tests {
             "--test-concurrency=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
 
@@ -5990,7 +6117,7 @@ mod tests {
             "--runInBand".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
         setup.test = vec![
@@ -6000,7 +6127,7 @@ mod tests {
             "--maxWorkers=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
 
@@ -6014,8 +6141,8 @@ mod tests {
         ];
         let resolved = json!({"maxWorkers":1});
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", Some(&resolved))["effectiveWorkers"],
-            1
+            runner_concurrency(&setup, &setup.test, "test", Some(&resolved)).effective,
+            Some(1)
         );
         setup.test = vec![
             "node".into(),
@@ -6024,7 +6151,7 @@ mod tests {
             "--maxWorkers=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", Some(&resolved))["state"],
+            runner_concurrency(&setup, &setup.test, "test", Some(&resolved)).state(),
             "unavailable"
         );
         setup.test = vec![
@@ -6035,7 +6162,7 @@ mod tests {
             "--maxWorkers=7".into(),
         ];
         assert_eq!(
-            runner_concurrency(&setup, &setup.test, "test", None)["state"],
+            runner_concurrency(&setup, &setup.test, "test", None).state(),
             "unavailable"
         );
 
