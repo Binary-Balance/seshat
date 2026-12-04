@@ -2327,216 +2327,14 @@ impl Analysis {
             }
         }
         for comment in &parsed.program.comments {
+            result.apply_coverage_hint(
+                source,
+                &parsed.program.comments,
+                comment,
+                &last_coverage_hints,
+            );
             let span = comment.content_span();
             let content = &source[span.start as usize..span.end as usize];
-            if let Some((provider, kind)) = coverage_hint(content) {
-                let file_level = kind == "file";
-                let attached = (kind != "file")
-                    .then(|| {
-                        result.coverage_comment_target(
-                            source,
-                            &parsed.program.comments,
-                            comment.attached_to,
-                            comment.span.end,
-                        )
-                    })
-                    .flatten();
-                let is_last = attached.is_none_or(|target| {
-                    let target = result.coverage_runtime_target(target);
-                    last_coverage_hints.get(&(target.start, target.end))
-                        == Some(&comment.span.start)
-                });
-                let effective_istanbul = provider == "istanbul"
-                    && (file_level || (!result.coverage_ignored_file && is_last));
-                let validate_hint = effective_istanbul
-                    && !file_level
-                    && !result.coverage_ignored(comment.span.start)
-                    && result
-                        .owner(comment.span.start)
-                        .is_none_or(|owner| !result.scopes[owner].coverage_suppressed);
-                let target = if matches!(kind, "if" | "else") {
-                    attached
-                        .and_then(|target| result.coverage_facts.if_arms.get(&target.start))
-                        .and_then(|arms| {
-                            if kind == "if" {
-                                Some(arms.consequent)
-                            } else {
-                                arms.alternate
-                            }
-                        })
-                } else {
-                    attached
-                };
-                let normalized_target = target.map(|target| {
-                    result
-                        .coverage_expression_target(target)
-                        .map_or(target, |expression| expression.source)
-                });
-                // These counters wrap their value before its visitor runs, moving its hint
-                // to an unvisited sequence expression. Hoisted function creation is exempt.
-                let rewritten_value = normalized_target.is_some_and(|target| {
-                    result.coverage_statements.iter().any(|statement| {
-                        statement.kind == CoverageStatementKind::Initializer { hoisted: false }
-                            && statement.unwrapped == target
-                    }) || result.branches.iter().any(|branch| {
-                        branch.kind == "default-arg" && branch.outcomes.contains(&Some(target))
-                    })
-                });
-                let runtime_target = target.map(|target| result.coverage_runtime_target(target));
-                let visitor_target = !rewritten_value
-                    && [target, runtime_target].into_iter().flatten().any(|span| {
-                        result
-                            .coverage_facts
-                            .next_targets
-                            .contains(&(span.start, span.end))
-                    });
-                let ignores_subtree = file_level
-                    || matches!(kind, "if" | "else")
-                    || (kind == "next" && visitor_target);
-                let mut ignored_outcomes = Vec::new();
-                let mut outcome_owners = BTreeSet::new();
-                if kind == "next"
-                    && let Some(target) = normalized_target
-                {
-                    for branch in &result.branches {
-                        if matches!(branch.kind, "cond-expr" | "binary-expr") {
-                            for (index, outcome) in branch.outcomes.iter().enumerate() {
-                                let subtree_outcome = ignores_subtree
-                                    && outcome.is_some_and(|outcome| {
-                                        target.start <= outcome.start
-                                            && outcome.end <= target.end
-                                            && branch.span.start <= target.start
-                                            && target.end <= branch.span.end
-                                    });
-                                if *outcome == Some(target) || subtree_outcome {
-                                    ignored_outcomes.push((branch.kind, branch.span.start, index));
-                                    if let Some(owner) = result.owner(branch.span.start) {
-                                        outcome_owners.insert(owner);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if validate_hint {
-                    if matches!(kind, "if" | "else") {
-                        if let Some(statement) = attached
-                            .filter(|span| result.coverage_facts.if_arms.contains_key(&span.start))
-                        {
-                            result.coverage_ignored_outcomes.insert((
-                                "if",
-                                statement.start,
-                                usize::from(kind == "else"),
-                            ));
-                        } else {
-                            result.coverage_hint_errors.push(format!(
-                                "coverage ignore {kind} has no matching if statement at {}",
-                                comment.span.start
-                            ));
-                        }
-                    } else if target.is_none() {
-                        result.coverage_hint_errors.push(format!(
-                            "coverage ignore next has no matching AST target at {}",
-                            comment.span.start
-                        ));
-                    }
-                }
-                let affected: Vec<_> = result
-                    .scopes
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, scope)| {
-                        file_level
-                            || ((provider != "istanbul" || ignores_subtree)
-                                && target.is_some_and(|target| {
-                                    target.start <= scope.span.start && scope.span.end <= target.end
-                                }))
-                    })
-                    .map(|(i, _)| i)
-                    .collect();
-                if validate_hint
-                    && kind == "next"
-                    && let Some(target) = target
-                {
-                    // Istanbul checks direct leaf hints explicitly; other expressions need a visitor.
-                    let branch_outcome = !ignored_outcomes.is_empty();
-                    let omitted_work = result
-                        .coverage_statements
-                        .iter()
-                        .map(|statement| statement.span)
-                        .any(|statement| {
-                            target.start <= statement.start && statement.end <= target.end
-                        })
-                        || result.branches.iter().any(|branch| {
-                            target.start <= branch.span.start && branch.span.end <= target.end
-                        });
-                    let instrumented_target =
-                        visitor_target && (omitted_work || !affected.is_empty());
-                    if !instrumented_target && !branch_outcome {
-                        result.coverage_hint_errors.push(format!(
-                            "coverage ignore next has no instrumented target at {}",
-                            comment.span.start
-                        ));
-                    }
-                }
-                let owner = result.owner(comment.span.start);
-                // Ignoring a declaration can also remove work outside its nested functions.
-                let partial_owner = owner.filter(|&owner| {
-                    !file_level
-                        && (affected.is_empty()
-                            || matches!(kind, "if" | "else")
-                            || target.is_some_and(|target| {
-                                result.coverage_facts.declarations.contains(&target.start)
-                                    || result.coverage_statements.iter().any(|statement| {
-                                        target.start <= statement.span.start
-                                            && statement.span.end <= target.end
-                                            && (target.start < statement.span.start
-                                                || statement.kind
-                                                    == CoverageStatementKind::Statement)
-                                            && result.statement_owner(statement.span.start)
-                                                == Some(owner)
-                                    })
-                                    || result.branches.iter().any(|branch| {
-                                        target.start <= branch.span.start
-                                            && branch.span.end <= target.end
-                                            && result.owner(branch.span.start) == Some(owner)
-                                    })
-                            }))
-                });
-                let partial_owners: BTreeSet<_> =
-                    partial_owner.into_iter().chain(outcome_owners).collect();
-                if effective_istanbul && !file_level {
-                    result.coverage_ignored_outcomes.extend(ignored_outcomes);
-                }
-                if effective_istanbul
-                    && !file_level
-                    && ignores_subtree
-                    && let Some(target) = target
-                {
-                    result.coverage_ignored_ranges.push(target);
-                }
-                let attributed: BTreeSet<_> = affected
-                    .iter()
-                    .copied()
-                    .chain(partial_owners.iter().copied())
-                    .collect();
-                for (index, scope) in result.scopes.iter_mut().enumerate() {
-                    if attributed.contains(&index) {
-                        scope.coverage_suppressions += 1;
-                    }
-                    if effective_istanbul && affected.contains(&index) {
-                        scope.coverage_suppressed = true;
-                    }
-                    if effective_istanbul && partial_owners.contains(&index) {
-                        scope.coverage_partial_suppression = true;
-                    }
-                }
-                result.coverage_ignored_file |= provider == "istanbul" && file_level;
-                result.coverage_suppressions.push(json!({"provider":provider,"kind":kind,
-                    "start":comment.span.start,"end":comment.span.end,
-                    "functions":attributed.iter().map(|&i| result.scopes[i].span.start).collect::<Vec<_>>(),
-                    "wholeFunction":provider == "istanbul" && (file_level || !affected.is_empty())}));
-            }
             // TypeScript line directives start the comment; block directives use its last line.
             let line = if comment.is_line() {
                 content
@@ -2725,6 +2523,218 @@ impl Analysis {
             Some(error) => Err(error),
             None => Ok(analysis),
         }
+    }
+
+    // Only the last Istanbul hint on a target takes effect; `last_hints` records it.
+    fn apply_coverage_hint(
+        &mut self,
+        source: &str,
+        comments: &[Comment],
+        comment: &Comment,
+        last_hints: &BTreeMap<(u32, u32), u32>,
+    ) {
+        let span = comment.content_span();
+        let Some((provider, kind)) = coverage_hint(&source[span.start as usize..span.end as usize])
+        else {
+            return;
+        };
+        let file_level = kind == "file";
+        let attached = (kind != "file")
+            .then(|| {
+                self.coverage_comment_target(
+                    source,
+                    comments,
+                    comment.attached_to,
+                    comment.span.end,
+                )
+            })
+            .flatten();
+        let is_last = attached.is_none_or(|target| {
+            let target = self.coverage_runtime_target(target);
+            last_hints.get(&(target.start, target.end)) == Some(&comment.span.start)
+        });
+        let effective_istanbul =
+            provider == "istanbul" && (file_level || (!self.coverage_ignored_file && is_last));
+        let validate_hint = effective_istanbul
+            && !file_level
+            && !self.coverage_ignored(comment.span.start)
+            && self
+                .owner(comment.span.start)
+                .is_none_or(|owner| !self.scopes[owner].coverage_suppressed);
+        let target = if matches!(kind, "if" | "else") {
+            attached
+                .and_then(|target| self.coverage_facts.if_arms.get(&target.start))
+                .and_then(|arms| {
+                    if kind == "if" {
+                        Some(arms.consequent)
+                    } else {
+                        arms.alternate
+                    }
+                })
+        } else {
+            attached
+        };
+        let normalized_target = target.map(|target| {
+            self.coverage_expression_target(target)
+                .map_or(target, |expression| expression.source)
+        });
+        // These counters wrap their value before its visitor runs, moving its hint
+        // to an unvisited sequence expression. Hoisted function creation is exempt.
+        let rewritten_value = normalized_target.is_some_and(|target| {
+            self.coverage_statements.iter().any(|statement| {
+                statement.kind == CoverageStatementKind::Initializer { hoisted: false }
+                    && statement.unwrapped == target
+            }) || self.branches.iter().any(|branch| {
+                branch.kind == "default-arg" && branch.outcomes.contains(&Some(target))
+            })
+        });
+        let runtime_target = target.map(|target| self.coverage_runtime_target(target));
+        let visitor_target = !rewritten_value
+            && [target, runtime_target].into_iter().flatten().any(|span| {
+                self.coverage_facts
+                    .next_targets
+                    .contains(&(span.start, span.end))
+            });
+        let ignores_subtree =
+            file_level || matches!(kind, "if" | "else") || (kind == "next" && visitor_target);
+        let mut ignored_outcomes = Vec::new();
+        let mut outcome_owners = BTreeSet::new();
+        if kind == "next"
+            && let Some(target) = normalized_target
+        {
+            for branch in &self.branches {
+                if matches!(branch.kind, "cond-expr" | "binary-expr") {
+                    for (index, outcome) in branch.outcomes.iter().enumerate() {
+                        let subtree_outcome = ignores_subtree
+                            && outcome.is_some_and(|outcome| {
+                                target.start <= outcome.start
+                                    && outcome.end <= target.end
+                                    && branch.span.start <= target.start
+                                    && target.end <= branch.span.end
+                            });
+                        if *outcome == Some(target) || subtree_outcome {
+                            ignored_outcomes.push((branch.kind, branch.span.start, index));
+                            if let Some(owner) = self.owner(branch.span.start) {
+                                outcome_owners.insert(owner);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if validate_hint {
+            if matches!(kind, "if" | "else") {
+                if let Some(statement) =
+                    attached.filter(|span| self.coverage_facts.if_arms.contains_key(&span.start))
+                {
+                    self.coverage_ignored_outcomes.insert((
+                        "if",
+                        statement.start,
+                        usize::from(kind == "else"),
+                    ));
+                } else {
+                    self.coverage_hint_errors.push(format!(
+                        "coverage ignore {kind} has no matching if statement at {}",
+                        comment.span.start
+                    ));
+                }
+            } else if target.is_none() {
+                self.coverage_hint_errors.push(format!(
+                    "coverage ignore next has no matching AST target at {}",
+                    comment.span.start
+                ));
+            }
+        }
+        let affected: Vec<_> = self
+            .scopes
+            .iter()
+            .enumerate()
+            .filter(|(_, scope)| {
+                file_level
+                    || ((provider != "istanbul" || ignores_subtree)
+                        && target.is_some_and(|target| {
+                            target.start <= scope.span.start && scope.span.end <= target.end
+                        }))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if validate_hint
+            && kind == "next"
+            && let Some(target) = target
+        {
+            // Istanbul checks direct leaf hints explicitly; other expressions need a visitor.
+            let branch_outcome = !ignored_outcomes.is_empty();
+            let omitted_work = self
+                .coverage_statements
+                .iter()
+                .map(|statement| statement.span)
+                .any(|statement| target.start <= statement.start && statement.end <= target.end)
+                || self.branches.iter().any(|branch| {
+                    target.start <= branch.span.start && branch.span.end <= target.end
+                });
+            let instrumented_target = visitor_target && (omitted_work || !affected.is_empty());
+            if !instrumented_target && !branch_outcome {
+                self.coverage_hint_errors.push(format!(
+                    "coverage ignore next has no instrumented target at {}",
+                    comment.span.start
+                ));
+            }
+        }
+        let owner = self.owner(comment.span.start);
+        // Ignoring a declaration can also remove work outside its nested functions.
+        let partial_owner = owner.filter(|&owner| {
+            !file_level
+                && (affected.is_empty()
+                    || matches!(kind, "if" | "else")
+                    || target.is_some_and(|target| {
+                        self.coverage_facts.declarations.contains(&target.start)
+                            || self.coverage_statements.iter().any(|statement| {
+                                target.start <= statement.span.start
+                                    && statement.span.end <= target.end
+                                    && (target.start < statement.span.start
+                                        || statement.kind == CoverageStatementKind::Statement)
+                                    && self.statement_owner(statement.span.start) == Some(owner)
+                            })
+                            || self.branches.iter().any(|branch| {
+                                target.start <= branch.span.start
+                                    && branch.span.end <= target.end
+                                    && self.owner(branch.span.start) == Some(owner)
+                            })
+                    }))
+        });
+        let partial_owners: BTreeSet<_> = partial_owner.into_iter().chain(outcome_owners).collect();
+        if effective_istanbul && !file_level {
+            self.coverage_ignored_outcomes.extend(ignored_outcomes);
+        }
+        if effective_istanbul
+            && !file_level
+            && ignores_subtree
+            && let Some(target) = target
+        {
+            self.coverage_ignored_ranges.push(target);
+        }
+        let attributed: BTreeSet<_> = affected
+            .iter()
+            .copied()
+            .chain(partial_owners.iter().copied())
+            .collect();
+        for (index, scope) in self.scopes.iter_mut().enumerate() {
+            if attributed.contains(&index) {
+                scope.coverage_suppressions += 1;
+            }
+            if effective_istanbul && affected.contains(&index) {
+                scope.coverage_suppressed = true;
+            }
+            if effective_istanbul && partial_owners.contains(&index) {
+                scope.coverage_partial_suppression = true;
+            }
+        }
+        self.coverage_ignored_file |= provider == "istanbul" && file_level;
+        self.coverage_suppressions
+            .push(json!({"provider":provider,"kind":kind,
+            "start":comment.span.start,"end":comment.span.end,
+            "functions":attributed.iter().map(|&i| self.scopes[i].span.start).collect::<Vec<_>>(),
+            "wholeFunction":provider == "istanbul" && (file_level || !affected.is_empty())}));
     }
 
     pub fn owner(&self, byte: u32) -> Option<usize> {
