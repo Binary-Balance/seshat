@@ -777,6 +777,154 @@ impl TypeSafetyFacts {
     }
 }
 
+struct IfArms {
+    consequent: Span,
+    alternate: Option<Span>,
+}
+
+// Where Istanbul places counters, so coverage hints can find their targets.
+#[derive(Default)]
+struct CoverageFacts {
+    targets: BTreeMap<u32, CoverageTarget>,
+    next_targets: BTreeSet<(u32, u32)>,
+    method_functions: BTreeSet<u32>,
+    hoisted_values: BTreeSet<u32>,
+    expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
+    declarations: BTreeSet<u32>,
+    if_arms: BTreeMap<u32, IfArms>,
+}
+
+impl CoverageFacts {
+    fn record_method_functions(&mut self, node: AstKind<'_>) {
+        // OXC exposes method bodies as Function nodes; Istanbul visits their method wrapper.
+        match node {
+            AstKind::MethodDefinition(method) => {
+                self.method_functions.insert(method.value.span.start);
+            }
+            AstKind::ObjectProperty(property)
+                if property.method || property.kind != PropertyKind::Init =>
+            {
+                if let Some(start) = initialized_function(&property.value) {
+                    self.method_functions.insert(start);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn record_hoistable_declarations(&mut self, node: AstKind<'_>) {
+        let statements = match node {
+            AstKind::Program(program) => program.body.as_slice(),
+            AstKind::BlockStatement(block) => block.body.as_slice(),
+            AstKind::FunctionBody(body) => body.statements.as_slice(),
+            _ => &[],
+        };
+        for statement in statements {
+            if let Statement::VariableDeclaration(declaration) = statement {
+                self.record_hoistable(declaration);
+            }
+        }
+        // Istanbul wraps these single-statement bodies in blocks before adding counters.
+        let body = match node {
+            AstKind::IfStatement(statement) => Some(&statement.consequent),
+            AstKind::ForStatement(statement) => Some(&statement.body),
+            AstKind::ForInStatement(statement) => Some(&statement.body),
+            AstKind::ForOfStatement(statement) => Some(&statement.body),
+            AstKind::WhileStatement(statement) => Some(&statement.body),
+            AstKind::DoWhileStatement(statement) => Some(&statement.body),
+            AstKind::WithStatement(statement) => Some(&statement.body),
+            _ => None,
+        };
+        if let Some(Statement::VariableDeclaration(declaration)) = body {
+            self.record_hoistable(declaration);
+        }
+        if let AstKind::IfStatement(statement) = node
+            && let Some(Statement::VariableDeclaration(declaration)) = &statement.alternate
+        {
+            self.record_hoistable(declaration);
+        }
+        if let AstKind::ExportDeclaration(export) = node
+            && let Declaration::VariableDeclaration(declaration) = &export.declaration
+        {
+            self.record_hoistable(declaration);
+        }
+    }
+
+    fn record_targets(&mut self, node: AstKind<'_>) {
+        let coverage_target = match node {
+            AstKind::Function(_)
+            | AstKind::ArrowFunctionExpression(_)
+            | AstKind::ParenthesizedExpression(_)
+            | AstKind::ExportDeclaration(_)
+            | AstKind::ExportDefaultDeclaration(_)
+            | AstKind::VariableDeclaration(_)
+            | AstKind::VariableDeclarator(_)
+            | AstKind::Class(_)
+            | AstKind::MethodDefinition(_)
+            | AstKind::PropertyDefinition(_) => true,
+            AstKind::ObjectProperty(property) => {
+                property.method || property.kind != PropertyKind::Init
+            }
+            _ => false,
+        };
+        let subtree_target = match node {
+            AstKind::Class(class) => class.r#type == ClassType::ClassDeclaration,
+            AstKind::MethodDefinition(method) => !method.key.is_private_identifier(),
+            AstKind::Function(function) => !self.method_functions.contains(&function.span.start),
+            AstKind::ParenthesizedExpression(_) => false,
+            _ => {
+                coverage_target
+                    || matches!(
+                        node,
+                        AstKind::BlockStatement(_)
+                            | AstKind::ConditionalExpression(_)
+                            | AstKind::LogicalExpression(_)
+                    )
+            }
+        };
+        if subtree_target {
+            self.next_targets
+                .insert((node.span().start, node.span().end));
+        }
+        if coverage_target {
+            self.targets
+                .entry(node.span().start)
+                .or_insert(CoverageTarget {
+                    span: node.span(),
+                    is_expression: false,
+                });
+        }
+        if matches!(
+            node,
+            AstKind::VariableDeclaration(_) | AstKind::VariableDeclarator(_)
+        ) {
+            self.declarations.insert(node.span().start);
+        }
+    }
+
+    fn record_if_arms(&mut self, node: AstKind<'_>) {
+        if let AstKind::IfStatement(statement) = node {
+            self.if_arms.insert(
+                statement.span.start,
+                IfArms {
+                    consequent: statement.consequent.span(),
+                    alternate: statement.alternate.as_ref().map(GetSpan::span),
+                },
+            );
+        }
+    }
+
+    fn record_hoistable(&mut self, declaration: &VariableDeclaration<'_>) {
+        for declarator in &declaration.declarations {
+            if let Some(value) = &declarator.init
+                && counter_needs_hoisting(value)
+            {
+                self.hoisted_values.insert(value.span().start);
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Analysis {
     pub scopes: Vec<Scope>,
@@ -800,19 +948,13 @@ pub struct Analysis {
     unowned_type_safety: TypeSafety,
     suppressions: Vec<Value>,
     type_safety_facts: TypeSafetyFacts,
-    coverage_targets: BTreeMap<u32, CoverageTarget>,
-    coverage_next_targets: BTreeSet<(u32, u32)>,
-    coverage_method_functions: BTreeSet<u32>,
-    coverage_hoisted_values: BTreeSet<u32>,
-    coverage_expression_targets: BTreeMap<u32, CoverageExpressionTarget>,
-    coverage_declarations: BTreeSet<u32>,
+    coverage_facts: CoverageFacts,
     coverage_suppressions: Vec<Value>,
     pub coverage_ignored_file: bool,
     coverage_ignored_ranges: Vec<Span>,
     coverage_ignored_outcomes: BTreeSet<(&'static str, u32, usize)>,
     pub coverage_hint_errors: Vec<String>,
     pub coverage_statements: Vec<CoverageStatement>,
-    coverage_if_arms: BTreeMap<u32, (Span, Option<Span>)>,
     cognitive: CognitiveTraversal,
     recursion: RecursionFacts,
 }
@@ -840,7 +982,8 @@ impl<'a> Visit<'a> for Analysis {
     }
 
     fn visit_statement(&mut self, statement: &Statement<'a>) {
-        self.coverage_targets
+        self.coverage_facts
+            .targets
             .entry(statement.span().start)
             .or_insert(CoverageTarget {
                 span: statement.span(),
@@ -850,13 +993,15 @@ impl<'a> Visit<'a> for Analysis {
     }
 
     fn visit_expression(&mut self, expression: &Expression<'a>) {
-        self.coverage_expression_targets
+        self.coverage_facts
+            .expression_targets
             .entry(expression.span().start)
             .or_insert(CoverageExpressionTarget {
                 source: expression.without_parentheses().span(),
                 runtime: coverage_runtime_expression(expression).span(),
             });
-        self.coverage_targets
+        self.coverage_facts
+            .targets
             .entry(expression.span().start)
             .or_insert(CoverageTarget {
                 span: expression.span(),
@@ -909,118 +1054,12 @@ impl<'a> Visit<'a> for Analysis {
         // Before record_scope reads void_functions for this same arrow function.
         self.extreme.record(node);
         self.type_safety_facts.record_suppression_target(node);
-        // OXC exposes method bodies as Function nodes; Istanbul visits their method wrapper.
-        match node {
-            AstKind::MethodDefinition(method) => {
-                self.coverage_method_functions
-                    .insert(method.value.span.start);
-            }
-            AstKind::ObjectProperty(property)
-                if property.method || property.kind != PropertyKind::Init =>
-            {
-                if let Some(start) = initialized_function(&property.value) {
-                    self.coverage_method_functions.insert(start);
-                }
-            }
-            _ => {}
-        }
-        let statements = match node {
-            AstKind::Program(program) => program.body.as_slice(),
-            AstKind::BlockStatement(block) => block.body.as_slice(),
-            AstKind::FunctionBody(body) => body.statements.as_slice(),
-            _ => &[],
-        };
-        for statement in statements {
-            if let Statement::VariableDeclaration(declaration) = statement {
-                self.record_hoistable_declaration(declaration);
-            }
-        }
-        // Istanbul wraps these single-statement bodies in blocks before adding counters.
-        let body = match node {
-            AstKind::IfStatement(statement) => Some(&statement.consequent),
-            AstKind::ForStatement(statement) => Some(&statement.body),
-            AstKind::ForInStatement(statement) => Some(&statement.body),
-            AstKind::ForOfStatement(statement) => Some(&statement.body),
-            AstKind::WhileStatement(statement) => Some(&statement.body),
-            AstKind::DoWhileStatement(statement) => Some(&statement.body),
-            AstKind::WithStatement(statement) => Some(&statement.body),
-            _ => None,
-        };
-        if let Some(Statement::VariableDeclaration(declaration)) = body {
-            self.record_hoistable_declaration(declaration);
-        }
-        if let AstKind::IfStatement(statement) = node
-            && let Some(Statement::VariableDeclaration(declaration)) = &statement.alternate
-        {
-            self.record_hoistable_declaration(declaration);
-        }
-        if let AstKind::ExportDeclaration(export) = node
-            && let Declaration::VariableDeclaration(declaration) = &export.declaration
-        {
-            self.record_hoistable_declaration(declaration);
-        }
-        let coverage_target = match node {
-            AstKind::Function(_)
-            | AstKind::ArrowFunctionExpression(_)
-            | AstKind::ParenthesizedExpression(_)
-            | AstKind::ExportDeclaration(_)
-            | AstKind::ExportDefaultDeclaration(_)
-            | AstKind::VariableDeclaration(_)
-            | AstKind::VariableDeclarator(_)
-            | AstKind::Class(_)
-            | AstKind::MethodDefinition(_)
-            | AstKind::PropertyDefinition(_) => true,
-            AstKind::ObjectProperty(property) => {
-                property.method || property.kind != PropertyKind::Init
-            }
-            _ => false,
-        };
-        let subtree_target = match node {
-            AstKind::Class(class) => class.r#type == ClassType::ClassDeclaration,
-            AstKind::MethodDefinition(method) => !method.key.is_private_identifier(),
-            AstKind::Function(function) => !self
-                .coverage_method_functions
-                .contains(&function.span.start),
-            AstKind::ParenthesizedExpression(_) => false,
-            _ => {
-                coverage_target
-                    || matches!(
-                        node,
-                        AstKind::BlockStatement(_)
-                            | AstKind::ConditionalExpression(_)
-                            | AstKind::LogicalExpression(_)
-                    )
-            }
-        };
-        if subtree_target {
-            self.coverage_next_targets
-                .insert((node.span().start, node.span().end));
-        }
-        if coverage_target {
-            self.coverage_targets
-                .entry(node.span().start)
-                .or_insert(CoverageTarget {
-                    span: node.span(),
-                    is_expression: false,
-                });
-        }
-        if matches!(
-            node,
-            AstKind::VariableDeclaration(_) | AstKind::VariableDeclarator(_)
-        ) {
-            self.coverage_declarations.insert(node.span().start);
-        }
+        self.coverage_facts.record_method_functions(node);
+        self.coverage_facts.record_hoistable_declarations(node);
+        self.coverage_facts.record_targets(node);
         self.type_safety_facts.record_escapes(node);
         self.record_branch_end_ranges(node);
-        if let AstKind::IfStatement(statement) = node {
-            self.coverage_if_arms.insert(
-                statement.span.start,
-                (
-                    statement.consequent.span(),
-                    statement.alternate.as_ref().map(GetSpan::span),
-                ),
-            );
-        }
+        self.coverage_facts.record_if_arms(node);
         self.record_branch_site(node);
         if let AstKind::ThrowStatement(statement) = node {
             // Error identity and instanceof Error are checked in the test process.
@@ -1235,7 +1274,10 @@ impl Analysis {
                 span: value.span(),
                 unwrapped: value.without_parentheses().span(),
                 kind: CoverageStatementKind::Initializer {
-                    hoisted: self.coverage_hoisted_values.contains(&value.span().start),
+                    hoisted: self
+                        .coverage_facts
+                        .hoisted_values
+                        .contains(&value.span().start),
                 },
             }),
             AstKind::PropertyDefinition(property) => {
@@ -1255,7 +1297,8 @@ impl Analysis {
             _ => None,
         };
         if let Some(statement) = required_statement {
-            self.coverage_next_targets
+            self.coverage_facts
+                .next_targets
                 .insert((node.span().start, node.span().end));
             self.coverage_statements.push(statement);
         }
@@ -2298,12 +2341,12 @@ impl Analysis {
                         .is_none_or(|owner| !result.scopes[owner].coverage_suppressed);
                 let target = if matches!(kind, "if" | "else") {
                     attached
-                        .and_then(|target| result.coverage_if_arms.get(&target.start))
-                        .and_then(|(consequent, alternate)| {
+                        .and_then(|target| result.coverage_facts.if_arms.get(&target.start))
+                        .and_then(|arms| {
                             if kind == "if" {
-                                Some(*consequent)
+                                Some(arms.consequent)
                             } else {
-                                *alternate
+                                arms.alternate
                             }
                         })
                 } else {
@@ -2328,7 +2371,8 @@ impl Analysis {
                 let visitor_target = !rewritten_value
                     && [target, runtime_target].into_iter().flatten().any(|span| {
                         result
-                            .coverage_next_targets
+                            .coverage_facts
+                            .next_targets
                             .contains(&(span.start, span.end))
                     });
                 let ignores_subtree = file_level
@@ -2362,7 +2406,7 @@ impl Analysis {
                 if validate_hint {
                     if matches!(kind, "if" | "else") {
                         if let Some(statement) = attached
-                            .filter(|span| result.coverage_if_arms.contains_key(&span.start))
+                            .filter(|span| result.coverage_facts.if_arms.contains_key(&span.start))
                         {
                             result.coverage_ignored_outcomes.insert((
                                 "if",
@@ -2427,7 +2471,7 @@ impl Analysis {
                         && (affected.is_empty()
                             || matches!(kind, "if" | "else")
                             || target.is_some_and(|target| {
-                                result.coverage_declarations.contains(&target.start)
+                                result.coverage_facts.declarations.contains(&target.start)
                                     || result.coverage_statements.iter().any(|statement| {
                                         target.start <= statement.span.start
                                             && statement.span.end <= target.end
@@ -2716,13 +2760,15 @@ impl Analysis {
         attached_to: u32,
         comment_end: u32,
     ) -> Option<Span> {
-        self.coverage_targets
+        self.coverage_facts
+            .targets
             .get(&attached_to)
             .map(|target| target.span)
             .filter(|target| comment_end <= target.start)
             .or_else(|| {
                 // OXC can classify the first comment in a leading group as trailing.
-                self.coverage_targets
+                self.coverage_facts
+                    .targets
                     .range(comment_end..)
                     .next()
                     .filter(|(start, _)| {
@@ -2753,20 +2799,11 @@ impl Analysis {
 
     fn coverage_expression_target(&self, target: Span) -> Option<&CoverageExpressionTarget> {
         // A statement and its expression remain separate visitors, even without a semicolon.
-        self.coverage_targets
+        self.coverage_facts
+            .targets
             .get(&target.start)
             .filter(|candidate| candidate.is_expression && candidate.span == target)
-            .and_then(|_| self.coverage_expression_targets.get(&target.start))
-    }
-
-    fn record_hoistable_declaration(&mut self, declaration: &VariableDeclaration<'_>) {
-        for declarator in &declaration.declarations {
-            if let Some(value) = &declarator.init
-                && counter_needs_hoisting(value)
-            {
-                self.coverage_hoisted_values.insert(value.span().start);
-            }
-        }
+            .and_then(|_| self.coverage_facts.expression_targets.get(&target.start))
     }
 
     pub fn coverage_ignored(&self, start: u32) -> bool {
