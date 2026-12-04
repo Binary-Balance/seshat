@@ -13,6 +13,7 @@ on:
       - benchmarks/proofs/registry-install.mjs
       - benchmarks/proofs/registry-install.test.mjs
       - benchmarks/proofs/alpine-release-consumer.sh
+      - benchmarks/proofs/host-runtime-check.mjs
       - benchmarks/proofs/release-targets.mjs
       - benchmarks/proofs/release-targets.test.mjs
       - benchmarks/proofs/npm-publishing.mjs

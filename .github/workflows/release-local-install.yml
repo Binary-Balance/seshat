@@ -77,22 +77,9 @@ jobs:
         with:
           node-version-file: .node-version
       - name: Check host runtime
-        env:
-          SESHAT_PLATFORM: ${{ matrix.platform }}
-          SESHAT_ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p "work/release-local-install/${SESHAT_TARGET}"
-          node --input-type=module <<'NODE'
-          import assert from 'node:assert/strict';
-          import {execFileSync} from 'node:child_process';
-          import {nodeVersion} from './packaging/toolchain.mjs';
-
-          assert.equal(process.version, `v${nodeVersion}`);
-          const npm = process.platform === 'win32' ? ['npm.cmd', {shell: true}] : ['npm', {}];
-          assert.equal(execFileSync(npm[0], ['--version'], {encoding: 'utf8', ...npm[1]}).trim(), '11.19.0');
-          assert.equal(process.platform, process.env.SESHAT_PLATFORM);
-          assert.equal(process.arch, process.env.SESHAT_ARCH);
-          NODE
+          node benchmarks/proofs/host-runtime-check.mjs "${SESHAT_TARGET}"
       - name: Download and stage candidate archives
         env:
           GH_TOKEN: ${{ github.token }}
