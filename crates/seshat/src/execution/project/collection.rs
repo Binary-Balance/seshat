@@ -963,6 +963,12 @@ impl Assessment {
         self.ranking = Some(ranking);
     }
 
+    /// Files may remain, so the run and its phases are incomplete.
+    fn cleanup_failed(&mut self, error: String) {
+        self.cancel();
+        self.cleanup_error = Some(error);
+    }
+
     /// Cancellation leaves every phase incomplete, so no score is reported.
     pub fn cancel(&mut self) {
         self.complete = false;
@@ -3751,7 +3757,7 @@ impl CapturedProject {
         complete = attribution.complete;
         timings.attribution_ms = attribution.ms;
         let mut commands_run = checks.jobs;
-        let mut phases = if mutate {
+        let phases = if mutate {
             let phases = self.assess_mutations(
                 &facts,
                 &mut attribution.sources,
@@ -3768,23 +3774,7 @@ impl CapturedProject {
         };
         let workers_used = phases.as_ref().map(|phases| phases.mutation.workers_used);
         let diagnostics = self.diagnostics(&checks.setups, workers_used);
-        let execution_ms = started.elapsed().as_secs_f64() * 1000.0;
-        progress.phase(format_args!("cleanup"));
-        let cleanup_started = Instant::now();
-        let mut cleanup_error = None;
-        for directory in [evidence, self.directory] {
-            if let Err(error) = directory.close() {
-                complete = false;
-                cleanup_error = Some(error);
-                if let Some(phases) = &mut phases {
-                    phases.mutation.complete = false;
-                    phases.pseudo_testing.extreme.complete = false;
-                }
-            }
-        }
-        timings.cleanup_ms = cleanup_started.elapsed().as_secs_f64() * 1000.0;
-        progress.phase(format_args!("assessment finished: complete={complete}"));
-        Ok(Assessment {
+        let mut assessment = Assessment {
             mode,
             complete,
             jobs_attempted: commands_run,
@@ -3792,11 +3782,24 @@ impl CapturedProject {
             setups: checks.setups,
             timings,
             diagnostics,
-            execution_ms,
-            cleanup_error,
+            execution_ms: started.elapsed().as_secs_f64() * 1000.0,
+            cleanup_error: None,
             phases,
             ranking: None,
-        })
+        };
+        progress.phase(format_args!("cleanup"));
+        let cleanup_started = Instant::now();
+        for directory in [evidence, self.directory] {
+            if let Err(error) = directory.close() {
+                assessment.cleanup_failed(error);
+            }
+        }
+        assessment.timings.cleanup_ms = cleanup_started.elapsed().as_secs_f64() * 1000.0;
+        progress.phase(format_args!(
+            "assessment finished: complete={}",
+            assessment.complete
+        ));
+        Ok(assessment)
     }
 }
 
@@ -6418,5 +6421,56 @@ mod tests {
         assert_eq!(diagnostics["slowestExecutions"][0]["id"], 0);
         assert_eq!(diagnostics["throughput"]["completedMutantsPerSecond"], 30.0);
         assert_eq!(diagnostics["workerTimeMs"], 35.0);
+    }
+
+    #[test]
+    fn cleanup_failure_withholds_scores() {
+        let mut assessment = Assessment::example(AssessmentMode::Check, Vec::new(), Vec::new())
+            .with_phases(
+                PseudoTestingReport::example(MutationReport::example(Vec::new(), true, None)),
+                MutationReport::example(Vec::new(), true, Some(100.0)),
+            );
+        assessment.cleanup_failed("cleanup scratch: busy".into());
+        let result = assessment.json();
+        assert_eq!(result["complete"], false);
+        assert_eq!(result["cleanupError"], "cleanup scratch: busy");
+        assert_eq!(result["mutation"]["complete"], false);
+        assert!(result["mutation"]["score"].is_null());
+        assert_eq!(result["pseudoTesting"]["complete"], false);
+    }
+
+    #[test]
+    fn setup_and_worker_rows_keep_their_report_shape() {
+        let mut setup = SetupCheck::not_run("unit", true);
+        setup.typecheck = Check::Reused;
+        assert_eq!(
+            setup.json(),
+            json!({"name":"unit","compilerStrictness":null,"inferredAny":null,
+                "typecheck":{"state":"passed","reusedFrom":"compilerStrictness"},
+                "baseline":{"state":"not-run"},"coverage":{"state":"not-run"},
+                "selection":{"state":"not-run"},
+                "timings":{"compilerStrictnessMs":null,"typecheckMs":null,
+                    "baselineMs":null,"coverageMs":null},
+                "mutantTimeoutMs":null,"uncappedMutantTimeoutMs":null})
+        );
+        for (phase, label) in [
+            (WorkerPhase::Baseline, None),
+            (WorkerPhase::Typecheck, Some("typecheck")),
+            (WorkerPhase::PreparedBaseline, Some("prepared-baseline")),
+        ] {
+            let row = WorkerCheck {
+                setup: "unit".into(),
+                worker: Some(1),
+                phase,
+                evidence: CommandEvidence::error("failed".into()),
+            }
+            .json();
+            let mut expected =
+                json!({"name":"unit","worker":1,"state":"execution-error","error":"failed"});
+            if let Some(label) = label {
+                expected["phase"] = json!(label);
+            }
+            assert_eq!(row, expected);
+        }
     }
 }
