@@ -53,6 +53,10 @@ windows-sys = { version = "=0.61.2", features = [
 unused_must_use = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 
+[lints.clippy]
+# The threshold is in clippy.toml.
+too_many_lines = "warn"
+
 [profile.release]
 # Off since two ThinLTO package builds of one source differed, though ThinLTO
 # was not proven the cause (docs/linux-x64-package.md).
