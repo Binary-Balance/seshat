@@ -24,11 +24,8 @@ on:
       - benchmarks/proofs/proof-support.mjs
       - benchmarks/proofs/process.mjs
       - benchmarks/proofs/repeat-proof.mjs
-      - packaging/metadata.mjs
-      - packaging/musl.mjs
-      - packaging/npm.mjs
-      - packaging/targets.mjs
-      - packaging/toolchain.mjs
+      - examples/verify.mjs
+      - packaging/**
       - docs/npm-publishing.md
       - docs/research/release-notice-audit.json
   workflow_dispatch:
