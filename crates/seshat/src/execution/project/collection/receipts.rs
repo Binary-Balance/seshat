@@ -1,6 +1,12 @@
+// Runner receipt validation and the supported-version policy.
+use crate::execution::project::Runner;
+use serde::Deserialize;
+use serde_json::Value;
+use std::sync::LazyLock;
+
 /// Parses a plain `major.minor.patch` version. Prereleases, build metadata and
 /// non-canonical numbers such as `024` are rejected.
-fn stable_version(text: &str) -> Option<[u32; 3]> {
+pub(super) fn stable_version(text: &str) -> Option<[u32; 3]> {
     let mut parts = text.split('.').map(|part| {
         part.parse::<u32>()
             .ok()
@@ -10,7 +16,8 @@ fn stable_version(text: &str) -> Option<[u32; 3]> {
     parts.next().is_none().then_some(version)
 }
 
-const SUPPORTED_VERSIONS_JSON: &str = include_str!("../../../adapters/supported-versions.json");
+pub(super) const SUPPORTED_VERSIONS_JSON: &str =
+    include_str!("../../../../adapters/supported-versions.json");
 
 /// Runner and Node versions Seshat has verified. The Jest adapters read the
 /// same file from beside them, so each version is written once.
@@ -28,7 +35,7 @@ pub(crate) struct SupportedVersions {
 }
 
 impl SupportedVersions {
-    fn supports_node(&self, version: [u32; 3]) -> bool {
+    pub(super) fn supports_node(&self, version: [u32; 3]) -> bool {
         let (minimum, below) = self
             .node
             .strip_prefix(">=")
@@ -41,7 +48,11 @@ impl SupportedVersions {
     }
 }
 
-fn validate_runner_receipt(report: &Value, runner: &Runner, id: &str) -> Result<(), String> {
+pub(super) fn validate_runner_receipt(
+    report: &Value,
+    runner: &Runner,
+    id: &str,
+) -> Result<(), String> {
     if report["version"] != 1 {
         return Err("runner receipt has invalid format version: expected 1".into());
     }

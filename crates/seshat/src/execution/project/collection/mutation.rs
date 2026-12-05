@@ -1,3 +1,29 @@
+// The mutation engine: plan, prepare, schedule and summarise mutants.
+use super::diagnostics::UnresolvedBreakdown;
+use super::jobs::JobKind;
+use super::mutation_report::{
+    Equivalence, Mutant, MutantExecution, MutantKind, MutantOutcome, MutantSelection, MutantSetup,
+    MutantTests, MutationReport, OperatorSummary, WorkerCheck, WorkerPhase, operator_counts,
+};
+use super::{Progress, SourceAttribution};
+use crate::analysis::Analysis;
+use crate::assessment::{self, PseudoTest, TestState};
+use crate::execution::{
+    CommandEvidence, cancellation_signal,
+    files::RegularFile,
+    project::{CapturedProject, OwnedDirectory, selection, stable_path},
+};
+use serde_json::Value;
+use std::{
+    path::Path,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
 #[derive(Default)]
 struct MutationProgress {
     started: usize,
@@ -70,20 +96,20 @@ impl MutationProgress {
 
 // Prepared once, before the extreme phase, so both phases reuse the copies and
 // their baselines instead of copying the project and checking it again.
-struct Workers {
+pub(super) struct Workers {
     copies: Vec<(CapturedProject, OwnedDirectory)>,
-    baselines: Vec<WorkerCheck>,
-    ready: bool,
+    pub(super) baselines: Vec<WorkerCheck>,
+    pub(super) ready: bool,
     error: Option<String>,
     preparation_ms: f64,
 }
 
-struct MutationContext<'a> {
-    facts: &'a [Result<Analysis, String>],
-    baselines: &'a [TestState],
-    evidence: &'a Path,
-    progress: &'a Progress,
-    mutant_timeouts: &'a [u64],
+pub(super) struct MutationContext<'a> {
+    pub(super) facts: &'a [Result<Analysis, String>],
+    pub(super) baselines: &'a [TestState],
+    pub(super) evidence: &'a Path,
+    pub(super) progress: &'a Progress,
+    pub(super) mutant_timeouts: &'a [u64],
 }
 
 struct MutantJob<'a> {
@@ -129,7 +155,7 @@ struct MutationSchedule {
     run_error: Option<String>,
 }
 
-enum MutationKind<'a> {
+pub(super) enum MutationKind<'a> {
     Operators { switching: bool },
     Extreme { sources: &'a [SourceAttribution] },
 }
@@ -445,7 +471,7 @@ impl CapturedProject {
         }
     }
 
-    fn prepare_workers(&self, limit: usize, progress: &Progress) -> Workers {
+    pub(super) fn prepare_workers(&self, limit: usize, progress: &Progress) -> Workers {
         progress.phase(format_args!(
             "worker preparation: {limit} worker(s), {} requested",
             self.config.workers
@@ -990,7 +1016,7 @@ impl CapturedProject {
         (report, can_continue)
     }
 
-    fn mutate(
+    pub(super) fn mutate(
         &mut self,
         context: &MutationContext<'_>,
         ready: bool,

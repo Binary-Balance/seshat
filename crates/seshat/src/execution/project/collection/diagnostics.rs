@@ -1,3 +1,19 @@
+// Run diagnostics: runner versions, concurrency and mutation throughput.
+use super::SetupCheck;
+use super::mutation_report::{MutantOutcome, MutantSetup};
+use super::receipts::{SUPPORTED_VERSIONS, stable_version};
+use crate::assessment::Verdict;
+use crate::execution::{
+    CommandEvidence,
+    files::RegularFile,
+    project::{CapturedProject, Runner, Setup, regular_path, stable_path},
+};
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
+
 fn per_second(count: usize, wall_ms: f64) -> Option<f64> {
     (wall_ms.is_finite() && wall_ms > 0.0).then(|| count as f64 / (wall_ms / 1000.0))
 }
@@ -14,7 +30,7 @@ pub struct UnresolvedBreakdown {
 }
 
 impl UnresolvedBreakdown {
-    fn of(outcomes: &[MutantOutcome]) -> Self {
+    pub(super) fn of(outcomes: &[MutantOutcome]) -> Self {
         let mut breakdown = Self {
             timed_out: 0,
             test_timed_out: 0,
@@ -66,7 +82,7 @@ pub struct MutationDiagnostics<'a> {
 }
 
 impl<'a> MutationDiagnostics<'a> {
-    fn of(outcomes: &'a [MutantOutcome], jobs: usize, wall_ms: f64) -> Self {
+    pub(super) fn of(outcomes: &'a [MutantOutcome], jobs: usize, wall_ms: f64) -> Self {
         // Completed mutants are those with an execution time.
         let mut slowest: Vec<_> = outcomes
             .iter()
@@ -87,7 +103,7 @@ impl<'a> MutationDiagnostics<'a> {
         }
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         json!({
             "throughput": {
                 "completedMutantsPerSecond": self.mutants_per_second,
@@ -102,7 +118,7 @@ impl<'a> MutationDiagnostics<'a> {
     }
 }
 
-fn version_comparison(actual: Option<&str>, expected: Option<&str>) -> &'static str {
+pub(super) fn version_comparison(actual: Option<&str>, expected: Option<&str>) -> &'static str {
     let (Some(actual), Some(expected)) = (actual, expected) else {
         return "unavailable";
     };
@@ -199,7 +215,7 @@ fn runner_packages(runner: Runner, report: Option<&Value>) -> &'static [&'static
 
 /// The receipt's browser entry, and whether the browser proof covers it
 /// (#293). Other setups still run; the flag is their warning.
-fn browser_support(report: Option<&Value>) -> Option<(Value, bool)> {
+pub(super) fn browser_support(report: Option<&Value>) -> Option<(Value, bool)> {
     // Only Vitest receipts have this entry's shape validated.
     let browser = report
         .and_then(|report| report["browser"].get(0))
@@ -239,10 +255,10 @@ pub struct Diagnostics {
 /// One row of `runnerVersions`.
 pub struct RunnerVersion {
     pub setup: String,
-    runner: &'static str,
+    pub(super) runner: &'static str,
     /// As the runner's receipt reported it.
     pub node: Option<String>,
-    node_declared: Option<String>,
+    pub(super) node_declared: Option<String>,
     pub packages: Vec<PackageVersion>,
     /// Why the import-failure observer is inactive, if it is.
     pub observer_inactive: Option<&'static str>,
@@ -296,7 +312,7 @@ impl Diagnostics {
         }
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         let runner_versions: Vec<_> = self
             .runner_versions
             .iter()
@@ -451,7 +467,11 @@ fn runner_concurrency(
 
 impl CapturedProject {
     /// `workers_used` is absent when mutation was not requested.
-    fn diagnostics(&self, setups: &[SetupCheck], workers_used: Option<usize>) -> Diagnostics {
+    pub(super) fn diagnostics(
+        &self,
+        setups: &[SetupCheck],
+        workers_used: Option<usize>,
+    ) -> Diagnostics {
         let mut runner_versions = Vec::new();
         let mut runners = Vec::new();
         for (config, result) in self.config.setups.iter().zip(setups) {

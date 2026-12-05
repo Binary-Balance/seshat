@@ -1,9 +1,16 @@
-fn read_report(root: &Path, path: &Path) -> Result<Value, String> {
+// Report reads that reject links and paths outside the captured project.
+use crate::execution::project::{
+    regular_path, same_path_identity, stable_path, validate_path, within,
+};
+use serde_json::{Value, json};
+use std::{fs, path::Path};
+
+pub(super) fn read_report(root: &Path, path: &Path) -> Result<Value, String> {
     regular_path(root, path, false)?;
     crate::execution::read_json_report(path)
 }
 
-fn validate_coverage_report(root: &Path, path: &Path) -> Result<Value, String> {
+pub(super) fn validate_coverage_report(root: &Path, path: &Path) -> Result<Value, String> {
     let report = read_report(root, path)?;
     let entries = report
         .as_object()

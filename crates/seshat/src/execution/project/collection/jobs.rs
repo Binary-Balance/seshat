@@ -1,10 +1,36 @@
+// Running one job, and the compiler findings helper with its typed receipt.
+use super::SetupCheck;
+use super::guards::read_report;
+use super::receipts::{SUPPORTED_VERSIONS_JSON, validate_runner_receipt};
+use crate::analysis::Analysis;
+use crate::assessment::TestState;
+use crate::coverage::{self, InferredAny, InferredAnyFindings};
+use crate::execution::{
+    CommandEvidence, cancellation_signal, classify,
+    files::RegularFile,
+    job, job_failure, module_file_url, module_path, observe_node_loads,
+    project::{
+        CapturedProject, OwnedDirectory, Runner, Setup, is_node, regular_path, stable_path, within,
+    },
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::Path,
+    process::Command,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
+
 /// What the compiler findings helper reported, and whether it could be cleaned up.
-struct CompilerFindings {
-    finding: HelperFindings,
+pub(super) struct CompilerFindings {
+    pub(super) finding: HelperFindings,
     /// The helper ran as a job and counts as one.
-    attempted: bool,
+    pub(super) attempted: bool,
     /// Its process or files may remain, so no later job may start.
-    lifecycle_error: Option<String>,
+    pub(super) lifecycle_error: Option<String>,
 }
 
 /// Whether the compiler findings helper could report a finding.
@@ -53,7 +79,7 @@ impl CompilerStrictness {
         }
     }
 
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         let mut value = json!({"state":self.state.label(),
             "compilerVersion":self.compiler_version,"config":self.config,
             "configSource":self.config_source,"options":self.options,
@@ -77,24 +103,24 @@ pub struct InferredAnySummary {
 }
 
 impl InferredAnySummary {
-    fn json(&self) -> Value {
+    pub(super) fn json(&self) -> Value {
         json!({"state":self.state.label(),"error":self.error,"ms":self.ms})
     }
 }
 
 /// One setup's findings from the compiler findings helper.
-struct HelperFindings {
-    strictness: CompilerStrictness,
-    inferred_any: InferredAnySummary,
+pub(super) struct HelperFindings {
+    pub(super) strictness: CompilerStrictness,
+    pub(super) inferred_any: InferredAnySummary,
     /// Per-source inferred-any findings, checked when attributed. Null
     /// unless the summary is known.
-    sources: Value,
+    pub(super) sources: Value,
     /// The helper ran and passed every check the setup's typecheck would.
-    typechecked: bool,
+    pub(super) typechecked: bool,
 }
 
 impl HelperFindings {
-    fn unknown(error: &str) -> Self {
+    pub(super) fn unknown(error: &str) -> Self {
         Self::without_inferred_any(CompilerStrictness::unknown(error), false)
     }
 
@@ -142,7 +168,7 @@ impl HelperFindings {
 }
 
 #[derive(Clone, Copy)]
-enum JobKind<'a> {
+pub(super) enum JobKind<'a> {
     Test,
     // A mutant's test job, stopped at its setup's mutant limit. The flag is
     // set when other workers must not start more jobs.
@@ -181,7 +207,7 @@ fn direct_typescript(args: &[String]) -> Option<(&str, &[String])> {
         .then_some((script, &args[2..]))
 }
 
-fn attribute_inferred_any(
+pub(super) fn attribute_inferred_any(
     analysis: &Analysis,
     source: &str,
     path: &str,
@@ -249,52 +275,52 @@ fn attribute_inferred_any(
 }
 
 impl CapturedProject {
-    fn prepare_evidence(&self) -> Result<OwnedDirectory, String> {
+    pub(super) fn prepare_evidence(&self) -> Result<OwnedDirectory, String> {
         let evidence = OwnedDirectory::create(self.directory.0.parent().unwrap())?;
         for (name, content) in [
             (
                 "node-reporter.mjs",
-                include_str!("../../../adapters/node-reporter.mjs"),
+                include_str!("../../../../adapters/node-reporter.mjs"),
             ),
             (
                 "node-file-coverage.mjs",
-                include_str!("../../../adapters/node-file-coverage.mjs"),
+                include_str!("../../../../adapters/node-file-coverage.mjs"),
             ),
             (
                 "coverage-observer.cjs",
-                include_str!("../../../adapters/coverage-observer.cjs"),
+                include_str!("../../../../adapters/coverage-observer.cjs"),
             ),
             (
                 "vitest-reporter.mjs",
-                include_str!("../../../adapters/vitest-reporter.mjs"),
+                include_str!("../../../../adapters/vitest-reporter.mjs"),
             ),
             (
                 "vitest-runner.mjs",
-                include_str!("../../../adapters/vitest-runner.mjs"),
+                include_str!("../../../../adapters/vitest-runner.mjs"),
             ),
             (
                 "vitest-browser-plugin.mjs",
-                include_str!("../../../adapters/vitest-browser-plugin.mjs"),
+                include_str!("../../../../adapters/vitest-browser-plugin.mjs"),
             ),
             (
                 "vitest-browser-setup.mjs",
-                include_str!("../../../adapters/vitest-browser-setup.mjs"),
+                include_str!("../../../../adapters/vitest-browser-setup.mjs"),
             ),
             (
                 "jest-reporter.cjs",
-                include_str!("../../../adapters/jest-reporter.cjs"),
+                include_str!("../../../../adapters/jest-reporter.cjs"),
             ),
             (
                 "jest-config.cjs",
-                include_str!("../../../adapters/jest-config.cjs"),
+                include_str!("../../../../adapters/jest-config.cjs"),
             ),
             (
                 "jest-expo-environment.cjs",
-                include_str!("../../../adapters/jest-expo-environment.cjs"),
+                include_str!("../../../../adapters/jest-expo-environment.cjs"),
             ),
             (
                 "compiler-strictness.cjs",
-                include_str!("../../../adapters/compiler-strictness.cjs"),
+                include_str!("../../../../adapters/compiler-strictness.cjs"),
             ),
             ("supported-versions.json", SUPPORTED_VERSIONS_JSON),
         ] {
@@ -313,7 +339,7 @@ impl CapturedProject {
         Ok(evidence)
     }
 
-    fn unchanged(&self) -> Result<(), String> {
+    pub(super) fn unchanged(&self) -> Result<(), String> {
         for (index, (relative, original)) in self.sources.iter().enumerate() {
             let expected = self.expected_source(index, original);
             let path = self.directory.0.join(relative);
@@ -340,7 +366,7 @@ impl CapturedProject {
             .map_or(original, String::as_str)
     }
 
-    fn run_job(
+    pub(super) fn run_job(
         &self,
         setup: &Setup,
         args: &[String],
@@ -580,7 +606,7 @@ impl CapturedProject {
         Ok(outcome)
     }
 
-    fn compiler_strictness(
+    pub(super) fn compiler_strictness(
         &self,
         setup: &Setup,
         evidence: &Path,

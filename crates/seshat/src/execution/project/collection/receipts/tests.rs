@@ -1,4 +1,6 @@
+use super::super::diagnostics::version_comparison;
 use super::*;
+use serde_json::json;
 
 #[test]
 fn plain_jest_receipts_require_verified_environment_versions() {

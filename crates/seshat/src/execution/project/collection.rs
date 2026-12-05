@@ -1,23 +1,5 @@
-use super::*;
-use crate::{
-    assessment::{self, PseudoTest, TestState, Verdict},
-    coverage::{self, InferredAny, InferredAnyFindings},
-    execution::{
-        CommandEvidence, cancellation_signal, classify, job, job_failure, module_file_url,
-        module_path, observe_node_loads,
-    },
-};
-use std::{
-    io::Write,
-    process::Command,
-    sync::{
-        LazyLock, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-    },
-    thread,
-    time::{Duration, Instant},
-};
-
+// Assessment orchestration: check the unchanged sources, attribute their
+// coverage, then run the mutation phases.
 mod diagnostics;
 #[cfg(test)]
 mod examples;
@@ -26,6 +8,27 @@ mod jobs;
 mod mutation;
 mod mutation_report;
 mod receipts;
+
+pub use diagnostics::{Diagnostics, RunnerVersion, UnresolvedBreakdown};
+use guards::validate_coverage_report;
+pub use jobs::{CompilerStrictness, FindingState, InferredAnySummary};
+use jobs::{HelperFindings, JobKind, attribute_inferred_any};
+use mutation::{MutationContext, MutationKind};
+#[cfg(test)]
+pub use mutation_report::OperatorCount;
+use mutation_report::WorkerPhase;
+pub use mutation_report::{MutantOutcome, MutantSetup, MutationReport, PseudoTestingReport};
+pub(crate) use receipts::SUPPORTED_VERSIONS;
+
+use super::{
+    AssessmentMode, CapturedProject, history, path_key, regular_path, selection, stable_path,
+};
+use crate::analysis::Analysis;
+use crate::assessment::{PseudoTest, TestState};
+use crate::coverage;
+use crate::execution::{CommandEvidence, cancellation_signal};
+use serde_json::{Value, json};
+use std::{fs, io::Write, path::Path, time::Instant};
 
 struct Progress {
     enabled: bool,

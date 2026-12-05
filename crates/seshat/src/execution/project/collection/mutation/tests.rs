@@ -1,8 +1,15 @@
 use super::*;
+use crate::analysis::default_mutation_operators;
+use crate::execution::project::{
+    FILE_IO_HOOK,
+    tests::{Fixture, swap_during_io},
+};
+use serde_json::json;
+use std::fs;
 
 #[test]
 fn zero_coverage_setup_resolves_before_a_stop() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     captured
         .sources
@@ -40,7 +47,7 @@ fn zero_coverage_setup_resolves_before_a_stop() {
 
 #[test]
 fn declared_zero_coverage_mutants_still_run_their_tests() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     captured
         .sources
@@ -114,7 +121,7 @@ fn first_operator_mutant(captured: &CapturedProject, facts: &[Result<Analysis, S
 
 #[test]
 fn mutation_plan_preserves_analysis_ids_and_report_metadata() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     captured.sources = vec![
         (
@@ -189,7 +196,7 @@ fn mutation_plan_preserves_analysis_ids_and_report_metadata() {
 #[test]
 fn mutation_restoration_rejects_concurrent_path_swaps() {
     for (parent, opened) in [(true, false), (false, false), (true, true), (false, true)] {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let mut captured = fixture.capture().unwrap();
         let index = captured
             .sources
@@ -203,7 +210,7 @@ fn mutation_restoration_rejects_concurrent_path_swaps() {
         fs::create_dir(&outside).unwrap();
         fs::write(outside.join("calc.ts"), "outside original").unwrap();
         let path = captured.directory.0.join("src/calc.ts");
-        super::super::tests::swap_during_io(
+        swap_during_io(
             &path,
             &if parent {
                 outside.clone()
@@ -230,7 +237,7 @@ fn mutation_restoration_rejects_concurrent_path_swaps() {
 
 #[test]
 fn restoration_checks_link_count_on_the_opened_file() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     let path = captured.directory.0.join(&captured.sources[0].0);
     let outside = fixture._directory.0.join("outside.ts");

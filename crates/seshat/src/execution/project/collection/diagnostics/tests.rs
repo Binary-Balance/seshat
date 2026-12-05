@@ -1,4 +1,7 @@
+use super::super::Check;
 use super::*;
+use crate::assessment::TestState;
+use crate::execution::project::{CoverageCommand, tests::Fixture};
 
 #[test]
 fn unverified_browser_setups_are_flagged_not_rejected() {
@@ -57,7 +60,7 @@ fn timeout_diagnostics_retain_raw_and_counted_totals() {
 
 #[test]
 fn observer_diagnostics_use_each_setups_runner_receipt() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     let mut jest = captured.config.setups[0].clone();
     jest.name = "jest".into();

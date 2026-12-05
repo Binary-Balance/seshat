@@ -1,4 +1,8 @@
 use super::*;
+use crate::execution::project::{AssessmentMode, create_link, tests::Fixture};
+use std::path::PathBuf;
+#[cfg(unix)]
+use std::thread;
 
 #[test]
 fn inferred_any_keeps_setup_counts_nested_owners_and_unknowns_separate() {
@@ -72,7 +76,7 @@ fn compiler_strictness_recognition_is_explicit_and_failures_are_bounded() {
         let command: Vec<_> = command.into_iter().map(str::to_owned).collect();
         assert_eq!(direct_typescript(&command).is_some(), recognized);
     }
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     let evidence = captured.prepare_evidence().unwrap();
     let setup = &mut captured.config.setups[0];
@@ -133,7 +137,7 @@ fn compiler_strictness_recognition_is_explicit_and_failures_are_bounded() {
 
 #[test]
 fn reporter_arguments_expand_without_changing_the_program() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let captured = fixture.capture().unwrap();
     let evidence = captured.prepare_evidence().unwrap();
     let args = vec![
@@ -214,7 +218,7 @@ fn helper_receipts_keep_their_report_shape_or_are_rejected() {
 
 #[test]
 fn jobs_use_fresh_temporary_directories_and_remove_them() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let captured = fixture.capture().unwrap();
     let evidence = captured.prepare_evidence().unwrap();
     let record = fixture._directory.0.join("temporary-path");
@@ -271,7 +275,7 @@ fn jobs_use_fresh_temporary_directories_and_remove_them() {
 #[test]
 #[cfg(unix)]
 fn a_job_past_its_deadline_is_timed_out_despite_a_pipe_error() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let captured = fixture.capture().unwrap();
     let evidence = captured.prepare_evidence().unwrap();
     let stopped = AtomicBool::new(false);
@@ -313,7 +317,7 @@ fn a_job_past_its_deadline_is_timed_out_despite_a_pipe_error() {
 #[test]
 #[cfg(unix)]
 fn detached_browser_shutdown_finishes_before_removing_temporary_files() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let captured = fixture.capture().unwrap();
     let evidence = captured.prepare_evidence().unwrap();
     let record = fixture._directory.0.join("temporary-path");
@@ -358,7 +362,7 @@ fn detached_browser_shutdown_finishes_before_removing_temporary_files() {
 
 #[test]
 fn temporary_cleanup_errors_prevent_counting_deadlines() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let captured = fixture.capture().unwrap();
     let evidence = captured.prepare_evidence().unwrap();
     let args = vec![
@@ -394,7 +398,7 @@ fn temporary_cleanup_errors_prevent_counting_deadlines() {
 
 #[test]
 fn completed_jobs_release_artifacts_and_workers_follow_the_plan() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     captured
         .sources

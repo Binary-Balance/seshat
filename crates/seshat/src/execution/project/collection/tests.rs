@@ -1,4 +1,7 @@
+use super::diagnostics::browser_support;
+use super::mutation_report::WorkerCheck;
 use super::*;
+use crate::execution::project::Runner;
 
 // A stand-in TypeScript package whose `lib/typescript.js` runs inside the
 // compiler findings helper and writes `receipt` in its place.

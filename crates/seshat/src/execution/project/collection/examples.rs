@@ -1,6 +1,12 @@
 // Typed results for report tests, so tests build what collection builds
 // rather than report JSON.
+use super::mutation_report::{
+    Equivalence, Mutant, MutantKind, MutantSelection, MutantTests, OperatorSummary,
+};
 use super::*;
+use crate::analysis::MutationOperator;
+use crate::assessment::Verdict;
+use crate::execution::job;
 
 impl Assessment {
     /// A complete assessment of these sources and setups, without mutation.

@@ -102,7 +102,7 @@ fn independent_file(path: &Path) -> Result<bool, String> {
         .map_err(|e| e.to_string())
 }
 
-pub(super) fn regular_path(root: &Path, path: &Path, missing_ok: bool) -> Result<(), String> {
+fn regular_path(root: &Path, path: &Path, missing_ok: bool) -> Result<(), String> {
     validate_path(root)?;
     validate_path(path)?;
     let root_type = fs::symlink_metadata(root)

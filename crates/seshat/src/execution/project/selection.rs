@@ -83,7 +83,7 @@ fn identity(root: &Path, value: &Value) -> Result<String, String> {
     }
     let relative = relative_path(root, path).ok_or("file-outside-capture")?;
     // These checks describe the path in prose; the report needs a stable code.
-    super::collection::regular_path(root, path, false).map_err(|_| "unverified-file-identity")?;
+    super::regular_path(root, path, false).map_err(|_| "unverified-file-identity")?;
     let relative = stable_path(&relative);
     super::relative(&relative, false).map_err(|_| "invalid-file-identity")?;
     Ok(relative)

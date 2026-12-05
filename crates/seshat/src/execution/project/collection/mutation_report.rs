@@ -1,34 +1,42 @@
+// The typed mutation report: mutants, their setups, outcomes and summaries.
+use super::diagnostics::MutationDiagnostics;
+use crate::analysis::{Analysis, MutationOperator};
+use crate::assessment::{self, TestState, Verdict};
+use crate::execution::{CommandEvidence, project::selection};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
 /// What running one mutant produced, recorded on its `Mutant` afterwards.
-struct MutantExecution {
-    setups: Vec<MutantSetup>,
-    execution_ms: f64,
-    preparation_error: Option<String>,
-    restoration_error: Option<String>,
-    states: Vec<TestState>,
-    jobs: usize,
-    can_continue: bool,
+pub(super) struct MutantExecution {
+    pub(super) setups: Vec<MutantSetup>,
+    pub(super) execution_ms: f64,
+    pub(super) preparation_error: Option<String>,
+    pub(super) restoration_error: Option<String>,
+    pub(super) states: Vec<TestState>,
+    pub(super) jobs: usize,
+    pub(super) can_continue: bool,
 }
 
 /// A planned mutant and, once it has run, its evidence.
 pub struct Mutant {
     /// Its position in the plan.
     pub id: usize,
-    source_index: usize,
-    local_id: usize,
+    pub(super) source_index: usize,
+    pub(super) local_id: usize,
     pub path: String,
     pub offset: usize,
     pub original: String,
     pub replacement: &'static str,
-    kind: MutantKind,
+    pub(super) kind: MutantKind,
     /// One per configured setup, in configuration order.
     pub setups: Vec<MutantSetup>,
     /// Absent until the mutant has run.
-    execution_ms: Option<f64>,
-    preparation_error: Option<String>,
-    restoration_error: Option<String>,
+    pub(super) execution_ms: Option<f64>,
+    pub(super) preparation_error: Option<String>,
+    pub(super) restoration_error: Option<String>,
 }
 
-enum MutantKind {
+pub(super) enum MutantKind {
     /// A function body replaced for pseudo-testing.
     Extreme {
         name: String,
@@ -42,10 +50,10 @@ enum MutantKind {
 }
 
 /// The project's declaration that an operator mutant cannot change behaviour.
-struct Equivalence {
-    start: u32,
-    end: u32,
-    reason: String,
+pub(super) struct Equivalence {
+    pub(super) start: u32,
+    pub(super) end: u32,
+    pub(super) reason: String,
 }
 
 impl Mutant {
@@ -57,11 +65,11 @@ impl Mutant {
         }
     }
 
-    fn extreme(&self) -> bool {
+    pub(super) fn extreme(&self) -> bool {
         matches!(self.kind, MutantKind::Extreme { .. })
     }
 
-    fn declared(&self) -> bool {
+    pub(super) fn declared(&self) -> bool {
         matches!(
             self.kind,
             MutantKind::Operator {
@@ -71,7 +79,7 @@ impl Mutant {
         )
     }
 
-    fn record(&mut self, execution: MutantExecution) {
+    pub(super) fn record(&mut self, execution: MutantExecution) {
         self.setups = execution.setups;
         self.execution_ms = Some(execution.execution_ms);
         self.preparation_error = execution.preparation_error;
@@ -81,13 +89,13 @@ impl Mutant {
 
 /// One setup's part in a mutant: a row of the mutant's `setups`.
 pub struct MutantSetup {
-    name: String,
-    tests: MutantTests,
+    pub(super) name: String,
+    pub(super) tests: MutantTests,
     /// The mutant's opted-in typecheck. The tests do not run if it fails.
-    typecheck: Option<CommandEvidence>,
+    pub(super) typecheck: Option<CommandEvidence>,
 }
 
-enum MutantTests {
+pub(super) enum MutantTests {
     NotRun,
     /// This setup's tests executed nothing in the source.
     NoCoverage,
@@ -99,7 +107,7 @@ enum MutantTests {
 }
 
 /// Which tests a mutant's job ran: a setup row's `selection`.
-enum MutantSelection {
+pub(super) enum MutantSelection {
     Planned(selection::Selection),
     /// The runner did not confirm the selected files' tests, so the full
     /// command ran again.
@@ -131,7 +139,7 @@ impl MutantSetup {
     }
 
     /// The test job, when one ran.
-    fn tests(&self) -> Option<&CommandEvidence> {
+    pub(super) fn tests(&self) -> Option<&CommandEvidence> {
         match &self.tests {
             MutantTests::Ran { evidence, .. } => Some(evidence),
             MutantTests::NotRun | MutantTests::NoCoverage => None,
@@ -171,7 +179,7 @@ impl MutantSetup {
     }
 
     /// Absent when nothing was tried for this setup.
-    fn jobs_attempted(&self) -> Option<usize> {
+    pub(super) fn jobs_attempted(&self) -> Option<usize> {
         let tests = match &self.tests {
             MutantTests::NotRun => None,
             MutantTests::NoCoverage => Some(0),
@@ -183,7 +191,7 @@ impl MutantSetup {
         }
     }
 
-    fn json(self) -> Value {
+    pub(super) fn json(self) -> Value {
         let jobs_attempted = self.jobs_attempted();
         let state = self.state().map_or("no-coverage", TestState::label);
         let mut row = match self.tests {
@@ -219,7 +227,7 @@ pub struct MutantOutcome {
 
 impl MutantOutcome {
     /// Extreme mutation's finding for the function; `None` for operator mutants.
-    fn pseudo_tested(&self) -> Option<bool> {
+    pub(super) fn pseudo_tested(&self) -> Option<bool> {
         match self.mutant.kind {
             MutantKind::Extreme { coverage, .. } => {
                 assessment::pseudo_tested(coverage, self.verdict)
@@ -289,25 +297,25 @@ impl MutantOutcome {
 /// `pseudoTesting`.
 pub struct MutationReport {
     pub switching: bool,
-    complete: bool,
+    pub(super) complete: bool,
     pub killed: usize,
     pub survived: usize,
     pub counted_timeouts: usize,
     pub equivalent: usize,
     pub compile_errors: usize,
-    score: Option<f64>,
+    pub(super) score: Option<f64>,
     pub outcomes: Vec<MutantOutcome>,
-    jobs_attempted: usize,
-    execution_ms: f64,
+    pub(super) jobs_attempted: usize,
+    pub(super) execution_ms: f64,
     pub workers_requested: usize,
     pub workers_used: usize,
-    worker_baselines: Vec<WorkerCheck>,
+    pub(super) worker_baselines: Vec<WorkerCheck>,
     pub worker_preparation_ms: f64,
     pub mutation_wall_ms: f64,
     pub worker_cleanup_ms: f64,
     pub error: Option<String>,
     /// Reported only when switching.
-    prepared_baselines: Vec<WorkerCheck>,
+    pub(super) prepared_baselines: Vec<WorkerCheck>,
     pub switch_preparation_ms: Option<f64>,
     pub prepared_baseline_ms: Option<f64>,
     /// The operator phase's counts; absent for extreme mutation.
@@ -315,7 +323,7 @@ pub struct MutationReport {
 }
 
 pub struct OperatorSummary {
-    enabled: Vec<MutationOperator>,
+    pub(super) enabled: Vec<MutationOperator>,
     pub counts: Vec<OperatorCount>,
 }
 
@@ -383,7 +391,7 @@ impl MutationReport {
     }
 
     /// Every job the phase ran, including worker and prepared baselines.
-    fn jobs(&self) -> usize {
+    pub(super) fn jobs(&self) -> usize {
         self.jobs_attempted + self.worker_baseline_jobs() + self.prepared_baseline_jobs()
     }
 
@@ -391,7 +399,7 @@ impl MutationReport {
         MutationDiagnostics::of(&self.outcomes, self.jobs_attempted, self.mutation_wall_ms)
     }
 
-    fn json(self) -> Value {
+    pub(super) fn json(self) -> Value {
         let diagnostics = self.diagnostics().json();
         let mut result = json!({"strategy":self.strategy(),
             "complete":self.complete,"planned":self.planned(),
@@ -454,7 +462,7 @@ pub struct PseudoTestingReport {
 }
 
 impl PseudoTestingReport {
-    fn json(self) -> Value {
+    pub(super) fn json(self) -> Value {
         let mut result = self.extreme.json();
         // Extreme mutants find pseudo-tested functions; they are not scored.
         result.as_object_mut().unwrap().remove("score");
@@ -468,7 +476,7 @@ impl PseudoTestingReport {
 /// One operator's row of the report's `perOperator`.
 pub struct OperatorCount {
     pub operator: &'static str,
-    kind: MutationOperator,
+    pub(super) kind: MutationOperator,
     pub eligible_sites: usize,
     pub excluded_sites: usize,
     pub planned: usize,
@@ -476,7 +484,7 @@ pub struct OperatorCount {
     pub compile_errors: usize,
     pub completed: usize,
     pub jobs_attempted: usize,
-    execution_ms: f64,
+    pub(super) execution_ms: f64,
 }
 
 impl OperatorCount {
@@ -491,15 +499,15 @@ impl OperatorCount {
 
 /// A check of a copy's unchanged or prepared sources before its mutants run:
 /// a row of the report's `workerBaselines` or `preparedBaselines`.
-struct WorkerCheck {
-    setup: String,
+pub(super) struct WorkerCheck {
+    pub(super) setup: String,
     /// Absent for the primary copy's prepared baseline.
-    worker: Option<usize>,
-    phase: WorkerPhase,
-    evidence: CommandEvidence,
+    pub(super) worker: Option<usize>,
+    pub(super) phase: WorkerPhase,
+    pub(super) evidence: CommandEvidence,
 }
 
-enum WorkerPhase {
+pub(super) enum WorkerPhase {
     /// The setup's tests on the copy's unchanged sources. Its time helps set
     /// the setup's mutant limit.
     Baseline,
@@ -511,7 +519,7 @@ enum WorkerPhase {
 }
 
 impl WorkerCheck {
-    fn json(self) -> Value {
+    pub(super) fn json(self) -> Value {
         let mut row = self.evidence.into_json();
         row["name"] = json!(self.setup);
         if let Some(worker) = self.worker {
@@ -526,7 +534,7 @@ impl WorkerCheck {
     }
 }
 
-fn operator_counts(
+pub(super) fn operator_counts(
     facts: &[Result<Analysis, String>],
     outcomes: &[MutantOutcome],
 ) -> Vec<OperatorCount> {

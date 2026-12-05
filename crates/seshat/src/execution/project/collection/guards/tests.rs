@@ -1,4 +1,6 @@
 use super::*;
+use crate::execution::project::{OwnedDirectory, comparable_path, create_link};
+use std::path::PathBuf;
 
 #[cfg(unix)]
 #[test]
