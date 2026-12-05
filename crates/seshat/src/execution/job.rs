@@ -12,14 +12,14 @@ use std::{
 };
 
 /// How one job's process ended. `json` gives the fields the report shows.
-pub(super) struct JobOutcome {
+pub(crate) struct JobOutcome {
     /// False only when cancellation arrived before the process was started.
     started: bool,
-    pub(super) exit: Option<i32>,
+    pub(crate) exit: Option<i32>,
     pub(super) error: Option<String>,
     pub(super) cleanup_error: Option<String>,
-    pub(super) cancelled: bool,
-    pub(super) timed_out: bool,
+    pub(crate) cancelled: bool,
+    pub(crate) timed_out: bool,
     pub(super) output_truncated: bool,
     pub(super) pipe_error: Option<String>,
     pub(super) ms: f64,
@@ -44,7 +44,7 @@ impl JobOutcome {
     }
 
     /// The process was not cancelled, and no part of it can remain.
-    pub(super) fn is_clean(&self) -> bool {
+    pub(crate) fn is_clean(&self) -> bool {
         !self.cancelled
             && self.error.is_none()
             && self.pipe_error.is_none()
@@ -231,7 +231,7 @@ fn read_available(pipe: &mut (impl Read + PipeHandle), buffer: &mut [u8]) -> io:
     pipe.read(&mut buffer[..count])
 }
 
-pub(super) fn run(command: &mut Command, timeout: Duration) -> Result<JobOutcome, String> {
+pub(crate) fn run(command: &mut Command, timeout: Duration) -> Result<JobOutcome, String> {
     run_with_stdout(command, timeout).map(|(result, _)| result)
 }
 

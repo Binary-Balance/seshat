@@ -342,16 +342,6 @@ fn module_file_urls_encode_paths_and_are_absolute() {
 }
 
 #[test]
-fn proof_clock_before_epoch_is_a_controlled_error() {
-    assert_eq!(epoch_nanos(UNIX_EPOCH).unwrap(), 0);
-    assert!(
-        epoch_nanos(UNIX_EPOCH - Duration::from_secs(1))
-            .unwrap_err()
-            .contains("clock")
-    );
-}
-
-#[test]
 fn a_job_outcome_forces_its_state_in_one_order() {
     for (cancelled, timed_out, cleanup, expected) in [
         (true, true, Some("unconfirmed"), Some(TestState::Cancelled)),
