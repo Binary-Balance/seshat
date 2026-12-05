@@ -45,3 +45,6 @@ Changes since [Seshat 0.20.0](0.20.0.md).
   mutants' alternatives. It used to repeat a placeholder for every mutant in
   earlier sources, so prepared sources grew quadratically with the number of
   source files.
+- On Linux, a project under a directory that the user can enter but not
+  list (execute permission without read) no longer fails with "Permission
+  denied". macOS still needs read permission on every ancestor directory.

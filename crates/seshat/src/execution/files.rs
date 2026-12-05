@@ -73,7 +73,16 @@ impl RegularFile {
                                 libc::O_RDONLY
                             }
                     } else {
-                        libc::O_RDONLY | libc::O_DIRECTORY
+                        // O_PATH needs only search permission, so traverse-only
+                        // ancestors work. O_DIRECTORY still rejects a symlink.
+                        #[cfg(target_os = "linux")]
+                        {
+                            libc::O_PATH | libc::O_DIRECTORY
+                        }
+                        #[cfg(not(target_os = "linux"))]
+                        {
+                            libc::O_RDONLY | libc::O_DIRECTORY
+                        }
                     };
                 // SAFETY: parent owns a live directory fd and name is NUL terminated.
                 let fd = unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), flags) };
@@ -199,5 +208,37 @@ impl RegularFile {
             .set_len(0)
             .and_then(|()| self.file.write_all(bytes))
             .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn guarded_opens_cross_traverse_only_directories() {
+        // SAFETY: geteuid has no preconditions.
+        if unsafe { libc::geteuid() } == 0 {
+            eprintln!("skipped: root ignores directory permissions");
+            return;
+        }
+        // Guarded IO rejects symlinked ancestors, which temporary directories can have.
+        let root = fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("seshat-traverse-only-{}", std::process::id()));
+        let locked = root.join("locked");
+        let file = locked.join("project/file.txt");
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(&file, "kept").unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o111)).unwrap();
+        let read = RegularFile::open(&file, false).and_then(|file| file.read(16));
+        let written = RegularFile::open(&file, true).and_then(|file| file.write(b"written"));
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+        let contents = fs::read_to_string(&file);
+        fs::remove_dir_all(&root).unwrap();
+        assert_eq!(read.unwrap(), b"kept");
+        written.unwrap();
+        assert_eq!(contents.unwrap(), "written");
     }
 }
