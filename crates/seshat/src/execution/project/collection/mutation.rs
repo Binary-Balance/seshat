@@ -358,9 +358,10 @@ impl CapturedProject {
         } else {
             None
         };
-        let switch_preparation_started =
-            (switching && ready && !plan.is_empty()).then(Instant::now);
-        let prepared_sources = if switching && ready && !plan.is_empty() {
+        // Only a switching run that can start mutants prepares sources.
+        let switch = switching && ready && !plan.is_empty();
+        let switch_preparation_started = switch.then(Instant::now);
+        let prepared_sources = if switch {
             let mut offset = 0;
             let prepared = facts
                 .iter()
@@ -392,13 +393,9 @@ impl CapturedProject {
         };
         let mut prepared_baselines = Vec::new();
         let mut prepared_baseline_ms = None;
-        let mut worker_ready =
-            ready && (!switching || plan.is_empty() || prepared_sources.is_some());
-        if switching
-            && worker_ready
-            && !plan.is_empty()
-            && let Some(sources) = &prepared_sources
-        {
+        // A switching run cannot start mutants without its prepared sources.
+        let mut worker_ready = ready && (!switch || prepared_sources.is_some());
+        if let Some(sources) = &prepared_sources {
             for (worker_id, (worker, receipts)) in (1..worker_limit).zip(&mut workers.copies) {
                 if let Err(error) = worker.install_prepared_sources(sources) {
                     run_error.get_or_insert(error);
@@ -417,23 +414,19 @@ impl CapturedProject {
                     break;
                 }
             }
-        }
-        if switching
-            && worker_ready
-            && !plan.is_empty()
-            && let Some(sources) = &prepared_sources
-        {
-            if let Err(error) = self.install_prepared_sources(sources) {
-                run_error.get_or_insert(error);
-                worker_ready = false;
-            } else {
-                let prepared_baseline_started = Instant::now();
-                let (rows, ready) =
-                    self.run_prepared_baselines(evidence, "primary", None, progress);
-                worker_ready &= ready;
-                prepared_baselines = rows;
-                prepared_baseline_ms =
-                    Some(prepared_baseline_started.elapsed().as_secs_f64() * 1000.0);
+            if worker_ready {
+                if let Err(error) = self.install_prepared_sources(sources) {
+                    run_error.get_or_insert(error);
+                    worker_ready = false;
+                } else {
+                    let prepared_baseline_started = Instant::now();
+                    let (rows, ready) =
+                        self.run_prepared_baselines(evidence, "primary", None, progress);
+                    worker_ready &= ready;
+                    prepared_baselines = rows;
+                    prepared_baseline_ms =
+                        Some(prepared_baseline_started.elapsed().as_secs_f64() * 1000.0);
+                }
             }
         }
         let switch_preparation_ms =
