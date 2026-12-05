@@ -61,7 +61,9 @@ fn run(args: &[String]) -> Result<Proof, String> {
         )
         .map_err(|e| e.to_string())?;
         return session::Session::capture(config)?
-            .execute(args.get(2).ok_or("strategy missing")?)
+            .execute(session::Strategy::parse(
+                args.get(2).ok_or("strategy missing")?,
+            )?)
             .map(Proof::Report);
     }
     let path = args.get(1).ok_or("source missing")?;

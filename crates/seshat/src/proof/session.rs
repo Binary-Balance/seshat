@@ -33,47 +33,115 @@ fn proof_command(config: &Value, key: &str) -> Result<Vec<String>, String> {
     Ok(args)
 }
 
-pub struct Session {
-    root: PathBuf,
-    config: Value,
-    source: String,
-    source_path: PathBuf,
+/// The runner whose receipts a manifest's test command leaves. `Jest` and
+/// `Vitest` are those runners' own JSON reports, which give only totals.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ProofRunner {
+    Node,
+    Observed,
+    Jest,
+    Vitest,
 }
 
-impl Session {
-    pub fn capture(config: Value) -> Result<Self, String> {
-        check_cancellation()?;
-        if !matches!(
-            config["runner"].as_str(),
-            Some("node" | "observed" | "jest" | "vitest")
-        ) {
-            return Err("runner must be node, observed, jest or vitest".into());
+impl ProofRunner {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Node => "node",
+            Self::Observed => "observed",
+            Self::Jest => "jest",
+            Self::Vitest => "vitest",
         }
-        for key in ["test", "build", "typecheck"] {
-            if key == "test" || config.get(key).is_some() {
-                proof_command(&config, key)?;
-            }
+    }
+}
+
+/// A manifest command.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Typecheck,
+    Build,
+    Test,
+}
+
+/// How a session puts each mutant into its source.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Strategy {
+    Replace,
+    Switch,
+}
+
+impl Strategy {
+    pub fn parse(name: &str) -> Result<Self, String> {
+        match name {
+            "replace" => Ok(Self::Replace),
+            "switch" => Ok(Self::Switch),
+            _ => Err("unknown execution strategy".into()),
         }
-        if let Some(timeout) = config.get("timeoutMs")
-            && timeout.as_u64().is_none_or(|value| value == 0)
-        {
-            return Err("timeoutMs must be a positive integer".into());
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Replace => "replace",
+            Self::Switch => "switch",
         }
-        if let Some(limit) = config.get("limit")
-            && limit
+    }
+}
+
+/// A session manifest. It comes from outside the crate, so it is
+/// validated once, in a fixed order, before the session starts.
+struct Manifest {
+    runner: ProofRunner,
+    test: Vec<String>,
+    build: Option<Vec<String>>,
+    typecheck: Option<Vec<String>>,
+    timeout: Duration,
+    limit: Option<usize>,
+    scenario: String,
+    template: PathBuf,
+    scratch: PathBuf,
+    source: &'static str,
+}
+
+impl Manifest {
+    fn parse(config: &Value) -> Result<Self, String> {
+        let runner = match config["runner"].as_str() {
+            Some("node") => ProofRunner::Node,
+            Some("observed") => ProofRunner::Observed,
+            Some("jest") => ProofRunner::Jest,
+            Some("vitest") => ProofRunner::Vitest,
+            _ => return Err("runner must be node, observed, jest or vitest".into()),
+        };
+        let test = proof_command(config, "test")?;
+        let optional = |key| {
+            config
+                .get(key)
+                .map(|_| proof_command(config, key))
+                .transpose()
+        };
+        let build = optional("build")?;
+        let typecheck = optional("typecheck")?;
+        let timeout = match config.get("timeoutMs") {
+            None => 10000,
+            Some(value) => value
                 .as_u64()
-                .and_then(|value| usize::try_from(value).ok())
-                .is_none()
-        {
-            return Err("limit must be a non-negative integer that fits this platform".into());
-        }
-        if config.get("scenario").is_some_and(|value| {
-            value
+                .filter(|&ms| ms > 0)
+                .ok_or("timeoutMs must be a positive integer")?,
+        };
+        let limit = match config.get("limit") {
+            None => None,
+            Some(value) => Some(
+                value
+                    .as_u64()
+                    .and_then(|value| usize::try_from(value).ok())
+                    .ok_or("limit must be a non-negative integer that fits this platform")?,
+            ),
+        };
+        let scenario = match config.get("scenario") {
+            None => "normal",
+            Some(value) => value
                 .as_str()
-                .is_none_or(|scenario| scenario.contains('\0'))
-        }) {
-            return Err("scenario must be a string without NUL characters".into());
-        }
+                .filter(|scenario| !scenario.contains('\0'))
+                .ok_or("scenario must be a string without NUL characters")?,
+        };
         for key in ["template", "scratch"] {
             if config[key]
                 .as_str()
@@ -86,9 +154,9 @@ impl Session {
         }
         let template = fs::canonicalize(config["template"].as_str().ok_or("missing template")?)
             .map_err(|e| e.to_string())?;
-        let parent = fs::canonicalize(config["scratch"].as_str().ok_or("missing scratch")?)
+        let scratch = fs::canonicalize(config["scratch"].as_str().ok_or("missing scratch")?)
             .map_err(|e| e.to_string())?;
-        let source_file = match config.get("source") {
+        let source = match config.get("source") {
             None => "subject.tsx",
             Some(value) => match value.as_str() {
                 Some("subject.ts") => "subject.ts",
@@ -96,8 +164,45 @@ impl Session {
                 _ => return Err("proof source must be subject.ts or subject.tsx".into()),
             },
         };
+        Ok(Self {
+            runner,
+            test,
+            build,
+            typecheck,
+            timeout: Duration::from_millis(timeout),
+            limit,
+            scenario: scenario.to_owned(),
+            template,
+            scratch,
+            source,
+        })
+    }
+
+    fn command(&self, step: Step) -> &[String] {
+        // Sessions run a typecheck or build only when the manifest has one.
+        match step {
+            Step::Typecheck => self.typecheck.as_deref().unwrap_or_default(),
+            Step::Build => self.build.as_deref().unwrap_or_default(),
+            Step::Test => &self.test,
+        }
+    }
+}
+
+pub struct Session {
+    root: PathBuf,
+    config: Manifest,
+    source: String,
+    source_path: PathBuf,
+}
+
+impl Session {
+    pub fn capture(config: Value) -> Result<Self, String> {
+        check_cancellation()?;
+        let config = Manifest::parse(&config)?;
         let stamp = epoch_nanos(SystemTime::now())?;
-        let root = parent.join(format!("session-{}-{stamp}", std::process::id()));
+        let root = config
+            .scratch
+            .join(format!("session-{}-{stamp}", std::process::id()));
         let builder = fs::DirBuilder::new();
         #[cfg(unix)]
         let builder = {
@@ -107,12 +212,12 @@ impl Session {
         };
         builder.create(&root).map_err(|e| e.to_string())?;
         let mut session = Self {
-            source_path: root.join(source_file),
+            source_path: root.join(config.source),
             root,
-            config: config.clone(),
+            config,
             source: String::new(),
         };
-        for entry in fs::read_dir(template).map_err(|e| e.to_string())? {
+        for entry in fs::read_dir(&session.config.template).map_err(|e| e.to_string())? {
             check_cancellation()?;
             let entry = entry.map_err(|e| e.to_string())?;
             if !entry.file_type().map_err(|e| e.to_string())?.is_file() {
@@ -127,7 +232,7 @@ impl Session {
         Ok(session)
     }
 
-    fn command(&self, key: &str, id: Option<usize>) -> Result<CommandEvidence, String> {
+    fn command(&self, step: Step, id: Option<usize>) -> Result<CommandEvidence, String> {
         if cancellation_signal() != 0 {
             return Ok(CommandEvidence {
                 state: TestState::Cancelled,
@@ -143,7 +248,9 @@ impl Session {
         // Commands append paths such as @ROOT@/check.cjs; Node rejects that
         // mixed separator form after a Windows verbatim prefix.
         let root = module_path(&self.root)?;
-        let args: Vec<_> = proof_command(&self.config, key)?
+        let args: Vec<_> = self
+            .config
+            .command(step)
             .iter()
             .map(|arg| arg.replace("@ROOT@", &root))
             .collect();
@@ -163,11 +270,8 @@ impl Session {
                 id.map(|n| n.to_string()).unwrap_or_else(|| "-1".into()),
             )
             .env("SESHAT_RECEIPT", &receipt)
-            .env(
-                "SESHAT_PROOF_SCENARIO",
-                self.config["scenario"].as_str().unwrap_or("normal"),
-            );
-        let observer = if key == "test" && self.config["runner"] == "node" {
+            .env("SESHAT_PROOF_SCENARIO", &self.config.scenario);
+        let observer = if step == Step::Test && self.config.runner == ProofRunner::Node {
             let source =
                 String::from_utf8(RegularFile::open(&self.source_path, false)?.read(u64::MAX)?)
                     .map_err(|e| e.to_string())?;
@@ -177,11 +281,10 @@ impl Session {
         } else {
             None
         };
-        let timeout = Duration::from_millis(self.config["timeoutMs"].as_u64().unwrap_or(10000));
-        let job = job::run(&mut command, timeout)?;
+        let job = job::run(&mut command, self.config.timeout)?;
         let mut report = Value::Null;
         let mut evidence_error = None;
-        if !job.cancelled && (key == "test" || receipt.exists()) {
+        if !job.cancelled && (step == Step::Test || receipt.exists()) {
             match read_json_report(&receipt) {
                 Ok(read) => report = read,
                 Err(error) => evidence_error = Some(error),
@@ -189,14 +292,14 @@ impl Session {
         }
         let state = if job.cancelled {
             TestState::Cancelled
-        } else if key != "test" {
+        } else if step != Step::Test {
             if job.exit == Some(0) && !job.timed_out && job.is_clean() && evidence_error.is_none() {
                 TestState::Passed
             } else {
                 TestState::ExecutionError
             }
         } else {
-            classify(self.config["runner"].as_str().unwrap(), &job, &report)
+            classify(self.config.runner.label(), &job, &report)
         };
         let mut outcome = CommandEvidence {
             state,
@@ -215,20 +318,17 @@ impl Session {
     /// The build's evidence, or `None` when there is no build to run:
     /// direct-loading runners have no separate build process.
     fn build(&self, id: Option<usize>) -> Result<Option<CommandEvidence>, String> {
-        if cancellation_signal() == 0 && self.config.get("build").is_none() {
+        if cancellation_signal() == 0 && self.config.build.is_none() {
             return Ok(None);
         }
-        self.command("build", id).map(Some)
+        self.command(Step::Build, id).map(Some)
     }
 
-    pub fn execute(self, strategy: &str) -> Result<Value, String> {
-        if !matches!(strategy, "switch" | "replace") {
-            return Err("unknown execution strategy".into());
-        }
+    pub fn execute(self, strategy: Strategy) -> Result<Value, String> {
         let analysis = Analysis::inspect(self.source_path.to_str().unwrap(), &self.source)?;
         let started = Instant::now();
-        let typecheck = if self.config.get("typecheck").is_some() {
-            let check = self.command("typecheck", None)?;
+        let typecheck = if self.config.typecheck.is_some() {
+            let check = self.command(Step::Typecheck, None)?;
             if check.state != TestState::Passed {
                 return Ok(
                     json!({"complete":false,"phase":"original-typecheck","evidence":check.into_json()}),
@@ -247,14 +347,14 @@ impl Session {
             }
             builds += 1;
         }
-        let baseline = self.command("test", None)?;
+        let baseline = self.command(Step::Test, None)?;
         if baseline.state != TestState::Passed {
             return Ok(
                 json!({"complete":false,"phase":"original-baseline","evidence":baseline.into_json()}),
             );
         }
         let mut prepared_baseline = None;
-        if strategy == "switch" {
+        if strategy == Strategy::Switch {
             RegularFile::open(&self.source_path, true)?
                 .write(analysis.switched(&self.source)?.as_bytes())?;
             if let Some(prepared) = self.build(None)? {
@@ -265,7 +365,7 @@ impl Session {
                     );
                 }
             }
-            let baseline = self.command("test", None)?;
+            let baseline = self.command(Step::Test, None)?;
             if baseline.state != TestState::Passed {
                 return Ok(
                     json!({"complete":false,"phase":"prepared-baseline","evidence":baseline.into_json()}),
@@ -276,16 +376,16 @@ impl Session {
         let mut executions = Vec::new();
         let mut evidence = Vec::new();
         let execution_start = Instant::now();
-        let count = self.config["limit"]
-            .as_u64()
-            .map(|n| n as usize)
+        let count = self
+            .config
+            .limit
             .unwrap_or(analysis.count())
             .min(analysis.count());
         for id in 0..count {
             if cancellation_signal() != 0 {
                 break;
             }
-            if strategy == "replace" {
+            if strategy == Strategy::Replace {
                 RegularFile::open(&self.source_path, true)?
                     .write(analysis.replace(&self.source, id)?.as_bytes())?;
                 if let Some(build) = self.build(Some(id))? {
@@ -301,7 +401,7 @@ impl Session {
                     }
                 }
             }
-            let test = self.command("test", Some(id))?;
+            let test = self.command(Step::Test, Some(id))?;
             executions.push(vec![test.state]);
             let cleanup_failed = test.cleanup_failed();
             evidence.push(test.into_json());
@@ -321,8 +421,8 @@ impl Session {
         result["baseline"] = baseline.into_json();
         result["preparedBaseline"] = json!(prepared_baseline);
         result["typecheck"] = json!(typecheck);
-        result["strategy"] = json!(strategy);
-        result["runner"] = self.config["runner"].clone();
+        result["strategy"] = json!(strategy.label());
+        result["runner"] = json!(self.config.runner.label());
         Ok(result)
     }
 }
