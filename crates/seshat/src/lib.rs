@@ -12,6 +12,11 @@ use std::{
     process::ExitCode,
 };
 
+/// A quality threshold failed.
+const EXIT_THRESHOLD_FAILED: u8 = 1;
+/// The run, its arguments or its output is incomplete.
+const EXIT_INCOMPLETE: u8 = 2;
+
 fn exit_status(signal: usize, complete: bool) -> u8 {
     if signal != 0 {
         #[cfg(unix)]
@@ -21,12 +26,12 @@ fn exit_status(signal: usize, complete: bool) -> u8 {
         #[cfg(windows)]
         {
             // Windows console control events do not have POSIX signal exit codes.
-            2
+            EXIT_INCOMPLETE
         }
     } else if complete {
         0
     } else {
-        2
+        EXIT_INCOMPLETE
     }
 }
 
@@ -35,7 +40,7 @@ fn write_output(output: &str, status: u8) -> ExitCode {
         Ok(()) => status.into(),
         Err(error) => {
             let _ = writeln!(io::stderr().lock(), "seshat: write report: {error}");
-            2.into()
+            EXIT_INCOMPLETE.into()
         }
     }
 }

@@ -234,7 +234,7 @@ fn report(
         .as_ref()
         .is_some_and(|quality| quality.state == State::Failed);
     let status = match crate::exit_status(signal, report.complete()) {
-        0 if failed => 1,
+        0 if failed => crate::EXIT_THRESHOLD_FAILED,
         status => status,
     };
     (report, status)
@@ -1189,7 +1189,7 @@ fn write_information(output: &str) -> ExitCode {
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
         Err(error) => {
             let _ = writeln!(io::stderr().lock(), "seshat: write information: {error}");
-            2.into()
+            crate::EXIT_INCOMPLETE.into()
         }
     }
 }
@@ -1214,7 +1214,7 @@ pub fn main() -> ExitCode {
         Err(error) => {
             if !json_requested {
                 let _ = writeln!(io::stderr().lock(), "seshat: {error}");
-                return 2.into();
+                return crate::EXIT_INCOMPLETE.into();
             }
             let (report, status) = report(
                 None,
