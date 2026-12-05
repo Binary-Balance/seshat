@@ -8,19 +8,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import { repo } from "./proof-support.mjs";
 
 const require = createRequire(import.meta.url);
 const compiler = process.argv[2] || require.resolve("typescript/bin/tsc");
 const ts = require(join(dirname(dirname(compiler)), "lib/typescript.js"));
-const helper = fileURLToPath(
-  new URL(
-    "../../crates/seshat/adapters/compiler-strictness.cjs",
-    import.meta.url,
-  ),
-);
+const helper = join(repo, "crates/seshat/adapters/compiler-strictness.cjs");
 const root = mkdtempSync(join(tmpdir(), "seshat-strictness-"));
 const outside = `${root}-outside.args`;
 const write = (name, contents) => {

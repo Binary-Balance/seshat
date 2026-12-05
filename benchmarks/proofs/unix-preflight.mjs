@@ -1,10 +1,11 @@
 // The environment preflight for the Linux and macOS hosts. Each host's script passes runPreflight how to
 // collect its report, its checks and its self-check fixtures; the two Linux hosts share linuxPreflight.
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { release } from "node:os";
 import { nodeVersion } from "../../packaging/toolchain.mjs";
 import { probe, publicProbe } from "./preflight-probes.mjs";
+import { writeEvidence } from "./proof-support.mjs";
 
 export function option(name) {
   const index = process.argv.indexOf(name);
@@ -77,7 +78,7 @@ export function runPreflight({
   const report = collect();
   const failures = validate(report);
   report.validation = { passed: failures.length === 0, failures };
-  writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
+  writeEvidence(path, report);
   if (failures.length) {
     console.error(failures.join("\n"));
     process.exitCode = 1;

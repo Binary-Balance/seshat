@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { archiveContents as readArchiveContents } from "./release-archive.mjs";
 import { packageFiles, windowsPackageFiles } from "./repeat-proof.mjs";
 import { expectedTag } from "./npm-publishing.mjs";
-import { sha256 } from "./proof-support.mjs";
+import { sha256, writeEvidence } from "./proof-support.mjs";
 
 import {
   PACKAGE_ORDER,
@@ -1255,10 +1255,7 @@ function main() {
     tree,
   });
   mkdirSync(output, { recursive: true });
-  writeFileSync(
-    join(output, "release-notice-audit.json"),
-    JSON.stringify(audit, null, 2) + "\n",
-  );
+  writeEvidence(join(output, "release-notice-audit.json"), audit);
   writeFileSync(join(output, "release-notice-audit.md"), auditMarkdown(audit));
   console.log(
     `Audited ${audit.coordinates.length} archives for ${audit.candidate.packageVersion}; wrote ${portablePath(output, repo)}.`,

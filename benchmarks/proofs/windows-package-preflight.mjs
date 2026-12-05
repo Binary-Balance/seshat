@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { arch, release, version as osVersion } from "node:os";
 import { basename, join } from "node:path";
 import { publicProbe } from "./preflight-probes.mjs";
 import { npmCommand } from "../../packaging/npm.mjs";
 import { nodeVersion, rustVersion } from "../../packaging/toolchain.mjs";
+import { writeEvidence } from "./proof-support.mjs";
 
 const expected = {
   node: `v${nodeVersion}`,
@@ -410,7 +411,7 @@ if (process.argv.includes("--self-check")) {
   const failures = validate(report);
   report.validation = { passed: failures.length === 0, failures };
   const path = outputPath();
-  writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
+  writeEvidence(path, report);
   if (failures.length) {
     console.error(failures.join("\n"));
     process.exitCode = 1;
