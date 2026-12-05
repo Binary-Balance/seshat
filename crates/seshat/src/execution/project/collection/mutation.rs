@@ -137,7 +137,6 @@ struct MutationPreparation {
     preparation_ms: f64,
     worker_ready: bool,
     worker_limit: usize,
-    run_error: Option<String>,
 }
 
 struct MutationSchedule {
@@ -332,13 +331,14 @@ impl CapturedProject {
         }
     }
 
+    // Returns the preparation and its first error, which the schedule takes over.
     fn prepare_mutation(
         &mut self,
         context: &MutationContext<'_>,
         plan: &MutationPlan,
         ready: bool,
         workers: &mut Workers,
-    ) -> MutationPreparation {
+    ) -> (MutationPreparation, Option<String>) {
         let MutationContext {
             facts,
             evidence,
@@ -435,7 +435,7 @@ impl CapturedProject {
         if operators {
             preparation_ms += workers.preparation_ms;
         }
-        MutationPreparation {
+        let preparation = MutationPreparation {
             worker_baselines,
             prepared_baselines,
             prepared_baseline_ms,
@@ -443,15 +443,16 @@ impl CapturedProject {
             preparation_ms,
             worker_ready,
             worker_limit,
-            run_error,
-        }
+        };
+        (preparation, run_error)
     }
 
     fn schedule_mutation(
         &mut self,
         context: &MutationContext<'_>,
         plan: &mut MutationPlan,
-        preparation: &mut MutationPreparation,
+        preparation: &MutationPreparation,
+        mut run_error: Option<String>,
         workers: &mut Workers,
     ) -> MutationSchedule {
         let MutationContext {
@@ -468,7 +469,6 @@ impl CapturedProject {
         let mut jobs_attempted = 0;
         let worker_ready = preparation.worker_ready;
         let worker_limit = preparation.worker_limit;
-        let mut run_error = preparation.run_error.take();
         let next = AtomicUsize::new(0);
         let stopped = AtomicBool::new(!worker_ready);
         let setup_count = self.config.setups.len();
@@ -702,8 +702,8 @@ impl CapturedProject {
     ) -> (MutationReport, bool) {
         let started = Instant::now();
         let mut plan = self.plan_mutation(context.facts, kind);
-        let mut preparation = self.prepare_mutation(context, &plan, ready, workers);
-        let schedule = self.schedule_mutation(context, &mut plan, &mut preparation, workers);
+        let (preparation, run_error) = self.prepare_mutation(context, &plan, ready, workers);
+        let schedule = self.schedule_mutation(context, &mut plan, &preparation, run_error, workers);
         self.summarize_mutation(context, plan, preparation, schedule, workers, started)
     }
 }
