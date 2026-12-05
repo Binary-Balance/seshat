@@ -59,7 +59,9 @@ pub(crate) fn read_json_report(path: &Path) -> Result<Value, String> {
 // ponytail: one CLI run per process; pass cancellation explicitly if this becomes a library.
 static CANCEL_SIGNAL: OnceLock<Arc<AtomicUsize>> = OnceLock::new();
 
-fn stable_path(path: &Path) -> Result<String, String> {
+/// `path` with forward slashes, once `project::validate_path` accepts it.
+/// Unlike `project::stable_path`, it keeps a Windows verbatim prefix.
+fn validated_slash_path(path: &Path) -> Result<String, String> {
     project::validate_path(path)?;
     let value = path.to_str().unwrap();
     #[cfg(windows)]
@@ -201,7 +203,7 @@ pub(crate) fn observe_node_loads(
     let source_contexts = sources
         .iter()
         .map(|(source_path, source)| {
-            let source_path = stable_path(source_path)?;
+            let source_path = validated_slash_path(source_path)?;
             let analysis = Analysis::inspect(&source_path, source)?;
             Ok::<_, String>((source_path, analysis.load_failure_sites(source)))
         })

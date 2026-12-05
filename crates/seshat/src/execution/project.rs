@@ -1776,7 +1776,7 @@ mod tests {
                         .contains("not valid UTF-8")
                 );
                 assert!(
-                    super::super::stable_path(&path)
+                    super::super::validated_slash_path(&path)
                         .unwrap_err()
                         .contains("not valid UTF-8")
                 );
@@ -1802,7 +1802,7 @@ mod tests {
         assert!(fixture.capture().err().unwrap().contains("not valid UTF-8"));
         let source = fixture.project.join("packages/rules/index.ts");
         assert!(
-            super::super::stable_path(&source)
+            super::super::validated_slash_path(&source)
                 .unwrap_err()
                 .contains("not valid UTF-8")
         );
