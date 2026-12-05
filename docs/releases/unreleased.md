@@ -41,3 +41,7 @@ Changes since [Seshat 0.20.0](0.20.0.md).
 - In run diagnostics, a declared or locked runner or Node version that is not
   a canonical `major.minor.patch`, such as `029.7.0`, is now `not-comparable`
   instead of `mismatch`, as a version range already was.
+- With `--experimental-switching`, each prepared source holds only its own
+  mutants' alternatives. It used to repeat a placeholder for every mutant in
+  earlier sources, so prepared sources grew quadratically with the number of
+  source files.
