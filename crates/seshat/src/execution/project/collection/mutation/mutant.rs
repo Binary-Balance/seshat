@@ -91,12 +91,7 @@ impl CapturedProject {
         mutant: &Mutant,
         job: &MutantJob<'_>,
     ) -> MutantExecution {
-        let MutantJob {
-            evidence,
-            switching,
-            mutant_timeouts,
-            stopped,
-        } = *job;
+        let switching = job.switching;
         let started = Instant::now();
         let source_index = mutant.source_index;
         let offset = mutant.offset;
@@ -186,15 +181,52 @@ impl CapturedProject {
                 can_continue: false,
             };
         }
-        let mut states = Vec::new();
-        let mut jobs = 0;
-        let mut can_continue = true;
+        let mut execution = MutantExecution {
+            setups,
+            execution_ms: 0.0,
+            preparation_error: None,
+            restoration_error: None,
+            states: Vec::new(),
+            jobs: 0,
+            can_continue: true,
+        };
+        if check_types {
+            self.typecheck_mutant(mutant, job, &mut execution);
+        }
+        // A typecheck rejected the mutant or did not finish, so its tests do not run.
+        if execution.states.is_empty() {
+            self.test_mutant(mutant, job, &selections, &mut execution);
+        }
+        // Restore after every outcome, but never follow a rewritten source link.
+        execution.restoration_error = if switching {
+            self.active_mutant = None;
+            self.unchanged().err()
+        } else {
+            self.replace_source(source_index, None)
+                .and_then(|()| self.unchanged())
+                .err()
+        };
+        execution.execution_ms = started.elapsed().as_secs_f64() * 1000.0;
+        execution
+    }
+
+    // Runs each opted-in typecheck on the mutant until one rejects it. A
+    // rejection or a stop leaves states for every setup, so no test runs.
+    fn typecheck_mutant(
+        &self,
+        mutant: &Mutant,
+        job: &MutantJob<'_>,
+        execution: &mut MutantExecution,
+    ) {
+        let MutantJob {
+            evidence, stopped, ..
+        } = *job;
         for (index, setup) in self.config.setups.iter().enumerate() {
-            if !check_types || !setup.typecheck_mutants {
+            if !setup.typecheck_mutants {
                 continue;
             }
             if stopped.load(Ordering::Relaxed) || cancellation_signal() != 0 {
-                states = vec![TestState::NotRun; self.config.setups.len()];
+                execution.states = vec![TestState::NotRun; self.config.setups.len()];
                 break;
             }
             let id = format!(
@@ -211,7 +243,7 @@ impl CapturedProject {
                     JobKind::Typecheck,
                 )
                 .unwrap_or_else(CommandEvidence::error);
-            jobs += 1;
+            execution.jobs += 1;
             // The original source passed this typecheck, so a clean rejection
             // now is the mutant's doing. Infrastructure failures stay errors.
             if checked.state == TestState::ExecutionError
@@ -225,29 +257,40 @@ impl CapturedProject {
             }
             let rejected = checked.state != TestState::Passed;
             if rejected {
-                can_continue &= checked.can_continue_mutation();
-                states = vec![TestState::NotRun; self.config.setups.len()];
-                states[index] = checked.state;
+                execution.can_continue &= checked.can_continue_mutation();
+                execution.states = vec![TestState::NotRun; self.config.setups.len()];
+                execution.states[index] = checked.state;
             }
-            setups[index].typecheck = Some(checked);
+            execution.setups[index].typecheck = Some(checked);
             if rejected {
                 break;
             }
         }
-        // A typecheck rejected the mutant or did not finish, so its tests do not run.
-        let skip_tests = !states.is_empty();
+    }
+
+    // Runs each setup's selected tests on the mutant, until the run stops.
+    fn test_mutant(
+        &self,
+        mutant: &Mutant,
+        job: &MutantJob<'_>,
+        selections: &[selection::Selection],
+        execution: &mut MutantExecution,
+    ) {
+        let MutantJob {
+            evidence,
+            mutant_timeouts,
+            stopped,
+            ..
+        } = *job;
         for (index, setup) in self.config.setups.iter().enumerate() {
-            if skip_tests {
-                break;
-            }
             let args = match &selections[index] {
                 selection::Selection::Files { command, .. } => command,
                 selection::Selection::Full(_) => &setup.test,
                 // This setup's tests executed nothing in the source, so the mutant cannot
                 // change their result. Other setups' coverage does not alter that.
                 selection::Selection::NoCoverage => {
-                    setups[index].tests = MutantTests::NoCoverage;
-                    states.push(TestState::Passed);
+                    execution.setups[index].tests = MutantTests::NoCoverage;
+                    execution.states.push(TestState::Passed);
                     continue;
                 }
             };
@@ -265,7 +308,7 @@ impl CapturedProject {
                 mutant.id
             );
             let mut selection = MutantSelection::Planned(selections[index].clone());
-            let jobs_before = jobs;
+            let jobs_before = execution.jobs;
             // A deadline can count only if the job ran to the derived limit,
             // not when a lower timeoutMs cut it short.
             let at_mutant_limit = mutant_timeouts[index] <= setup.timeout_ms;
@@ -273,7 +316,7 @@ impl CapturedProject {
             let mut observed = self
                 .run_job(setup, args, evidence, &id, JobKind::Mutant(limit, stopped))
                 .unwrap_or_else(CommandEvidence::error);
-            jobs += observed.attempts();
+            execution.jobs += observed.attempts();
             if let selection::Selection::Files { files, .. } = &selections[index]
                 && observed.state != TestState::ExecutionError
                 && observed.job_timed_out() == Some(false)
@@ -298,41 +341,23 @@ impl CapturedProject {
                         JobKind::Mutant(limit, stopped),
                     )
                     .unwrap_or_else(CommandEvidence::error);
-                jobs += observed.attempts();
+                execution.jobs += observed.attempts();
             }
-            states.push(
+            execution.states.push(
                 observed.assessment_state(self.config.count_timeouts_as_killed, at_mutant_limit),
             );
-            can_continue &= observed.can_continue_mutation();
+            execution.can_continue &= observed.can_continue_mutation();
             let cleanup_failed = observed.cleanup_failed();
-            setups[index].tests = MutantTests::Ran {
+            execution.setups[index].tests = MutantTests::Ran {
                 evidence: Box::new(observed),
                 selection,
-                jobs: jobs - jobs_before,
+                jobs: execution.jobs - jobs_before,
             };
             if cleanup_failed {
                 // Preserve pending setup rows and prevent other workers starting more jobs.
                 stopped.store(true, Ordering::Relaxed);
                 break;
             }
-        }
-        // Restore after every outcome, but never follow a rewritten source link.
-        let restoration_error = if switching {
-            self.active_mutant = None;
-            self.unchanged().err()
-        } else {
-            self.replace_source(source_index, None)
-                .and_then(|()| self.unchanged())
-                .err()
-        };
-        MutantExecution {
-            setups,
-            execution_ms: started.elapsed().as_secs_f64() * 1000.0,
-            preparation_error: None,
-            restoration_error,
-            states,
-            jobs,
-            can_continue,
         }
     }
 }
