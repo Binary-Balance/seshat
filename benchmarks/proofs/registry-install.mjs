@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { tmpdir } from "node:os";
 import {
@@ -28,6 +28,7 @@ import {
 } from "./release-targets.mjs";
 import { npmCommand } from "../../packaging/npm.mjs";
 import { nodeVersion } from "../../packaging/toolchain.mjs";
+import { repo, sha256, writeEvidence } from "./proof-support.mjs";
 
 export const REGISTRY = "https://registry.npmjs.org/";
 export const ENTRY_PACKAGE = "@binary-balance/seshat";
@@ -168,7 +169,6 @@ if (invoked) {
     },
   });
 
-  const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
   const targetName = values.target ?? `${process.platform}-${process.arch}`;
   const output = resolve(
     values.output ??
@@ -208,14 +208,13 @@ if (invoked) {
       ? `${text.slice(0, 16_000)}\n... output clipped ...\n${text.slice(-16_000)}`
       : text;
   };
-  const writeReport = () =>
-    writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
+  const writeReport = () => writeEvidence(output, report);
   const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
   const identity = (path) => {
     const bytes = readFileSync(path);
     return {
       bytes: bytes.length,
-      sha256: createHash("sha256").update(bytes).digest("hex"),
+      sha256: sha256(bytes),
     };
   };
 

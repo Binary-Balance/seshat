@@ -12,12 +12,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import reporter from "../../crates/seshat/adapters/node-reporter.mjs";
+import { repo } from "./proof-support.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const adapters = join(here, "../../crates/seshat/adapters");
+const adapters = join(repo, "crates/seshat/adapters");
 const work = mkdtempSync(join(tmpdir(), "seshat-node-file-coverage-"));
 after(() => rmSync(work, { recursive: true, force: true }));
 const write = (name, contents) => writeFileSync(join(work, name), contents);

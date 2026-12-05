@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { sha256 } from "./proof-support.mjs";
 
 export const packageFiles = [
   "BUILD.json",
@@ -54,7 +54,7 @@ export function readArchiveBuild(path) {
         const bytes = tar.subarray(offset + 512, offset + 512 + size);
         return {
           value: JSON.parse(bytes),
-          sha256: createHash("sha256").update(bytes).digest("hex"),
+          sha256: sha256(bytes),
           bytes: bytes.length,
         };
       }

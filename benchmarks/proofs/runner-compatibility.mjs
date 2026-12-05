@@ -1,12 +1,9 @@
 // Reuse one native package to check a second Node runtime without rebuilding it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+import { repo, sha256 } from "./proof-support.mjs";
 
 // Tests inject the platform and process I/O to check timeouts and verdicts quickly.
 export function runSuites({
@@ -132,10 +129,8 @@ if (import.meta.main) {
     process.argv[3] ?? join(repo, "benchmarks/proofs/fixtures/jest-expo"),
   );
   mkdirSync(output, { recursive: true });
-  const hash = (path) =>
-    createHash("sha256").update(readFileSync(path)).digest("hex");
-  assert.equal(hash(payload.binaryPath), payload.binary);
-  assert.equal(hash(payload.tarball), payload.tarballSha256);
+  assert.equal(sha256(readFileSync(payload.binaryPath)), payload.binary);
+  assert.equal(sha256(readFileSync(payload.tarball)), payload.tarballSha256);
   const evidence = {
     node: process.versions.node,
     platform: process.platform,

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   readArchiveBuild,
@@ -20,6 +19,7 @@ import {
   validateReleaseNpm,
 } from "./release-consumer-summary.mjs";
 import { nodeVersion, rustVersion } from "../../packaging/toolchain.mjs";
+import { sha256, writeEvidence } from "./proof-support.mjs";
 
 const selfCheckMode = process.argv[2] === "--self-check";
 assert.ok(
@@ -40,8 +40,7 @@ const windowsReleaseNpmStatuses = {
   "windows-shim-version": 0,
   "windows-shim-argument-forwarding": 2,
 };
-const hash = (value) => createHash("sha256").update(value).digest("hex");
-const hashFile = (path) => hash(readFileSync(path));
+const hashFile = (path) => sha256(readFileSync(path));
 const isCommit = (value) =>
   typeof value === "string" && /^(?!0{40})[\da-f]{40}$/i.test(value);
 const sameJson = (left, right) =>
@@ -1010,15 +1009,9 @@ if (selfCheckMode) {
     limits:
       "Native Windows Server 2022 x64 proof on the windows-2022 runner. It does not establish support for desktop Windows versions, older Windows builds, Windows ARM64, POSIX signal semantics, signing, notarization or public release distribution.",
   };
-  writeFileSync(
-    join(directory, "summary.json"),
-    JSON.stringify(summary, null, 2) + "\n",
-  );
+  writeEvidence(join(directory, "summary.json"), summary);
   if (portablePackage)
-    writeFileSync(
-      join(directory, "package-result.json"),
-      JSON.stringify(portablePackage, null, 2) + "\n",
-    );
+    writeEvidence(join(directory, "package-result.json"), portablePackage);
   if (failures.length) {
     console.error(failures.join("\n"));
     process.exitCode = 1;

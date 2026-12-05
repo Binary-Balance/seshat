@@ -1,12 +1,12 @@
 // One-off report comparison for #226. The saved reports retain their actual timings.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { repo } from "./proof-support.mjs";
 
-const evidence = new URL("../../outputs/collection-phases/", import.meta.url);
+const evidence = join(repo, "outputs/collection-phases");
 const read = (phase, example) =>
-  JSON.parse(
-    readFileSync(new URL(`${phase}/${example}.json`, evidence), "utf8"),
-  );
+  JSON.parse(readFileSync(join(evidence, phase, `${example}.json`), "utf8"));
 const durations = new Set([
   "ms",
   "executionMs",

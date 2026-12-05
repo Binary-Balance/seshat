@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -13,6 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { sha256 } from "./proof-support.mjs";
 
 export const NODE_COMPARE_SOURCE =
   "export const adult = (age: number) => age >= 18;\n";
@@ -167,12 +167,8 @@ export function nodeWorkspaceSeshatConfig({
   };
 }
 
-export function hashBytes(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
 export function hashFile(path) {
-  return hashBytes(readFileSync(path));
+  return sha256(readFileSync(path));
 }
 
 export function canonical(value) {
@@ -185,7 +181,7 @@ export function canonical(value) {
 }
 
 export function hashJson(value) {
-  return hashBytes(Buffer.from(canonical(value)));
+  return sha256(canonical(value));
 }
 
 export function walkInputs(root, paths) {

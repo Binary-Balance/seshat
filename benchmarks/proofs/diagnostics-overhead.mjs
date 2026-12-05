@@ -6,7 +6,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   realpathSync,
   statSync,
   writeFileSync,
@@ -30,6 +29,7 @@ import {
   walkInputs,
   writeNodeWorkspace,
 } from "./node-workspace-fixture.mjs";
+import { assertScratchEmpty, writeEvidence } from "./proof-support.mjs";
 
 // An import parses as a self-check, which prepares no inputs, work directory or
 // output, so tests can use the helpers without starting a benchmark.
@@ -1068,11 +1068,7 @@ function runCheck(
     fixture.configs[workers].sha256,
     `${fixture.id} configuration changed`,
   );
-  assert.equal(
-    readdirSync(fixture.scratch).length,
-    0,
-    `${fixture.id} scratch was not cleaned`,
-  );
+  assertScratchEmpty(fixture.scratch, `${fixture.id} scratch was not cleaned`);
   assertExpected(fixture, report.result, workers, strategy);
   const semantic = portable(semanticProjection(report));
   const semanticHash = hashJson(semantic);
@@ -2004,6 +2000,10 @@ function provenance() {
       path: "benchmarks/proofs/node-workspace-fixture.mjs",
       sha256: hashFile(join(proofHere, "node-workspace-fixture.mjs")),
     };
+    value.supportModule = {
+      path: "benchmarks/proofs/proof-support.mjs",
+      sha256: hashFile(join(proofHere, "proof-support.mjs")),
+    };
   }
   return value;
 }
@@ -2152,7 +2152,7 @@ claim that switching is faster for other projects, runners or hosts.
 function createFixtures() {
   const fixtures = [makeNodeFixture(), makeVitestFixture(), makeJestFixture()];
   for (const fixture of fixtures) {
-    assert.equal(readdirSync(fixture.scratch).length, 0);
+    assertScratchEmpty(fixture.scratch);
     fixture.inputs = snapshotInputs(fixture.project, fixture.inputPaths);
     fixture.configs = {};
     fixture.dependencyVersions = Object.fromEntries(
@@ -2312,7 +2312,7 @@ function runSwitchingBenchmark() {
   const saveEvidence = () => {
     evidence.work = portable(work);
     evidence.fixture.configs = fixture.configs;
-    json(output, portable(evidence));
+    writeEvidence(output, portable(evidence));
   };
   const recordRun = (record) => {
     evidence.runs.push(record);
@@ -2454,7 +2454,7 @@ function main() {
 
   const saveEvidence = () => {
     evidence.work = portable(work);
-    json(output, portable(evidence));
+    writeEvidence(output, portable(evidence));
   };
   const updateFixtureEvidence = (fixture) => {
     evidence.fixtures[fixture.id] = {

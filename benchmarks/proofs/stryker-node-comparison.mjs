@@ -7,7 +7,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -33,11 +32,15 @@ import {
   walkInputs,
   writeNodeWorkspace,
 } from "./node-workspace-fixture.mjs";
+import {
+  assertScratchEmpty,
+  repo,
+  typescriptCompiler as compiler,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const proofHere = join(repo, "benchmarks/proofs");
 const strykerHere = join(repo, "benchmarks/stryker");
-const compiler = join(repo, "benchmarks/node_modules/typescript/bin/tsc");
 const collector = join(proofHere, "collect-node.mjs");
 const strykerBinary = join(strykerHere, "node_modules/.bin/stryker");
 const nodeCommand = process.execPath;
@@ -257,11 +260,7 @@ function assertFixtureUnchanged(fixture) {
     fixture.configHashes.stryker,
     "Stryker config changed",
   );
-  assert.equal(
-    readdirSync(fixture.scratch).length,
-    0,
-    "Seshat scratch was not cleaned",
-  );
+  assertScratchEmpty(fixture.scratch, "Seshat scratch was not cleaned");
   assert.equal(
     existsSync(join(fixture.project, ".stryker-tmp")),
     false,
@@ -949,7 +948,7 @@ function assertUsage() {
 }
 
 function saveEvidence(path, evidence) {
-  writeJson(path, evidence);
+  writeEvidence(path, evidence);
   console.log(`Stryker Node comparison evidence: ${path}`);
 }
 
@@ -983,6 +982,7 @@ function main() {
       fixtureHelper: fileArtifact(
         join(proofHere, "node-workspace-fixture.mjs"),
       ),
+      supportModule: fileArtifact(join(proofHere, "proof-support.mjs")),
       protocol: fileArtifact(join(proofHere, "stryker-node-comparison.md")),
     },
     fixture: {

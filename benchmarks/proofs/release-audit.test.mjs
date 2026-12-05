@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   cpSync,
@@ -25,18 +24,16 @@ import {
 
 import { releasePackages } from "./release-targets.mjs";
 import { muslNotices } from "../../packaging/musl.mjs";
+import { repo, sha256 as hash } from "./proof-support.mjs";
 const targets = releasePackages("0.9.0").filter(
   (value) => value.role === "native-release",
 );
-const additionalNotices = muslNotices(
-  fileURLToPath(new URL("../../packaging/runtime-notices", import.meta.url)),
-);
+const additionalNotices = muslNotices(join(repo, "packaging/runtime-notices"));
 
 const head = "a".repeat(40);
 const source = "b".repeat(40);
 const repository = "Binary-Balance/seshat";
 const ref = "refs/pull/42/merge";
-const hash = (data) => createHash("sha256").update(data).digest("hex");
 const record = (path) => ({
   bytes: readFileSync(path).length,
   sha256: hash(readFileSync(path)),

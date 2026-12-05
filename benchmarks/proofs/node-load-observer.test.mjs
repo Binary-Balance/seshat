@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
+import { repo } from "./proof-support.mjs";
 
 const source = readFileSync(
-  new URL(
-    "../../crates/seshat/adapters/node-load-observer.mjs",
-    import.meta.url,
-  ),
+  join(repo, "crates/seshat/adapters/node-load-observer.mjs"),
   "utf8",
 ).replace(/^import .*;\r?$/gm, "");
 

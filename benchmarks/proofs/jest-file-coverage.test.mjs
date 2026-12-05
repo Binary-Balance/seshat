@@ -1,7 +1,6 @@
 // Run against either installed, verified Expo dependency tree without copying it.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   mkdtempSync,
   readFileSync,
@@ -15,9 +14,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { repo, sha256 } from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const adapters = join(here, "../../crates/seshat/adapters");
+const adapters = join(repo, "crates/seshat/adapters");
 const deps = resolve(
   process.argv[2] ?? join(here, "fixtures/jest-expo/node_modules"),
 );
@@ -375,9 +375,7 @@ test("custom environment teardown falls back and rechecks the watcher", () => {
     false,
     "custom environments fall back",
   );
-  const key = createHash("sha256")
-    .update(join(work, "case.test.tsx"))
-    .digest("hex");
+  const key = sha256(join(work, "case.test.tsx"));
   assert.equal(
     readFileSync(`${teardown.receipt}.events-${key}-invalid`, "utf8"),
     "",

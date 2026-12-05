@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -26,15 +25,12 @@ import {
 
 import { releasePackages } from "./release-targets.mjs";
 import { stageArchives } from "./release-local-archive-stager.mjs";
+import { sha256 as hash } from "./proof-support.mjs";
 
 const revision = "a".repeat(40);
 const sourceCommit = "b".repeat(40);
 const version = "0.19.0";
 const temporaryDirectories = [];
-
-function hash(data) {
-  return createHash("sha256").update(data).digest("hex");
-}
 
 function entryArchive(packageVersion, mutate = () => {}) {
   const root = mkdtempSync(join(tmpdir(), "seshat-entry-fixture-"));

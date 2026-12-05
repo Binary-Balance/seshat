@@ -13,6 +13,7 @@ import { basename, dirname, join } from "node:path";
 import { arch, release, tmpdir, version } from "node:os";
 import { probe, publicProbe } from "./preflight-probes.mjs";
 import { nodeVersion, rustVersion } from "../../packaging/toolchain.mjs";
+import { writeEvidence } from "./proof-support.mjs";
 
 const expected = {
   node: `v${nodeVersion}`,
@@ -305,7 +306,7 @@ if (process.argv.includes("--self-check")) {
   const failures = validate(report);
   report.validation = { passed: failures.length === 0, failures };
   const path = outputPath();
-  writeFileSync(path, JSON.stringify(report, null, 2) + "\n");
+  writeEvidence(path, report);
   if (failures.length) {
     console.error(failures.join("\n"));
     process.exitCode = 1;

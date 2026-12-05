@@ -1,23 +1,20 @@
 // Matched cost experiment for #293; this does not change runtime defaults.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import {
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { cpus, loadavg, platform, release } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { nodeCommand, runProcess } from "./process.mjs";
+import {
+  removeAfterSuccess,
+  repo,
+  sha256,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url)),
-  repo = resolve(here, "../..");
+const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
   options: {
     cli: { type: "string" },
@@ -32,9 +29,7 @@ assert.ok(
 const samples = Number(values.samples);
 assert.ok(Number.isInteger(samples) && samples > 0);
 const cli = resolve(values.cli);
-const parent = join(repo, "work/assurance-proofs");
-mkdirSync(parent, { recursive: true });
-const work = mkdtempSync(join(parent, "vitest-browser-cost-"));
+const work = workDirectory("vitest-browser-cost");
 const report = {
   version: 1,
   revision: process.env.SESHAT_COST_REVISION ?? null,
@@ -44,14 +39,9 @@ const report = {
       "vitest-browser-cost-reporter.mjs",
       "vitest-browser-check.mjs",
       "proof-support.mjs",
-    ].map((name) => [
-      name,
-      createHash("sha256")
-        .update(readFileSync(join(here, name)))
-        .digest("hex"),
-    ]),
+    ].map((name) => [name, sha256(readFileSync(join(here, name)))]),
   ),
-  cliSha256: createHash("sha256").update(readFileSync(cli)).digest("hex"),
+  cliSha256: sha256(readFileSync(cli)),
   environment: {
     node: process.version,
     platform: platform(),
@@ -63,11 +53,7 @@ const report = {
   samples,
   runs: [],
 };
-const save = () =>
-  writeFileSync(
-    join(work, "result.json"),
-    JSON.stringify(report, null, 2) + "\n",
-  );
+const save = () => writeEvidence(join(work, "result.json"), report);
 const signature = (phase) =>
   phase.outcomes.map(({ setups, executionMs, ...row }) => row);
 let reference;
@@ -203,8 +189,9 @@ for (let sample = 0; sample < samples; sample++) {
       // Retain raw proof reports and traces; disposable dependency copies are reproducible.
       for (const file of ["result.json", "summary.json", "cache.jsonl"])
         cpSync(join(proof, file), join(work, `${name}-${file}`));
-      for (const directory of ["input", "scratch", "tmp"])
-        rmSync(join(proof, directory), { recursive: true, force: true });
+      removeAfterSuccess(
+        ["input", "scratch", "tmp"].map((directory) => join(proof, directory)),
+      );
       console.log(
         `${name}: ${Math.round(row.cases.stack.wallMs)}ms; ${relative(repo, work)}`,
       );

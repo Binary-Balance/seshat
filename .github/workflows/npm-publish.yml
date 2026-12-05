@@ -21,9 +21,11 @@ on:
       - benchmarks/proofs/npm-publishing.test.mjs
       - benchmarks/proofs/release-local-archive-stager.mjs
       - benchmarks/proofs/release-local-archive-stager.test.mjs
-      - packaging/npm.mjs
-      - packaging/targets.mjs
-      - packaging/toolchain.mjs
+      - benchmarks/proofs/proof-support.mjs
+      - benchmarks/proofs/process.mjs
+      - benchmarks/proofs/repeat-proof.mjs
+      - examples/verify.mjs
+      - packaging/**
       - docs/npm-publishing.md
       - docs/research/release-notice-audit.json
   workflow_dispatch:

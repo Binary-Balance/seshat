@@ -11,9 +11,10 @@ import { basename, dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { repo } from "./proof-support.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const adapters = join(here, "../../crates/seshat/adapters");
+const adapters = join(repo, "crates/seshat/adapters");
 const stable = (path) => path.replaceAll("\\", "/");
 const previousCwd = process.cwd();
 process.chdir(here);
