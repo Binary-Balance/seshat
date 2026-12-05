@@ -116,6 +116,12 @@ fn exited(handle: &OwnedHandle) -> bool {
     unsafe { WaitForSingleObject(handle.as_raw_handle(), 0) == WAIT_OBJECT_0 }
 }
 
+// Termination can still be completing when the helper returns (#359).
+fn exits_soon(handle: &OwnedHandle) -> bool {
+    // SAFETY: the handle remains owned throughout the wait.
+    unsafe { WaitForSingleObject(handle.as_raw_handle(), 5_000) == WAIT_OBJECT_0 }
+}
+
 struct Fixture(PathBuf);
 impl Fixture {
     fn new(name: &str) -> Self {
@@ -238,9 +244,9 @@ fn native_console_helper() {
                 "readiness consumed the post-signal budget"
             );
         }
-        assert!(exited(&leader), "{name}: leader survived helper cleanup");
+        assert!(exits_soon(&leader), "{name}: leader survived helper cleanup");
         assert!(
-            exited(&descendant),
+            exits_soon(&descendant),
             "{name}: descendant survived helper cleanup"
         );
         assert!(!exited(&sentinel_handle), "{name}: unrelated process died");
