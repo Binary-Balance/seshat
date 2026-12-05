@@ -14,7 +14,7 @@ pub use diagnostics::{Diagnostics, RunnerVersion, UnresolvedBreakdown};
 use guards::validate_coverage_report;
 pub use jobs::{CompilerStrictness, FindingState, InferredAnySummary};
 use jobs::{HelperFindings, JobKind, attribute_inferred_any};
-use mutation::{MutationContext, MutationKind};
+use mutation::{MutationContext, MutationKind, Workers};
 #[cfg(test)]
 pub use mutation_report::OperatorCount;
 use mutation_report::WorkerPhase;
@@ -213,6 +213,51 @@ impl Assessment {
             result["pseudoTesting"] = phases.pseudo_testing.json();
         }
         result
+    }
+}
+
+// Records each extreme mutant's result on its function and counts the
+// functions. One still unknown leaves the extreme phase incomplete.
+fn record_pseudo_testing(
+    sources: &mut [SourceAttribution],
+    mut extreme: MutationReport,
+) -> PseudoTestingReport {
+    for outcome in &extreme.outcomes {
+        let mutant = &outcome.mutant;
+        let function = &mut sources[mutant.source_index]
+            .result
+            .as_mut()
+            .unwrap()
+            .functions[mutant.local_id];
+        function.pseudo_test = Some(match outcome.pseudo_tested() {
+            Some(true) => PseudoTest::PseudoTested,
+            Some(false) => PseudoTest::Checked,
+            None => PseudoTest::Unknown,
+        });
+    }
+    let functions = sources
+        .iter()
+        .filter_map(|source| source.result.as_ref().ok())
+        .flat_map(|measured| &measured.functions);
+    let mut pseudo_tested = 0;
+    let mut checked = 0;
+    let mut unknown = 0;
+    for function in functions {
+        match function.pseudo_test {
+            Some(PseudoTest::PseudoTested) => pseudo_tested += 1,
+            Some(PseudoTest::Checked) => checked += 1,
+            Some(PseudoTest::Unknown) => unknown += 1,
+            _ => {}
+        }
+    }
+    if unknown > 0 {
+        extreme.complete = false;
+    }
+    PseudoTestingReport {
+        extreme,
+        pseudo_tested,
+        checked,
+        unknown,
     }
 }
 
@@ -464,6 +509,32 @@ impl CapturedProject {
         }
     }
 
+    // One limit per setup for both phases. A worker copy's baseline can be
+    // slower than the original's, so the slowest of them sets it. Kept
+    // uncapped so a deadline shows whether timeoutMs cut it short.
+    fn mutant_timeouts(&self, setups: &[SetupCheck], workers: &Workers) -> Vec<u64> {
+        self.config
+            .setups
+            .iter()
+            .zip(setups.iter())
+            .map(|(setup, row)| {
+                let slowest = workers
+                    .baselines
+                    .iter()
+                    // Worker typechecks share this list; only test runs are baselines.
+                    .filter(|check| {
+                        check.setup == setup.name && matches!(check.phase, WorkerPhase::Baseline)
+                    })
+                    .map(|check| &check.evidence)
+                    .chain(row.baseline.evidence())
+                    .filter_map(CommandEvidence::ms)
+                    .fold(0.0, f64::max);
+                ((slowest * setup.mutant_timeout_factor).ceil() as u64)
+                    .max(setup.mutant_timeout_min_ms)
+            })
+            .collect()
+    }
+
     fn assess_mutations(
         &mut self,
         facts: &[Result<Analysis, String>],
@@ -508,30 +579,7 @@ impl CapturedProject {
         };
         let mut workers = self.prepare_workers(limit, progress);
         let ready = mutation_ready && workers.ready;
-        // One limit per setup for both phases. A worker copy's baseline can
-        // be slower than the original's, so the slowest of them sets it.
-        // Kept uncapped so a deadline shows whether timeoutMs cut it short.
-        let mutant_timeouts: Vec<u64> = self
-            .config
-            .setups
-            .iter()
-            .zip(setups.iter())
-            .map(|(setup, row)| {
-                let slowest = workers
-                    .baselines
-                    .iter()
-                    // Worker typechecks share this list; only test runs are baselines.
-                    .filter(|check| {
-                        check.setup == setup.name && matches!(check.phase, WorkerPhase::Baseline)
-                    })
-                    .map(|check| &check.evidence)
-                    .chain(row.baseline.evidence())
-                    .filter_map(CommandEvidence::ms)
-                    .fold(0.0, f64::max);
-                ((slowest * setup.mutant_timeout_factor).ceil() as u64)
-                    .max(setup.mutant_timeout_min_ms)
-            })
-            .collect();
+        let mutant_timeouts = self.mutant_timeouts(setups, &workers);
         progress.phase(format_args!("extreme mutation using source replacement"));
         let context = MutationContext {
             facts,
@@ -540,7 +588,7 @@ impl CapturedProject {
             progress,
             mutant_timeouts: &mutant_timeouts,
         };
-        let (mut extreme, can_continue) = self.mutate(
+        let (extreme, can_continue) = self.mutate(
             &context,
             ready,
             MutationKind::Extreme { sources },
@@ -549,44 +597,8 @@ impl CapturedProject {
         let operator_ready = ready && can_continue;
         let extreme_execution_complete = extreme.complete;
         commands_run += extreme.jobs() as u64;
-        for outcome in &extreme.outcomes {
-            let mutant = &outcome.mutant;
-            let function = &mut sources[mutant.source_index]
-                .result
-                .as_mut()
-                .unwrap()
-                .functions[mutant.local_id];
-            function.pseudo_test = Some(match outcome.pseudo_tested() {
-                Some(true) => PseudoTest::PseudoTested,
-                Some(false) => PseudoTest::Checked,
-                None => PseudoTest::Unknown,
-            });
-        }
-        let functions = sources
-            .iter()
-            .filter_map(|source| source.result.as_ref().ok())
-            .flat_map(|measured| &measured.functions);
-        let mut pseudo_tested = 0;
-        let mut checked = 0;
-        let mut unknown = 0;
-        for function in functions {
-            match function.pseudo_test {
-                Some(PseudoTest::PseudoTested) => pseudo_tested += 1,
-                Some(PseudoTest::Checked) => checked += 1,
-                Some(PseudoTest::Unknown) => unknown += 1,
-                _ => {}
-            }
-        }
-        if unknown > 0 {
-            extreme.complete = false;
-        }
-        complete &= extreme.complete;
-        let pseudo_testing = PseudoTestingReport {
-            extreme,
-            pseudo_tested,
-            checked,
-            unknown,
-        };
+        let pseudo_testing = record_pseudo_testing(sources, extreme);
+        complete &= pseudo_testing.extreme.complete;
         let (mut mutation, _) = self.mutate(
             &context,
             operator_ready,
