@@ -65,8 +65,8 @@ cases use `score: null`; `complete` distinguishes them in the
 
 ## Execution
 
-`execution.rs` owns the isolated execution session and uses its private `platform`
-module for Unix process groups and Windows Job objects. Its private `project`
+`execution.rs` holds the test execution both commands share. It uses its private
+`platform` module for Unix process groups and Windows Job objects. Its private `project`
 module validates declarative configuration, resolves source scope, copies inputs
 and rewrites internal workspace links.
 The `collection` module runs original checks, fresh coverage and mutation jobs;
@@ -91,6 +91,10 @@ diagnostics, and shares one process-cleanup deadline across retries and drop.
 Command builders remove inherited Node options and module paths
 before setting up runner-specific evidence.
 SIGKILL and Windows force termination cannot run graceful cleanup.
+
+`proof.rs` holds the code only `seshat-proofs` uses: its mode dispatch, the
+proof `execute` session in `proof/session.rs`, and the finishing step for its
+reports. The `seshat` CLI never calls into it.
 
 ## CLI and reports
 

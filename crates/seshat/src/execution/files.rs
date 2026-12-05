@@ -20,7 +20,7 @@ pub(super) fn is_link(metadata: &fs::Metadata) -> bool {
     }
 }
 
-pub(super) struct RegularFile {
+pub(crate) struct RegularFile {
     file: fs::File,
     // Windows path-based opens need every ancestor pinned until IO finishes.
     #[cfg(windows)]
@@ -28,7 +28,7 @@ pub(super) struct RegularFile {
 }
 
 impl RegularFile {
-    pub(super) fn open(path: &Path, writable: bool) -> Result<Self, String> {
+    pub(crate) fn open(path: &Path, writable: bool) -> Result<Self, String> {
         Self::open_io(path, writable).map_err(|e| format!("open {}: {e}", path.display()))
     }
 
@@ -169,7 +169,7 @@ impl RegularFile {
         }
     }
 
-    pub(super) fn read(mut self, limit: u64) -> Result<Vec<u8>, String> {
+    pub(crate) fn read(mut self, limit: u64) -> Result<Vec<u8>, String> {
         let mut bytes = Vec::new();
         (&mut self.file)
             .take(limit)
@@ -178,7 +178,7 @@ impl RegularFile {
         Ok(bytes)
     }
 
-    pub(super) fn copy_to(mut self, path: &Path) -> Result<u64, String> {
+    pub(crate) fn copy_to(mut self, path: &Path) -> Result<u64, String> {
         // The destination belongs to an unstarted execution copy and must be new.
         let mut target = fs::File::create_new(path).map_err(|e| e.to_string())?;
         let bytes = std::io::copy(&mut self.file, &mut target).map_err(|e| e.to_string())?;
@@ -193,7 +193,7 @@ impl RegularFile {
         Ok(bytes)
     }
 
-    pub(super) fn write(mut self, bytes: &[u8]) -> Result<(), String> {
+    pub(crate) fn write(mut self, bytes: &[u8]) -> Result<(), String> {
         // Opening with truncate would change the file before checking its handle.
         self.file
             .set_len(0)
