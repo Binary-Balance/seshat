@@ -257,6 +257,15 @@ impl SetupEvidence {
             zero_sources
                 .push(!counts.is_empty() && counts.values().all(|count| count.as_u64() == Some(0)));
         }
+        // A scan per attributed source cost more than the entry's file checks.
+        // Reversed so that, as with a scan, the first of equal keys wins.
+        let source_indexes: BTreeMap<_, _> = project
+            .sources
+            .iter()
+            .enumerate()
+            .rev()
+            .map(|(index, (path, _))| (path_key(path), index))
+            .collect();
         let mut seen = BTreeSet::new();
         let mut sources: Vec<_> = project
             .sources
@@ -278,10 +287,8 @@ impl SetupEvidence {
             let mut seen_sources = BTreeSet::new();
             for entry in entries {
                 let path = identity(root, &entry["path"])?;
-                let index = project
-                    .sources
-                    .iter()
-                    .position(|(candidate, _)| path_key(candidate) == path_key(Path::new(&path)))
+                let index = *source_indexes
+                    .get(&path_key(Path::new(&path)))
                     .ok_or("unexpected-attribution-source")?;
                 if !seen_sources.insert(index) {
                     return Err("duplicate-attribution-source".into());
@@ -626,6 +633,20 @@ mod tests {
         empty_tests["tests"] = json!([]);
         empty_tests["passed"] = json!(0);
         assert!(!evidence.verifies(root, &empty_tests, &selected));
+        let mut unexpected = receipt.clone();
+        unexpected["fileCoverage"]["files"][0]["sources"][0]["path"] = json!(test_file);
+        assert_eq!(
+            collect(&unexpected).err().unwrap().reason,
+            "unexpected-attribution-source"
+        );
+        let mut duplicate = receipt.clone();
+        let sources = &mut duplicate["fileCoverage"]["files"][0]["sources"];
+        let entry = sources[0].clone();
+        sources.as_array_mut().unwrap().push(entry);
+        assert_eq!(
+            collect(&duplicate).err().unwrap().reason,
+            "duplicate-attribution-source"
+        );
         let mut static_receipt = receipt;
         static_receipt["fileCoverage"]["files"][0]["sources"][0]["static"] = json!(true);
         assert!(

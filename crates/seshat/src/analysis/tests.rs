@@ -1747,6 +1747,12 @@ fn switched_sources_can_use_run_wide_ids_and_reject_helper_collisions() {
     assert!(switched.contains("__seshat_compare(7"));
     assert!(switched.contains("[7,7,\">\"]"));
     assert!(switched.contains("[9,9,\"<=\"]"));
+    assert!(switched.contains("const __seshat_alternatives = [[7,7,\">\"]"));
+    assert!(switched.contains("__seshat_alternatives[__seshat_active - 7]"));
+    assert!(!switched.contains("null"));
+    let single = analysis.switched(source).unwrap();
+    assert!(single.contains("const __seshat_alternatives = [[0,0,\">\"]"));
+    assert!(single.contains("__seshat_alternatives[__seshat_active];"));
 
     let collision = "const __seshat_compare = () => true;\nexport const value = 1 < 2;\n";
     let analysis = Analysis::inspect("source.ts", collision).unwrap();
@@ -1754,6 +1760,51 @@ fn switched_sources_can_use_run_wide_ids_and_reject_helper_collisions() {
         analysis.switched(collision),
         Err(error) if error == "proof helper name collision"
     ));
+}
+
+#[test]
+fn switched_files_activate_their_own_mutants_by_run_wide_id() {
+    fn run(source: &str, active: Option<usize>) -> String {
+        let mut command = std::process::Command::new("node");
+        command.args(["--input-type=module-typescript", "-e", source]);
+        command.env_remove("SESHAT_MUTANT_ID");
+        if let Some(id) = active {
+            command.env("SESHAT_MUTANT_ID", id.to_string());
+        }
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+    let operators = [MutationOperator::Comparison, MutationOperator::Arithmetic];
+    // Each site runs on several inputs so every replacement prints differently.
+    let files = [
+        "const f = (a: number, b: number) => a - b > 0;\nconsole.log(f(3, 2), f(2, 2), f(2, 3));\n",
+        "const lt = (a: number, b: number) => a < b;\nconsole.log(lt(2, 3), lt(3, 3), lt(4, 3));\n",
+    ];
+    let mut offset = 0;
+    let mut prepared = Vec::new();
+    for source in files {
+        let analysis = Analysis::inspect_with_operators("source.ts", source, &operators).unwrap();
+        let switched = analysis.switched_with_offset(source, offset).unwrap();
+        prepared.push((source, analysis, offset, switched));
+        offset += prepared.last().unwrap().1.count();
+    }
+    assert_eq!(offset, 5);
+    for (source, analysis, offset, switched) in &prepared {
+        let original = run(source, None);
+        assert_eq!(run(switched, None), original);
+        for id in 0..5_usize {
+            let expected = match id.checked_sub(*offset) {
+                Some(local) if local < analysis.count() => {
+                    let mutated = run(&analysis.replace(source, local).unwrap(), None);
+                    assert_ne!(mutated, original, "{source} {local}");
+                    mutated
+                }
+                _ => original.clone(),
+            };
+            assert_eq!(run(switched, Some(id)), expected, "{source} {id}");
+        }
+    }
 }
 
 #[test]

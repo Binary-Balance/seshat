@@ -194,23 +194,35 @@ impl Analysis {
             check_switching_size(&out)?;
             Ok(out)
         }
-        let mut alternatives = vec![Value::Null; id_offset];
-        alternatives.extend(self.operators.iter().flat_map(|c| {
-            c.replacements
-                .iter()
-                .enumerate()
-                .map(move |(i, op)| json!([c.first_id + id_offset + i, c.first_id + id_offset, op]))
-        }));
+        // Each file's table starts at its first run-wide ID, so lookups subtract the offset.
+        // Padding with earlier files' IDs grew total output quadratically with file count.
+        let alternatives: Vec<Value> = self
+            .operators
+            .iter()
+            .flat_map(|c| {
+                c.replacements.iter().enumerate().map(move |(i, op)| {
+                    json!([c.first_id + id_offset + i, c.first_id + id_offset, op])
+                })
+            })
+            .collect();
+        // Offset 0 keeps the single-file output unchanged.
+        let active_index = if id_offset == 0 {
+            "__seshat_active".to_owned()
+        } else {
+            format!("__seshat_active - {id_offset}")
+        };
         // This helper proof intentionally measures transpile-only execution. Strict type checking
         // and syntax that observes transformed function text are separate compatibility checks.
         let prefix = format!(
             "\nif (!(globalThis as any).process?.env) throw new Error('experimental switching requires globalThis.process.env');\nconst __seshat_active = Number((globalThis as any).process.env.SESHAT_MUTANT_ID ?? -1);\nconst __seshat_alternatives = {};\n",
             json!(alternatives)
         );
-        let helper = "function __seshat_compare(site: number, a: any, b: any, op: string) {\n  const alternative = __seshat_alternatives[__seshat_active];\n  if (alternative && alternative[1] === site) op = alternative[2] as string;\n  switch(op) { case '<': return a < b; case '<=': return a <= b; case '>': return a > b; case '>=': return a >= b; case '==': return a == b; case '!=': return a != b; case '===': return a === b; case '!==': return a !== b; case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return a / b; default: throw Error('unknown operator'); }\n}\n";
+        let helper = format!(
+            "function __seshat_compare(site: number, a: any, b: any, op: string) {{\n  const alternative = __seshat_alternatives[{active_index}];\n  if (alternative && alternative[1] === site) op = alternative[2] as string;\n  switch(op) {{ case '<': return a < b; case '<=': return a <= b; case '>': return a > b; case '>=': return a >= b; case '==': return a == b; case '!=': return a != b; case '===': return a === b; case '!==': return a !== b; case '+': return a + b; case '-': return a - b; case '*': return a * b; case '/': return a / b; default: throw Error('unknown operator'); }}\n}}\n"
+        );
         Ok(source[..start as usize].to_owned()
             + &prefix
-            + helper
+            + &helper
             + &render(self, source, start, source.len() as u32, id_offset, 0)?)
     }
 }
