@@ -584,7 +584,7 @@ impl CapturedProject {
         plan: MutationPlan,
         preparation: MutationPreparation,
         schedule: MutationSchedule,
-        workers: &mut Workers,
+        cleanup_ms: f64,
         started: Instant,
     ) -> (MutationReport, bool) {
         let MutationContext {
@@ -614,19 +614,8 @@ impl CapturedProject {
             workers_used,
             scheduling_ms,
             stopped,
-            mut run_error,
+            run_error,
         } = schedule;
-        let cleanup_started = Instant::now();
-        if operators {
-            for (worker, receipts) in workers.copies.drain(..) {
-                for directory in [receipts, worker.directory] {
-                    if let Err(error) = directory.close() {
-                        run_error.get_or_insert(error);
-                    }
-                }
-            }
-        }
-        let cleanup_ms = cleanup_started.elapsed().as_secs_f64() * 1000.0;
         let planned = mutants.len();
         let declared: Vec<_> = mutants.iter().map(Mutant::declared).collect();
         let assessed = assessment::mutation(baselines, planned, &executions, &declared);
@@ -703,8 +692,21 @@ impl CapturedProject {
         let started = Instant::now();
         let mut plan = self.plan_mutation(context.facts, kind);
         let (preparation, run_error) = self.prepare_mutation(context, &plan, ready, workers);
-        let schedule = self.schedule_mutation(context, &mut plan, &preparation, run_error, workers);
-        self.summarize_mutation(context, plan, preparation, schedule, workers, started)
+        let mut schedule =
+            self.schedule_mutation(context, &mut plan, &preparation, run_error, workers);
+        // The operator phase is the last to use the shared workers.
+        let cleanup_started = Instant::now();
+        if plan.operators {
+            for (worker, receipts) in workers.copies.drain(..) {
+                for directory in [receipts, worker.directory] {
+                    if let Err(error) = directory.close() {
+                        schedule.run_error.get_or_insert(error);
+                    }
+                }
+            }
+        }
+        let cleanup_ms = cleanup_started.elapsed().as_secs_f64() * 1000.0;
+        self.summarize_mutation(context, plan, preparation, schedule, cleanup_ms, started)
     }
 }
 
