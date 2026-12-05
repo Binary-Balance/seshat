@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
 import { validateReleaseEntry } from "./release-archive.mjs";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { lstatSync, readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -23,10 +16,7 @@ import {
   releaseVersion as assertVersion,
 } from "./release-targets.mjs";
 import { npmCommand } from "../../packaging/npm.mjs";
-
-function sha256(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
+import { sha256, writeEvidence } from "./proof-support.mjs";
 
 export function expectedTag(version) {
   return assertVersion(version).prerelease ? "next" : "latest";
@@ -624,9 +614,7 @@ export async function executePublication(
 }
 
 function writeReport(path, report) {
-  if (!path) return;
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(report, null, 2)}\n`);
+  if (path) writeEvidence(path, report);
 }
 
 async function runCli() {

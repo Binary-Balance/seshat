@@ -1,7 +1,6 @@
 // Read-only release preparation. Archive bytes are inspected, never repacked.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import {
   existsSync,
@@ -15,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { archiveContents as readArchiveContents } from "./release-archive.mjs";
 import { packageFiles, windowsPackageFiles } from "./repeat-proof.mjs";
 import { expectedTag } from "./npm-publishing.mjs";
+import { sha256 } from "./proof-support.mjs";
 
 import {
   PACKAGE_ORDER,
@@ -31,7 +31,6 @@ const runtimeNoticeDirectory = fileURLToPath(
   new URL("../../packaging/runtime-notices", import.meta.url),
 );
 const sourcePaths = ["crates", "packages", "packaging"];
-const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 const sh = (command, args, options = {}) =>
   execFileSync(command, args, {

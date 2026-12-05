@@ -4,13 +4,14 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import {
   PACKAGE_ORDER,
   entryPackages,
   hostLibc,
   releasePackages,
 } from "./release-targets.mjs";
+import { repo } from "./proof-support.mjs";
 
 test("source experiments remain separate from approved publication sets", () => {
   const manifest = (version, packages) => ({
@@ -92,7 +93,7 @@ test("example archive inspection keeps drive-letter paths out of tar arguments",
       [
         "--import",
         pathToFileURL(preload).href,
-        fileURLToPath(new URL("../../examples/verify.mjs", import.meta.url)),
+        join(repo, "examples/verify.mjs"),
         "--archives",
         archives,
       ],

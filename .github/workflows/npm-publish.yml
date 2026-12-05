@@ -21,6 +21,8 @@ on:
       - benchmarks/proofs/npm-publishing.test.mjs
       - benchmarks/proofs/release-local-archive-stager.mjs
       - benchmarks/proofs/release-local-archive-stager.test.mjs
+      - benchmarks/proofs/proof-support.mjs
+      - benchmarks/proofs/process.mjs
       - packaging/npm.mjs
       - packaging/targets.mjs
       - packaging/toolchain.mjs

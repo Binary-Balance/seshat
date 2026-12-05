@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { validateReleaseEntry } from "./release-archive.mjs";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   copyFileSync,
   lstatSync,
@@ -11,13 +10,13 @@ import {
   readdirSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
 import { npmCommand } from "../../packaging/npm.mjs";
+import { sha256, writeEvidence } from "./proof-support.mjs";
 
 const invoked =
   process.argv[1] &&
@@ -84,10 +83,6 @@ const report = {
   validation: { passed: false, error: null },
 };
 
-function sha256(path) {
-  return createHash("sha256").update(readFileSync(path)).digest("hex");
-}
-
 // Git prints "/" on Windows where resolve() prints backslashes, so compare
 // paths rather than strings. Outside the repository, record only the file name.
 export function manifestLabel(repo, manifestPath, paths = path) {
@@ -108,11 +103,6 @@ function npmVersion() {
   } catch {
     return null;
   }
-}
-
-function writeEvidence() {
-  mkdirSync(dirname(evidencePath), { recursive: true });
-  writeFileSync(evidencePath, `${JSON.stringify(report, null, 2)}\n`);
 }
 
 function portableError(error) {
@@ -342,7 +332,7 @@ export function stageArchives(coordinates, groups, outputDirectory) {
       `${coordinate.target}: direct archive member is missing: ${coordinate.archivePath}`,
     );
     const bytes = statSync(sourcePath).size;
-    const hash = sha256(sourcePath);
+    const hash = sha256(readFileSync(sourcePath));
     assert.equal(
       bytes,
       coordinate.archiveBytes,
@@ -363,7 +353,7 @@ export function stageArchives(coordinates, groups, outputDirectory) {
       `${coordinate.target}: staged archive size changed`,
     );
     assert.equal(
-      createHash("sha256").update(stagedData).digest("hex"),
+      sha256(stagedData),
       hash,
       `${coordinate.target}: staged archive hash changed`,
     );
@@ -425,7 +415,7 @@ function main() {
     rmSync(downloads.root, { recursive: true, force: true });
   }
   report.validation = { passed: true, error: null };
-  writeEvidence();
+  writeEvidence(evidencePath, report);
   const hostTarget = values.target ?? `${process.platform}-${process.arch}`;
   console.log(
     `Staged ${report.archives.length} candidate archives for ${hostTarget}.`,
@@ -437,7 +427,7 @@ if (invoked) {
     main();
   } catch (error) {
     report.validation = { passed: false, error: portableError(error) };
-    writeEvidence();
+    writeEvidence(evidencePath, report);
     console.error(report.validation.error);
     process.exitCode = 1;
   }

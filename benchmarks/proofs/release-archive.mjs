@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { releasePackages } from "./release-targets.mjs";
-
-const sha256 = (data) => createHash("sha256").update(data).digest("hex");
+import { sha256 } from "./proof-support.mjs";
 
 export function archiveContents(data) {
   const tar = gunzipSync(data);
