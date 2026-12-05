@@ -41,6 +41,11 @@ fn unverified_browser_setups_are_flagged_not_rejected() {
 }
 
 #[test]
+fn malformed_browser_receipts_stay_unknown() {
+    assert_eq!(browser_support(Some(&json!({"browser":[1]}))), None);
+}
+
+#[test]
 fn timeout_diagnostics_retain_raw_and_counted_totals() {
     // The runner reported a test timeout; the job itself finished in time.
     let test_timeout = || vec![MutantSetup::example(TestState::TimedOut, false, true)];
@@ -130,7 +135,7 @@ fn observer_diagnostics_use_each_setups_runner_receipt() {
 }
 
 #[test]
-fn diagnostics_keep_ranges_unknown_and_incomplete_work_distinct() {
+fn version_comparisons_keep_ranges_and_unknowns_distinct() {
     assert_eq!(version_comparison(Some("29.7.0"), Some("29.7.0")), "match");
     assert_eq!(
         version_comparison(Some("29.8.0"), Some("29.7.0")),
@@ -141,6 +146,18 @@ fn diagnostics_keep_ranges_unknown_and_incomplete_work_distinct() {
         "not-comparable"
     );
     assert_eq!(version_comparison(None, Some("29.7.0")), "unavailable");
+    // One parser decides exact pins too, so non-canonical numbers are
+    // not compared.
+    for declared in ["029.7.0", "29.7.4294967296"] {
+        assert_eq!(
+            version_comparison(Some("29.7.0"), Some(declared)),
+            "not-comparable"
+        );
+    }
+}
+
+#[test]
+fn actual_versions_come_from_the_receipts_actual_entry() {
     let report = json!({"jest":"29.7.0","expo":"57.0.5",
             "actual":{"jest":"30.5.1","jest-expo":"60.0.0"}});
     assert_eq!(
@@ -155,7 +172,10 @@ fn diagnostics_keep_ranges_unknown_and_incomplete_work_distinct() {
         actual_version(Some(&json!({"jest":"29.7.0"})), Runner::Jest, "jest"),
         None
     );
+}
 
+#[test]
+fn runner_concurrency_is_known_only_from_direct_runner_options() {
     let mut setup = Setup {
         name: "unit".into(),
         runner: Runner::Jest,
@@ -302,7 +322,10 @@ fn diagnostics_keep_ranges_unknown_and_incomplete_work_distinct() {
         runner_concurrency(&setup, &setup.test, "test", None).state(),
         "unavailable"
     );
+}
 
+#[test]
+fn mutation_diagnostics_keep_unresolved_work_distinct() {
     let outcomes = [
         MutantOutcome::example(0, Verdict::Cancelled, Vec::new()).with_execution_ms(20.0),
         MutantOutcome::example(1, Verdict::NotRun, Vec::new()).with_execution_ms(5.0),

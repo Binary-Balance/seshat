@@ -147,3 +147,6 @@ impl SourceAttribution {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

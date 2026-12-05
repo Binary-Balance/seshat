@@ -1,4 +1,3 @@
-use super::diagnostics::browser_support;
 use super::mutation_report::WorkerCheck;
 use super::*;
 use crate::execution::project::{Runner, tests::Fixture};
@@ -45,6 +44,31 @@ pub(super) fn write_receipt(failed: &str) -> String {
 // A test command whose one test passes.
 pub(super) fn passing_test() -> Vec<String> {
     vec!["node".into(), "-e".into(), write_receipt("false")]
+}
+
+// As `capture_calc`, allowed every worker the plan can use, with a test
+// that passes only if no earlier job left its artifacts behind.
+pub(super) fn capture_artifact_checks(fixture: &Fixture) -> CapturedProject {
+    let mut captured = capture_calc(fixture);
+    captured.config.workers = usize::MAX;
+    captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
+    captured.config.setups[0].test = vec![
+        "node".into(),
+        "-e".into(),
+        format!(
+            r#"
+            const fs = require('fs'), path = require('path');
+            const receipt = process.env.SESHAT_RECEIPT;
+            const names = fs.readdirSync(path.dirname(receipt));
+            if (names.filter(n => n.startsWith('node-load-')).length !== 2 || names.some(n => n.includes('.json.load-') || n.includes('.json.events-'))) throw Error('old job artifacts retained');
+            fs.writeFileSync(receipt + '.load-1.json', '{{}}');
+            fs.writeFileSync(receipt + '.events-fixture', '{{}}');
+            {}
+        "#,
+            write_receipt("false")
+        ),
+    ];
+    captured
 }
 
 #[test]
@@ -144,8 +168,7 @@ fn an_ordinary_helper_failure_keeps_its_job_and_blocks_nothing() {
 }
 
 #[test]
-fn malformed_browser_and_helper_receipts_stay_unknown() {
-    assert_eq!(browser_support(Some(&json!({"browser":[1]}))), None);
+fn malformed_helper_receipts_stay_unknown() {
     for (receipt, error) in [
         ("[1]", "compiler strictness receipt is not an object"),
         (
@@ -1051,19 +1074,7 @@ fn cleanup_failure_withholds_scores() {
 }
 
 #[test]
-fn setup_and_worker_rows_keep_their_report_shape() {
-    let mut setup = SetupCheck::not_run("unit", true);
-    setup.typecheck = Check::Reused;
-    assert_eq!(
-        setup.json(),
-        json!({"name":"unit","compilerStrictness":null,"inferredAny":null,
-                "typecheck":{"state":"passed","reusedFrom":"compilerStrictness"},
-                "baseline":{"state":"not-run"},"coverage":{"state":"not-run"},
-                "selection":{"state":"not-run"},
-                "timings":{"compilerStrictnessMs":null,"typecheckMs":null,
-                    "baselineMs":null,"coverageMs":null},
-                "mutantTimeoutMs":null,"uncappedMutantTimeoutMs":null})
-    );
+fn worker_rows_keep_their_report_shape() {
     for (phase, label) in [
         (WorkerPhase::Baseline, None),
         (WorkerPhase::Typecheck, Some("typecheck")),

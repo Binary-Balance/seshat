@@ -1,6 +1,7 @@
+use super::super::tests::capture_artifact_checks;
 use super::*;
 use crate::analysis::default_mutation_operators;
-use crate::execution::project::tests::Fixture;
+use crate::execution::project::{AssessmentMode, create_link, tests::Fixture};
 use serde_json::json;
 
 #[test]
@@ -98,4 +99,37 @@ fn live_timeout_counts_require_every_setup_to_resolve() {
             (timed_out, counted, 0)
         );
     }
+}
+
+#[test]
+fn workers_follow_the_plan() {
+    let fixture = Fixture::new();
+    let captured = capture_artifact_checks(&fixture);
+    let report = captured.assess(AssessmentMode::Mutate, false).unwrap();
+    assert_eq!(report["complete"], true, "{report}");
+    assert_eq!(report["mutation"]["planned"], 2);
+    assert_eq!(report["mutation"]["workersUsed"], 2);
+    assert_eq!(report["mutation"]["completed"], 2);
+    fixture.assert_clean();
+}
+
+#[test]
+fn an_invalid_link_fails_worker_preparation() {
+    // A generated invalid link fails worker preparation without disk exhaustion.
+    let fixture = Fixture::new();
+    let captured = capture_artifact_checks(&fixture);
+    create_link("missing", captured.directory.0.join("generated-link")).unwrap();
+    let report = captured.assess(AssessmentMode::Mutate, false).unwrap();
+    assert_eq!(report["complete"], false);
+    assert_eq!(report["mutation"]["planned"], 2);
+    assert_eq!(report["mutation"]["workersUsed"], 0);
+    assert_eq!(report["mutation"]["notRun"], 2);
+    assert!(report["mutation"]["score"].is_null());
+    assert!(
+        report["mutation"]["error"]
+            .as_str()
+            .unwrap()
+            .contains("resolve link")
+    );
+    fixture.assert_clean();
 }

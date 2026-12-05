@@ -1,6 +1,6 @@
-use super::super::tests::{capture_calc, write_receipt};
+use super::super::tests::{capture_artifact_checks, write_receipt};
 use super::*;
-use crate::execution::project::{AssessmentMode, create_link, tests::Fixture};
+use crate::execution::project::tests::Fixture;
 use std::path::PathBuf;
 #[cfg(unix)]
 use std::thread;
@@ -405,27 +405,9 @@ fn temporary_cleanup_errors_prevent_counting_deadlines() {
 }
 
 #[test]
-fn completed_jobs_release_artifacts_and_workers_follow_the_plan() {
+fn completed_jobs_release_their_artifacts() {
     let fixture = Fixture::new();
-    let mut captured = capture_calc(&fixture);
-    captured.config.workers = usize::MAX;
-    captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
-    captured.config.setups[0].test = vec![
-        "node".into(),
-        "-e".into(),
-        format!(
-            r#"
-            const fs = require('fs'), path = require('path');
-            const receipt = process.env.SESHAT_RECEIPT;
-            const names = fs.readdirSync(path.dirname(receipt));
-            if (names.filter(n => n.startsWith('node-load-')).length !== 2 || names.some(n => n.includes('.json.load-') || n.includes('.json.events-'))) throw Error('old job artifacts retained');
-            fs.writeFileSync(receipt + '.load-1.json', '{{}}');
-            fs.writeFileSync(receipt + '.events-fixture', '{{}}');
-            {}
-        "#,
-            write_receipt("false")
-        ),
-    ];
+    let captured = capture_artifact_checks(&fixture);
     let evidence = captured.prepare_evidence().unwrap();
     for id in ["first", "second"] {
         let result = captured
@@ -442,29 +424,6 @@ fn completed_jobs_release_artifacts_and_workers_follow_the_plan() {
         assert_eq!(fs::read_dir(&evidence.0).unwrap().count(), 13);
     }
     evidence.close().unwrap();
-    let config = captured.config.clone();
-    let report = captured.assess(AssessmentMode::Mutate, false).unwrap();
-    assert_eq!(report["complete"], true, "{report}");
-    assert_eq!(report["mutation"]["planned"], 2);
-    assert_eq!(report["mutation"]["workersUsed"], 2);
-    assert_eq!(report["mutation"]["completed"], 2);
-    fixture.assert_clean();
-
-    // A generated invalid link fails worker preparation without disk exhaustion.
-    let mut captured = capture_calc(&fixture);
-    captured.config = config;
-    create_link("missing", captured.directory.0.join("generated-link")).unwrap();
-    let report = captured.assess(AssessmentMode::Mutate, false).unwrap();
-    assert_eq!(report["complete"], false);
-    assert_eq!(report["mutation"]["planned"], 2);
-    assert_eq!(report["mutation"]["workersUsed"], 0);
-    assert_eq!(report["mutation"]["notRun"], 2);
-    assert!(report["mutation"]["score"].is_null());
-    assert!(
-        report["mutation"]["error"]
-            .as_str()
-            .unwrap()
-            .contains("resolve link")
-    );
+    drop(captured);
     fixture.assert_clean();
 }
