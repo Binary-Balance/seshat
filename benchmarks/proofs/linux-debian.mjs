@@ -1,23 +1,15 @@
 // Maintainer-only complete userspace proof. No host libraries or toolchain are mounted.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { mkdirSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   cliScenarioCount,
   parallelControlCount,
 } from "./release-consumer-summary.mjs";
 import { nodeVersion } from "../../packaging/toolchain.mjs";
+import { repo, sha256 as hash, writeEvidence } from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 assert.equal(process.platform, "linux");
 assert.equal(process.arch, "x64");
 assert.equal(
@@ -48,7 +40,6 @@ const inputs = [
     url: `https://nodejs.org/dist/v${nodeVersion}/node-v${nodeVersion}-linux-x64.tar.xz`,
   },
 ];
-const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 for (const input of inputs)
   assert.equal(
     hash(readFileSync(join(archives, input.file))),
@@ -84,10 +75,7 @@ function run(name, command, args, timeout = 600000) {
     stdout: child.stdout,
     stderr: child.stderr,
   };
-  writeFileSync(
-    join(work, "checks.json"),
-    JSON.stringify(checks, null, 2) + "\n",
-  );
+  writeEvidence(join(work, "checks.json"), checks);
   assert.equal(child.error, undefined, child.stdout + child.stderr);
   assert.equal(child.status, 0, child.stdout + child.stderr);
 }
@@ -281,5 +269,5 @@ const result = {
 const resultPath = process.env.SESHAT_DEBIAN_OUTPUT
   ? resolve(process.env.SESHAT_DEBIAN_OUTPUT)
   : join(work, "result.json");
-writeFileSync(resultPath, JSON.stringify(result, null, 2) + "\n");
+writeEvidence(resultPath, result);
 console.log(`Debian 11 installed-package proof passed. Results: ${resultPath}`);

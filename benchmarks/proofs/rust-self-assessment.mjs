@@ -1,13 +1,11 @@
 // Validate and retain portable measurement evidence; this does not set quality gates.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { repo, sha256 } from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const run = resolve(process.argv[2]);
 const output = join(run, "evidence");
 const read = (path) => readFileSync(join(run, path), "utf8");
@@ -24,8 +22,6 @@ const saveJson = (path, value) =>
   save(path, JSON.stringify(value, null, 2) + "\n");
 const command = (name, args) =>
   execFileSync(name, args, { cwd: repo, encoding: "utf8" }).trim();
-const sha256 = (path) =>
-  createHash("sha256").update(readFileSync(path)).digest("hex");
 const reports = { unit: json("unit-crap.json"), combined: json("crap.json") };
 const scope = {};
 mkdirSync(output); // Refuse to overwrite a retained result.
@@ -82,8 +78,8 @@ assert.ok(
   ),
 );
 assert.equal(
-  sha256(join(run, "policy/src/lib.rs")),
-  sha256(join(repo, "crates/seshat/src/assessment.rs")),
+  sha256(readFileSync(join(run, "policy/src/lib.rs"))),
+  sha256(readFileSync(join(repo, "crates/seshat/src/assessment.rs"))),
 );
 const rustTests = [
   ...read("rust-tests.log").matchAll(/test result: ok\. (\d+) passed;/g),
@@ -107,7 +103,7 @@ saveJson("summary.json", {
     "crates/seshat",
   ]),
   sources: Object.fromEntries(
-    sourceFiles.map((path) => [path, sha256(join(repo, path))]),
+    sourceFiles.map((path) => [path, sha256(readFileSync(join(repo, path)))]),
   ),
   environment: {
     platform: process.platform,
@@ -121,7 +117,7 @@ saveJson("summary.json", {
   binaries: Object.fromEntries(
     ["seshat", "seshat-proofs"].map((name) => [
       name,
-      sha256(join(run, "target/debug", name)),
+      sha256(readFileSync(join(run, "target/debug", name))),
     ]),
   ),
   coverageBasis: "line",

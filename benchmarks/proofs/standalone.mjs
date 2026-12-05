@@ -1,32 +1,32 @@
 // Local standalone installation proof. Every extracted consumer is disposable.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
   statSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   cliScenarioCount,
   parallelControlCount,
 } from "./release-consumer-summary.mjs";
 import { hostTarget } from "./release-targets.mjs";
+import {
+  repo,
+  sha256 as hash,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 assert.ok(
   process.argv.length === 3 || process.argv.length === 4,
   "usage: node benchmarks/proofs/standalone.mjs <archive> [legacy proof binary]",
 );
 const archive = realpathSync(process.argv[2]);
 assert.ok(statSync(archive).isFile());
-const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const archiveSha256 = hash(readFileSync(archive));
 if (process.env.SESHAT_STANDALONE_SHA256)
   assert.equal(archiveSha256, process.env.SESHAT_STANDALONE_SHA256);
@@ -34,8 +34,7 @@ const legacy = realpathSync(
   process.argv[3] ?? process.env.SESHAT_PROOF_BINARY ?? "",
 );
 assert.ok(statSync(legacy).isFile());
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/standalone-"));
+const work = workDirectory("standalone");
 const consumer = join(work, "consumer 🎸");
 mkdirSync(consumer);
 const checks = {};
@@ -55,10 +54,7 @@ function run(name, command, args, env = process.env, status = 0) {
     stdout: child.stdout,
     stderr: child.stderr,
   };
-  writeFileSync(
-    join(work, "checks.json"),
-    JSON.stringify(checks, null, 2) + "\n",
-  );
+  writeEvidence(join(work, "checks.json"), checks);
   assert.ifError(child.error);
   assert.equal(child.status, status, child.stdout + child.stderr);
   return child;
@@ -182,12 +178,8 @@ const result = {
   checks,
 };
 const resultPath = process.env.SESHAT_PROOF_OUTPUT ?? join(work, "result.json");
-writeFileSync(
-  join(work, "result.json"),
-  JSON.stringify(result, null, 2) + "\n",
-);
-if (process.env.SESHAT_PROOF_OUTPUT)
-  writeFileSync(resultPath, JSON.stringify(result, null, 2) + "\n");
+writeEvidence(join(work, "result.json"), result);
+if (process.env.SESHAT_PROOF_OUTPUT) writeEvidence(resultPath, result);
 console.log(
   `Standalone installed proof passed: ${result.cliScenarios} CLI scenarios and ${parallelControlCount} parallel controls. Results: ${resultPath}`,
 );

@@ -1,8 +1,7 @@
 // The package proof summary for the Linux and macOS hosts. Each host's script passes its data to
 // runSummary: file names, expected cases, its checks in the order they report, and its summary layout.
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   packageFiles,
@@ -27,6 +26,7 @@ import {
   validateReleaseNpm,
   validateRunner,
 } from "./release-consumer-summary.mjs";
+import { sha256, writeEvidence } from "./proof-support.mjs";
 
 // A host may pass its own cliScenarios or statuses in place of these.
 const cliScenarios = (value) =>
@@ -296,7 +296,7 @@ function writeSummary(host, directory) {
     if (!existsSync(path) || !statSync(path).isFile()) return null;
     return {
       file: name,
-      sha256: createHash("sha256").update(readFileSync(path)).digest("hex"),
+      sha256: sha256(readFileSync(path)),
       bytes: statSync(path).size,
     };
   };
@@ -420,15 +420,9 @@ function writeSummary(host, directory) {
       failures,
     },
   });
-  writeFileSync(
-    join(directory, "summary.json"),
-    JSON.stringify(summary, null, 2) + "\n",
-  );
+  writeEvidence(join(directory, "summary.json"), summary);
   if (portablePackage)
-    writeFileSync(
-      join(directory, "package-result.json"),
-      JSON.stringify(portablePackage, null, 2) + "\n",
-    );
+    writeEvidence(join(directory, "package-result.json"), portablePackage);
   if (failures.length) {
     console.error(failures.join("\n"));
     process.exitCode = 1;

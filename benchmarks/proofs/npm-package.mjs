@@ -7,6 +7,13 @@ import { createHash } from "node:crypto";
 import { constants } from "node:os";
 import { alive } from "./liveness.mjs";
 import { runProcess } from "./process.mjs";
+import {
+  repo,
+  sha256,
+  until,
+  workDirectory,
+  writeEvidence,
+} from "./proof-support.mjs";
 import { writeHangingTest } from "./hanging-test.mjs";
 import { entryPackages, hostTarget } from "./release-targets.mjs";
 import { nativeTargets } from "../../packaging/targets.mjs";
@@ -15,7 +22,6 @@ import {
   existsSync,
   copyFileSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -25,10 +31,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { delimiter, dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { delimiter, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 assert.equal(
   process.argv.length,
   4,
@@ -39,7 +44,6 @@ const nativeArchive = realpathSync(process.argv[3]);
 assert.ok(statSync(entryArchive).isFile());
 assert.ok(statSync(nativeArchive).isFile());
 
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const sha512 = (bytes) => createHash("sha512").update(bytes).digest("base64");
 const sha1 = (bytes) => createHash("sha1").update(bytes).digest("hex");
 const archiveBytes = (path) => readFileSync(path);
@@ -234,8 +238,7 @@ await new Promise((resolveServer, reject) => {
 // explicitly after writing their result.
 server.unref();
 
-mkdirSync(join(repo, "work/assurance-proofs"), { recursive: true });
-const work = mkdtempSync(join(repo, "work/assurance-proofs/npm-package-"));
+const work = workDirectory("npm-package");
 const tools = join(work, "tools");
 mkdirSync(tools);
 const npm =
@@ -380,8 +383,7 @@ async function run(
     completed.status !== status
   ) {
     if (proofOutput) {
-      mkdirSync(dirname(proofOutput), { recursive: true });
-      json(proofOutput, {
+      writeEvidence(proofOutput, {
         schemaVersion: 1,
         kind: "seshat-release-npm-install",
         version,
@@ -761,14 +763,7 @@ try {
   json(nativeManifestPath, originalNativeManifest);
 }
 
-const waitFor = async (predicate, label) => {
-  const deadline = performance.now() + 30_000;
-  while (performance.now() < deadline) {
-    if (predicate()) return;
-    await new Promise((resolveWait) => setTimeout(resolveWait, 20));
-  }
-  throw new Error(`timed out waiting for ${label}`);
-};
+const waitFor = (predicate, label) => until(predicate, label, 30_000);
 
 const synchronousSpawnError = await run(
   "synchronous-spawn-error-json",
@@ -1195,8 +1190,8 @@ const result = {
   checks: evidence,
 };
 const resultPath = proofOutput ?? join(work, "result.json");
-json(join(work, "result.json"), result);
-if (process.env.SESHAT_PROOF_OUTPUT) json(resultPath, result);
+writeEvidence(join(work, "result.json"), result);
+if (process.env.SESHAT_PROOF_OUTPUT) writeEvidence(resultPath, result);
 await new Promise((resolveServer) => server.close(resolveServer));
 console.log(
   `npm release package passed: ${Object.keys(evidence).length} checks. Results: ${resultPath}`,

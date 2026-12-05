@@ -1,7 +1,6 @@
 // Minimal Windows package proof. Full CLI and parallel fixture coverage is a separate slice.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -14,6 +13,7 @@ import {
 import { arch, release, version as osVersion, tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { npmCommand } from "../../packaging/npm.mjs";
+import { sha256 as hash, writeEvidence } from "./proof-support.mjs";
 
 assert.equal(
   process.platform,
@@ -43,7 +43,6 @@ assert.ok(
   existsSync(tarball) && statSync(tarball).isFile(),
   `missing package archive: ${tarball}`,
 );
-const hash = (value) => createHash("sha256").update(value).digest("hex");
 const tarballBytes = readFileSync(tarball);
 const tarballSha256 = hash(tarballBytes);
 if (process.env.SESHAT_TARBALL_SHA256)
@@ -310,6 +309,6 @@ const result = {
   checks,
 };
 const resultPath = process.env.SESHAT_PROOF_OUTPUT ?? join(work, "result.json");
-json(join(work, "result.json"), result);
-if (process.env.SESHAT_PROOF_OUTPUT) json(resultPath, result);
+writeEvidence(join(work, "result.json"), result);
+if (process.env.SESHAT_PROOF_OUTPUT) writeEvidence(resultPath, result);
 console.log(`Windows package install passed. Results: ${resultPath}`);
