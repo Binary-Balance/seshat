@@ -23,6 +23,9 @@ on:
       - benchmarks/proofs/release-local-archive-stager.test.mjs
       - benchmarks/proofs/proof-support.mjs
       - benchmarks/proofs/process.mjs
+      - benchmarks/proofs/repeat-proof.mjs
+      - packaging/metadata.mjs
+      - packaging/musl.mjs
       - packaging/npm.mjs
       - packaging/targets.mjs
       - packaging/toolchain.mjs
