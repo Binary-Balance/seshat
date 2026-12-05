@@ -9,6 +9,7 @@ on:
       - rust-toolchain.toml
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock
+      - crates/seshat/clippy.toml
       - crates/seshat/src/**
       - crates/seshat/adapters/**
       - crates/seshat/tests/**

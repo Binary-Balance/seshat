@@ -224,6 +224,8 @@ fn native_console_helper() {
         if let Some(expected) = expected {
             assert_eq!(output.status.code(), Some(1), "{name}: {stderr}");
             assert!(stderr.contains(expected), "{name}: {stderr}");
+            // Closing the job on exit would hide a failed cleanup from the checks below.
+            assert!(!stderr.contains("cleanup"), "{name}: {stderr}");
         } else {
             assert!(output.status.success(), "{name}: {stderr}");
             assert!(

@@ -207,25 +207,24 @@ function observeCoverage(globalObject, sourcePaths, onLateChange) {
 
   const getter = () => rootProxy;
   const setter = (value) => install(value);
-  const initial = Object.getOwnPropertyDescriptor(globalObject, "__coverage__");
-  if (initial) complete = false; // Observation must begin before the first instrumented import.
+  // Observation must begin before the first instrumented import.
+  if (Object.getOwnPropertyDescriptor(globalObject, "__coverage__"))
+    return {
+      start() {},
+      finish() {
+        return { complete: false, sources: [] };
+      },
+    };
   try {
-    if (initial)
-      return {
-        start() {},
-        finish() {
-          return { complete: false, sources: [] };
-        },
-      };
     Object.defineProperty(globalObject, "__coverage__", {
       configurable: true,
-      enumerable: initial?.enumerable ?? true,
+      enumerable: true,
       get: getter,
       set: setter,
     });
     // Istanbul retains the RHS of `global.__coverage__ = {}` on its first import.
     // Publish the observed empty root first so that import also receives the proxy.
-    if (!initial) install({});
+    install({});
   } catch {
     complete = false;
   }

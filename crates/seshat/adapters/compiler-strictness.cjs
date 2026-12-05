@@ -19,7 +19,19 @@ let result = {
   enabledBypassOptions: null,
   error: null,
 };
-try {
+
+function isInside(directory, filename) {
+  const relative = path.relative(directory, path.resolve(filename));
+  return (
+    relative !== ".." &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
+// Records the compiler and its effective strictness options in result as it
+// goes, so a failure leaves what was learnt before it.
+function readStrictness() {
   const script = fs.realpathSync(path.resolve(context.compiler));
   const packageRoot = path.dirname(path.dirname(script));
   const packageJson = JSON.parse(
@@ -38,14 +50,7 @@ try {
     );
   }
   const diagnostics = [];
-  const captured = (filename) => {
-    const relative = path.relative(context.root, path.resolve(filename));
-    return (
-      relative !== ".." &&
-      !relative.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relative)
-    );
-  };
+  const captured = (filename) => isInside(context.root, filename);
   const fileExists = (filename) =>
     captured(filename) && ts.sys.fileExists(filename);
   const readFile = (filename) =>
@@ -167,6 +172,177 @@ try {
     (name) => effective[name] === true,
   );
   result.state = "known";
+  return { ts, packageRoot, options, fileNames, projectReferences };
+}
+
+// Each captured source's expressions that TypeScript types as any.
+function inferredAnySources({
+  ts,
+  packageRoot,
+  options,
+  fileNames,
+  projectReferences,
+}) {
+  const major = Number(ts.versionMajorMinor.split(".")[0]);
+  if (major < 5 || major >= 7 || typeof ts.isExpressionNode !== "function") {
+    throw new Error("inferred any reporting supports TypeScript >=5.0 <7.0");
+  }
+  if (options.noCheck)
+    throw new Error("inferred any reporting requires noCheck to be disabled");
+  const host = ts.createCompilerHost(options);
+  const readable = (filename) =>
+    isInside(context.root, filename) || isInside(packageRoot, filename);
+  host.readFile = (filename) =>
+    readable(filename) ? ts.sys.readFile(filename) : undefined;
+  host.fileExists = (filename) =>
+    readable(filename) && ts.sys.fileExists(filename);
+  host.getSourceFile = (filename, languageVersion, onError) => {
+    const text = host.readFile(filename);
+    if (text === undefined) {
+      onError?.(`cannot read captured compiler input ${filename}`);
+      return undefined;
+    }
+    return ts.createSourceFile(filename, text, languageVersion, true);
+  };
+  const program = ts.createProgram({
+    rootNames: fileNames,
+    options,
+    projectReferences,
+    host,
+  });
+  const errors = ts
+    .getPreEmitDiagnostics(program)
+    .filter(
+      (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
+    );
+  if (errors.length)
+    throw new Error(
+      errors
+        .map((diagnostic) =>
+          ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
+        )
+        .join("\n"),
+    );
+  // tsc would repeat this check. Only stand in for it under noEmit, where tsc writes no
+  // JavaScript or declarations that tests might load.
+  if (options.noEmit === true) result.typecheck = "passed";
+  const checker = program.getTypeChecker();
+  return context.sources.map((filename) => {
+    const source = program.getSourceFile(path.resolve(context.root, filename));
+    if (!source || source.isDeclarationFile)
+      return { path: filename, state: "not-in-program", locations: null };
+    const original = fs.readFileSync(source.fileName, "utf8");
+    const strippedBom =
+      original.startsWith("\uFEFF") && original.slice(1) === source.text;
+    if (original !== source.text && !strippedBom)
+      throw new Error(
+        `compiler source differs from captured UTF-8 in ${filename}`,
+      );
+    const locations = [];
+    const visit = (node) => {
+      if (
+        node.modifiers?.some(
+          (modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword,
+        ) ||
+        (ts.isImportEqualsDeclaration(node) && node.isTypeOnly)
+      )
+        return;
+      if (ts.isExpressionWithTypeArguments(node)) {
+        const classBase =
+          ts.isHeritageClause(node.parent) &&
+          node.parent.token === ts.SyntaxKind.ExtendsKeyword &&
+          ts.isClassLike(node.parent.parent);
+        if (classBase || ts.isExpressionNode(node)) visit(node.expression);
+        return;
+      }
+      if (
+        ts.isTypeNode(node) ||
+        ts.isJsxClosingElement(node) ||
+        node.kind === ts.SyntaxKind.JsxNamespacedName
+      )
+        return;
+      if (
+        ts.isIdentifier(node) &&
+        node.parent?.tagName === node &&
+        /^[a-z]|-/.test(node.text)
+      )
+        return;
+      const wrapper =
+        ts.isParenthesizedExpression(node) ||
+        ts.isAsExpression(node) ||
+        ts.isTypeAssertionExpression(node) ||
+        ts.isNonNullExpression(node) ||
+        ts.isSatisfiesExpression(node);
+      const propertyName =
+        node.parent &&
+        ts.isPropertyAccessExpression(node.parent) &&
+        node.parent.name === node;
+      const shorthand =
+        node.parent &&
+        ts.isShorthandPropertyAssignment(node.parent) &&
+        node.parent.name === node;
+      let importAlias = false;
+      if (
+        (ts.isQualifiedName(node) || ts.isIdentifier(node)) &&
+        ts.isImportEqualsDeclaration(node.parent) &&
+        node.parent.moduleReference === node
+      ) {
+        const resolver = checker.getEmitResolver();
+        // Match TypeScript's alias elision, including unused aliases in scripts.
+        const retained = options.preserveValueImports
+          ? resolver.isValueAliasDeclaration(node.parent)
+          : resolver.isReferencedAliasDeclaration(node.parent);
+        importAlias =
+          options.verbatimModuleSyntax ||
+          retained ||
+          (!ts.isExternalModule(source) &&
+            resolver.isTopLevelValueImportEqualsWithEntityName(node.parent));
+      }
+      if (
+        !wrapper &&
+        !propertyName &&
+        (ts.isExpressionNode(node) || shorthand || importAlias)
+      ) {
+        const type = checker.getTypeAtLocation(node);
+        if (type.flags & ts.TypeFlags.Any) {
+          // TypeScript also uses Any for suppressed errors and unresolved types.
+          if (type.intrinsicName !== "any")
+            throw new Error(
+              `unresolved any type in ${filename} at ${node.getStart(source)}: ${node.getText(source).slice(0, 100)}`,
+            );
+          locations.push({ start: node.getStart(source), end: node.end });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    // Convert only recorded boundaries in one pass, avoiding quadratic UTF-8 prefix scans.
+    const boundaries = [
+      ...new Set(
+        locations.flatMap((location) => [location.start, location.end]),
+      ),
+    ].sort((a, b) => a - b);
+    const bytes = new Map();
+    let previous = 0;
+    let offset = strippedBom ? 3 : 0;
+    for (const boundary of boundaries) {
+      offset += Buffer.byteLength(source.text.slice(previous, boundary));
+      bytes.set(boundary, offset);
+      previous = boundary;
+    }
+    return {
+      path: filename,
+      state: "known",
+      locations: locations.map((location) => ({
+        start: bytes.get(location.start),
+        end: bytes.get(location.end),
+      })),
+    };
+  });
+}
+
+try {
+  const compiler = readStrictness();
   if (context.sources) {
     const started = performance.now();
     result.inferredAny = {
@@ -176,183 +352,7 @@ try {
       ms: null,
     };
     try {
-      const major = Number(ts.versionMajorMinor.split(".")[0]);
-      if (
-        major < 5 ||
-        major >= 7 ||
-        typeof ts.isExpressionNode !== "function"
-      ) {
-        throw new Error(
-          "inferred any reporting supports TypeScript >=5.0 <7.0",
-        );
-      }
-      if (options.noCheck)
-        throw new Error(
-          "inferred any reporting requires noCheck to be disabled",
-        );
-      const host = ts.createCompilerHost(options);
-      const compilerFile = (filename) => {
-        const relative = path.relative(packageRoot, path.resolve(filename));
-        return (
-          relative !== ".." &&
-          !relative.startsWith(`..${path.sep}`) &&
-          !path.isAbsolute(relative)
-        );
-      };
-      host.readFile = (filename) =>
-        captured(filename) || compilerFile(filename)
-          ? ts.sys.readFile(filename)
-          : undefined;
-      host.fileExists = (filename) =>
-        (captured(filename) || compilerFile(filename)) &&
-        ts.sys.fileExists(filename);
-      host.getSourceFile = (filename, languageVersion, onError) => {
-        const text = host.readFile(filename);
-        if (text === undefined) {
-          onError?.(`cannot read captured compiler input ${filename}`);
-          return undefined;
-        }
-        return ts.createSourceFile(filename, text, languageVersion, true);
-      };
-      const program = ts.createProgram({
-        rootNames: fileNames,
-        options,
-        projectReferences,
-        host,
-      });
-      const errors = ts
-        .getPreEmitDiagnostics(program)
-        .filter(
-          (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
-        );
-      if (errors.length)
-        throw new Error(
-          errors
-            .map((diagnostic) =>
-              ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"),
-            )
-            .join("\n"),
-        );
-      // tsc would repeat this check. Only stand in for it under noEmit, where tsc writes no
-      // JavaScript or declarations that tests might load.
-      if (options.noEmit === true) result.typecheck = "passed";
-      const checker = program.getTypeChecker();
-      const sources = context.sources.map((filename) => {
-        const source = program.getSourceFile(
-          path.resolve(context.root, filename),
-        );
-        if (!source || source.isDeclarationFile)
-          return { path: filename, state: "not-in-program", locations: null };
-        const original = fs.readFileSync(source.fileName, "utf8");
-        const strippedBom =
-          original.startsWith("\uFEFF") && original.slice(1) === source.text;
-        if (original !== source.text && !strippedBom)
-          throw new Error(
-            `compiler source differs from captured UTF-8 in ${filename}`,
-          );
-        const locations = [];
-        const visit = (node) => {
-          if (
-            node.modifiers?.some(
-              (modifier) => modifier.kind === ts.SyntaxKind.DeclareKeyword,
-            ) ||
-            (ts.isImportEqualsDeclaration(node) && node.isTypeOnly)
-          )
-            return;
-          if (ts.isExpressionWithTypeArguments(node)) {
-            const classBase =
-              ts.isHeritageClause(node.parent) &&
-              node.parent.token === ts.SyntaxKind.ExtendsKeyword &&
-              ts.isClassLike(node.parent.parent);
-            if (classBase || ts.isExpressionNode(node)) visit(node.expression);
-            return;
-          }
-          if (
-            ts.isTypeNode(node) ||
-            ts.isJsxClosingElement(node) ||
-            node.kind === ts.SyntaxKind.JsxNamespacedName
-          )
-            return;
-          if (
-            ts.isIdentifier(node) &&
-            node.parent?.tagName === node &&
-            /^[a-z]|-/.test(node.text)
-          )
-            return;
-          const wrapper =
-            ts.isParenthesizedExpression(node) ||
-            ts.isAsExpression(node) ||
-            ts.isTypeAssertionExpression(node) ||
-            ts.isNonNullExpression(node) ||
-            ts.isSatisfiesExpression(node);
-          const propertyName =
-            node.parent &&
-            ts.isPropertyAccessExpression(node.parent) &&
-            node.parent.name === node;
-          const shorthand =
-            node.parent &&
-            ts.isShorthandPropertyAssignment(node.parent) &&
-            node.parent.name === node;
-          let importAlias = false;
-          if (
-            (ts.isQualifiedName(node) || ts.isIdentifier(node)) &&
-            ts.isImportEqualsDeclaration(node.parent) &&
-            node.parent.moduleReference === node
-          ) {
-            const resolver = checker.getEmitResolver();
-            // Match TypeScript's alias elision, including unused aliases in scripts.
-            const retained = options.preserveValueImports
-              ? resolver.isValueAliasDeclaration(node.parent)
-              : resolver.isReferencedAliasDeclaration(node.parent);
-            importAlias =
-              options.verbatimModuleSyntax ||
-              retained ||
-              (!ts.isExternalModule(source) &&
-                resolver.isTopLevelValueImportEqualsWithEntityName(
-                  node.parent,
-                ));
-          }
-          if (
-            !wrapper &&
-            !propertyName &&
-            (ts.isExpressionNode(node) || shorthand || importAlias)
-          ) {
-            const type = checker.getTypeAtLocation(node);
-            if (type.flags & ts.TypeFlags.Any) {
-              // TypeScript also uses Any for suppressed errors and unresolved types.
-              if (type.intrinsicName !== "any")
-                throw new Error(
-                  `unresolved any type in ${filename} at ${node.getStart(source)}: ${node.getText(source).slice(0, 100)}`,
-                );
-              locations.push({ start: node.getStart(source), end: node.end });
-            }
-          }
-          ts.forEachChild(node, visit);
-        };
-        visit(source);
-        // Convert only recorded boundaries in one pass, avoiding quadratic UTF-8 prefix scans.
-        const boundaries = [
-          ...new Set(
-            locations.flatMap((location) => [location.start, location.end]),
-          ),
-        ].sort((a, b) => a - b);
-        const bytes = new Map();
-        let previous = 0;
-        let offset = strippedBom ? 3 : 0;
-        for (const boundary of boundaries) {
-          offset += Buffer.byteLength(source.text.slice(previous, boundary));
-          bytes.set(boundary, offset);
-          previous = boundary;
-        }
-        return {
-          path: filename,
-          state: "known",
-          locations: locations.map((location) => ({
-            start: bytes.get(location.start),
-            end: bytes.get(location.end),
-          })),
-        };
-      });
+      const sources = inferredAnySources(compiler);
       result.inferredAny = { state: "known", sources, error: null, ms: null };
     } catch (error) {
       result.inferredAny.error = diagnosticText(error);

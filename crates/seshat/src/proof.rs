@@ -55,15 +55,11 @@ fn run(args: &[String]) -> Result<Proof, String> {
             return Err("expected execute <manifest> <replace|switch>".into());
         }
         execution::install_cancellation()?;
-        let config = serde_json::from_str(
-            &fs::read_to_string(args.get(1).ok_or("manifest missing")?)
-                .map_err(|e| e.to_string())?,
-        )
-        .map_err(|e| e.to_string())?;
+        let config =
+            serde_json::from_str(&fs::read_to_string(&args[1]).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
         return session::Session::capture(config)?
-            .execute(session::Strategy::parse(
-                args.get(2).ok_or("strategy missing")?,
-            )?)
+            .execute(session::Strategy::parse(&args[2])?)
             .map(Proof::Report);
     }
     let path = args.get(1).ok_or("source missing")?;

@@ -420,46 +420,47 @@ mod tests {
         AssessmentMode, CapturedProject, comparable_path, tests::Fixture,
     };
 
-    #[test]
-    fn history_ranking_uses_the_repository_without_changing_the_assessment() {
-        fn git(root: &Path, args: &[&str]) -> String {
-            #[cfg(windows)]
-            let _lock = crate::execution::platform::test_spawn_lock()
-                .lock()
-                .unwrap();
-            let mut command = Command::new("git");
-            // Keep writes inside this fixture even when tests are run by a Git hook.
-            command.env_clear();
-            for key in ["PATH", "SystemRoot", "WINDIR", "TMP", "TEMP", "TMPDIR"] {
-                if let Some(value) = std::env::var_os(key) {
-                    command.env(key, value);
-                }
+    fn git(root: &Path, args: &[&str]) -> String {
+        #[cfg(windows)]
+        let _lock = crate::execution::platform::test_spawn_lock()
+            .lock()
+            .unwrap();
+        let mut command = Command::new("git");
+        // Keep writes inside this fixture even when tests are run by a Git hook.
+        command.env_clear();
+        for key in ["PATH", "SystemRoot", "WINDIR", "TMP", "TEMP", "TMPDIR"] {
+            if let Some(value) = std::env::var_os(key) {
+                command.env(key, value);
             }
-            let output = command
-                .env("GIT_CONFIG_NOSYSTEM", "1")
-                .env(
-                    "GIT_CONFIG_GLOBAL",
-                    comparable_path(&root.join("unused-git-config")),
-                )
-                .env("GIT_ALLOW_PROTOCOL", "file")
-                .args([
-                    "-c",
-                    "user.name=Seshat fixture",
-                    "-c",
-                    "user.email=fixture@example.invalid",
-                    "-c",
-                    "commit.gpgSign=false",
-                    "-c",
-                    "core.hooksPath=unused-hooks",
-                ])
-                .args(args)
-                .current_dir(comparable_path(root))
-                .output()
-                .unwrap();
-            assert!(output.status.success(), "{args:?}: {:?}", output.stderr);
-            String::from_utf8(output.stdout).unwrap().trim().into()
         }
+        let output = command
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env(
+                "GIT_CONFIG_GLOBAL",
+                comparable_path(&root.join("unused-git-config")),
+            )
+            .env("GIT_ALLOW_PROTOCOL", "file")
+            .args([
+                "-c",
+                "user.name=Seshat fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgSign=false",
+                "-c",
+                "core.hooksPath=unused-hooks",
+            ])
+            .args(args)
+            .current_dir(comparable_path(root))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {:?}", output.stderr);
+        String::from_utf8(output.stdout).unwrap().trim().into()
+    }
 
+    /// A project in a new Git repository with no commits, with
+    /// `historyRanking` enabled in the returned config.
+    fn repository_fixture() -> (Fixture, Value) {
         let mut fixture = Fixture::new();
         fixture.config["setups"][0]["test"] = json!([
             "node",
@@ -475,36 +476,33 @@ mod tests {
         fs::remove_file(fixture.project.join(".git/config")).unwrap();
         fs::remove_dir(fixture.project.join(".git")).unwrap();
         git(repository, &["init", "--initial-branch=main"]);
-        let config_path = fixture.project.join("seshat.json");
-        let assess = |config: &Value| {
-            fs::write(&config_path, serde_json::to_vec(config).unwrap()).unwrap();
-            let mut project = CapturedProject::capture(
-                &config_path,
-                &fixture.scratch,
-                Some(AssessmentMode::Crap),
-            )
-            .unwrap();
-            let ranking = project.take_history_ranking();
-            let mut result = project
-                .assess_with_strategy(AssessmentMode::Crap, false, false)
-                .unwrap();
-            if let Some(ranking) = ranking {
-                result.rank(ranking);
-            }
-            result.json()
-        };
-        let baseline = assess(&fixture.config);
-        assert_eq!(baseline["complete"], true, "{baseline}");
-        assert!(baseline.get("historyRanking").is_none());
         let mut config = fixture.config.clone();
         config["historyRanking"] = json!({});
-        let skipped = assess(&config);
-        assert_eq!(skipped["historyRanking"]["state"], "skipped");
-        assert_eq!(skipped["historyRanking"]["commitWindow"], 100);
-        for key in ["complete", "jobsAttempted", "sources"] {
-            assert_eq!(skipped[key], baseline[key]);
-        }
+        (fixture, config)
+    }
 
+    fn assess(fixture: &Fixture, config: &Value) -> Value {
+        let config_path = fixture.project.join("seshat.json");
+        fs::write(&config_path, serde_json::to_vec(config).unwrap()).unwrap();
+        let mut project =
+            CapturedProject::capture(&config_path, &fixture.scratch, Some(AssessmentMode::Crap))
+                .unwrap();
+        let ranking = project.take_history_ranking();
+        let mut result = project
+            .assess_with_strategy(AssessmentMode::Crap, false, false)
+            .unwrap();
+        if let Some(ranking) = ranking {
+            result.rank(ranking);
+        }
+        result.json()
+    }
+
+    /// Commits a history whose first-parent chain has three commits:
+    /// calc.ts changes in two, render.tsx in one (renamed on a merged
+    /// topic branch) and index.ts in none. Returns the head and topic
+    /// commits. Also configures a missing diff.orderFile, which every
+    /// later lookup must ignore.
+    fn commit_history(repository: &Path) -> (String, String) {
         let calc = "project/src/calc.ts";
         let render = "project/src/nested/render.tsx";
         fs::rename(repository.join(render), repository.join("draft.tsx")).unwrap();
@@ -527,10 +525,35 @@ mod tests {
             repository,
             &["config", "diff.orderFile", "missing-order-file"],
         );
+        (head, topic)
+    }
+
+    #[test]
+    fn history_ranking_is_skipped_without_changing_the_assessment() {
+        let (fixture, config) = repository_fixture();
+        let baseline = assess(&fixture, &fixture.config);
+        assert_eq!(baseline["complete"], true, "{baseline}");
+        assert!(baseline.get("historyRanking").is_none());
+        let skipped = assess(&fixture, &config);
+        assert_eq!(skipped["historyRanking"]["state"], "skipped");
+        assert_eq!(skipped["historyRanking"]["commitWindow"], 100);
+        for key in ["complete", "jobsAttempted", "sources"] {
+            assert_eq!(skipped[key], baseline[key]);
+        }
+        fixture.assert_clean();
+    }
+
+    #[test]
+    fn history_ranking_orders_sources_without_changing_their_results() {
+        let (fixture, config) = repository_fixture();
+        let baseline = assess(&fixture, &fixture.config);
+        assert_eq!(baseline["complete"], true, "{baseline}");
+        let repository = &fixture._directory.0;
+        let (head, _) = commit_history(repository);
         let grafts = repository.join(".git/info/grafts");
         fs::write(&grafts, format!("{head}\n")).unwrap();
 
-        let ranked = assess(&config);
+        let ranked = assess(&fixture, &config);
         assert_eq!(
             ranked["historyRanking"],
             json!({"state":"ranked","commitWindow":100,"commit":head,"commitsExamined":3})
@@ -550,19 +573,35 @@ mod tests {
         for key in ["complete", "jobsAttempted"] {
             assert_eq!(ranked[key], baseline[key]);
         }
-        assert_eq!(assess(&config)["sources"], ranked["sources"]);
-        fs::remove_file(grafts).unwrap();
+        assert_eq!(assess(&fixture, &config)["sources"], ranked["sources"]);
+        fixture.assert_clean();
+    }
+
+    #[test]
+    fn history_ranking_follows_first_parents_past_a_shallow_merged_side() {
+        let (fixture, config) = repository_fixture();
+        let repository = &fixture._directory.0;
+        let (_, topic) = commit_history(repository);
+        let ranked = assess(&fixture, &config);
+        assert_eq!(ranked["historyRanking"]["state"], "ranked", "{ranked}");
 
         // Only the merged side is shallow, so the first-parent chain can reach its root.
         let shallow_marker = repository.join(".git/shallow");
         fs::write(&shallow_marker, format!("{topic}\n")).unwrap();
-        let side_shallow = assess(&config);
+        let side_shallow = assess(&fixture, &config);
         assert_eq!(side_shallow["historyRanking"], ranked["historyRanking"]);
         assert_eq!(side_shallow["sources"], ranked["sources"]);
-        fs::remove_file(shallow_marker).unwrap();
+        fixture.assert_clean();
+    }
 
+    #[test]
+    fn history_ranking_examines_only_its_commit_window() {
+        let (fixture, mut config) = repository_fixture();
+        let baseline = assess(&fixture, &fixture.config);
+        assert_eq!(baseline["complete"], true, "{baseline}");
+        commit_history(&fixture._directory.0);
         config["historyRanking"]["commitWindow"] = json!(1);
-        let tied = assess(&config);
+        let tied = assess(&fixture, &config);
         assert_eq!(
             tied["historyRanking"]["commitsExamined"], 1,
             "{}",
@@ -577,7 +616,14 @@ mod tests {
             assert_eq!(actual["path"], expected["path"]);
             assert_eq!(actual["changedCommits"], 0);
         }
+        fixture.assert_clean();
+    }
 
+    #[test]
+    fn history_lookup_uses_a_shallow_boundary_tree_as_a_parent() {
+        let (fixture, _) = repository_fixture();
+        let repository = &fixture._directory.0;
+        commit_history(repository);
         // A shallow boundary's own diff is unavailable, but its tree can serve as a parent.
         git(
             repository,
@@ -590,29 +636,36 @@ mod tests {
             let ranking = settings.read(&shallow_project, &sources);
             assert_eq!(ranking.json()["state"], state);
         }
+    }
 
+    #[test]
+    fn history_counts_changes_under_the_sources_own_spelling() {
+        let (fixture, _) = repository_fixture();
         let alias = "SRC/calc.ts";
-        if fixture.project.join(alias).is_file() {
-            let directory = fixture.project.join("src");
-            let intermediate = fixture.project.join("rename-in-progress");
-            let settings: Config = serde_json::from_value(json!({})).unwrap();
-            let verify_path = |project: &Path, source: &str| {
-                let ranking = settings.read(project, &[(PathBuf::from(source), String::new())]);
-                // Counted under the source's own path, however Git spells it.
-                assert_eq!(ranking.changes().unwrap().get(source), Some(&2));
-            };
-            verify_path(&fixture.project, alias);
-            fs::rename(&directory, &intermediate).unwrap();
-            fs::rename(&intermediate, fixture.project.join("SRC")).unwrap();
-            verify_path(&fixture.project, "src/calc.ts");
-            verify_path(&fixture.project, alias);
-
-            let temporary = repository.join("project-rename-in-progress");
-            let renamed = repository.join("PROJECT");
-            fs::rename(&fixture.project, &temporary).unwrap();
-            fs::rename(&temporary, &renamed).unwrap();
-            verify_path(&renamed, alias);
+        // Only a case-insensitive file system can spell the source this way.
+        if !fixture.project.join(alias).is_file() {
+            return;
         }
-        fixture.assert_clean();
+        let repository = &fixture._directory.0;
+        commit_history(repository);
+        let directory = fixture.project.join("src");
+        let intermediate = fixture.project.join("rename-in-progress");
+        let settings: Config = serde_json::from_value(json!({})).unwrap();
+        let verify_path = |project: &Path, source: &str| {
+            let ranking = settings.read(project, &[(PathBuf::from(source), String::new())]);
+            // Counted under the source's own path, however Git spells it.
+            assert_eq!(ranking.changes().unwrap().get(source), Some(&2));
+        };
+        verify_path(&fixture.project, alias);
+        fs::rename(&directory, &intermediate).unwrap();
+        fs::rename(&intermediate, fixture.project.join("SRC")).unwrap();
+        verify_path(&fixture.project, "src/calc.ts");
+        verify_path(&fixture.project, alias);
+
+        let temporary = repository.join("project-rename-in-progress");
+        let renamed = repository.join("PROJECT");
+        fs::rename(&fixture.project, &temporary).unwrap();
+        fs::rename(&temporary, &renamed).unwrap();
+        verify_path(&renamed, alias);
     }
 }

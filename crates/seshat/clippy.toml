@@ -1,0 +1,3 @@
+# The longest production function's length, so none can grow longer. Lower it
+# as long functions are split. Tests are held to it too.
+too-many-lines-threshold = 201

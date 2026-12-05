@@ -56,7 +56,7 @@ pub(crate) fn read_json_report(path: &Path) -> Result<Value, String> {
     serde_json::from_slice(&bytes).map_err(|e| format!("invalid report JSON: {e}"))
 }
 
-// ponytail: one CLI run per process; pass cancellation explicitly if this becomes a library.
+// shortcut: one CLI run per process, pass cancellation explicitly if this becomes a library.
 static CANCEL_SIGNAL: OnceLock<Arc<AtomicUsize>> = OnceLock::new();
 
 /// `path` with forward slashes, once `project::validate_path` accepts it.
