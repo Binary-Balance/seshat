@@ -4,6 +4,7 @@ version = "0.20.0"
 edition = "2024"
 rust-version = "1.98.1"
 publish = false
+# `cargo run` keeps running the original proof command; the CLI needs `--bin seshat`.
 default-run = "seshat-proofs"
 license = "MIT"
 
@@ -26,8 +27,8 @@ oxc_ast = "=0.148.0"
 oxc_ast_visit = "=0.148.0"
 oxc_parser = "=0.148.0"
 oxc_span = "=0.148.0"
-serde_json = "1"
-serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.151"
+serde = { version = "=1.0.229", features = ["derive"] }
 glob = "=0.3.3"
 percent-encoding = "=2.3.2"
 
@@ -53,5 +54,7 @@ unused_must_use = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 
 [profile.release]
+# Off since two ThinLTO package builds of one source differed, though ThinLTO
+# was not proven the cause (docs/linux-x64-package.md).
 lto = "off"
 strip = "symbols"
