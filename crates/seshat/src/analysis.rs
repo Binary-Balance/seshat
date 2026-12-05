@@ -251,7 +251,7 @@ pub fn supports_line_positions(source: &str) -> bool {
 
 impl Analysis {
     pub fn owner(&self, byte: u32) -> Option<usize> {
-        // ponytail: linear interval search for the bounded fixture; index intervals for large corpora.
+        // shortcut: linear interval search per lookup, index the intervals for large corpora.
         self.scopes
             .iter()
             .enumerate()

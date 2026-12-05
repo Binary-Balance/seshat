@@ -423,7 +423,7 @@ fn environment(command: &Command) -> io::Result<Vec<u16>> {
                 "invalid environment variable name",
             ));
         }
-        // ponytail: linear edits suit the small runner environment; use a key map if this grows.
+        // shortcut: linear edits of the small runner environment, use a key map if it grows.
         values.retain(|(old, _)| compare_keys(old, key) != Ordering::Equal);
         if let Some(value) = value {
             values.push((key.to_vec(), value.to_os_string()));
