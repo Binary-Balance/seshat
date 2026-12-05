@@ -18,9 +18,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod diagnostics;
 #[cfg(test)]
 mod examples;
-mod diagnostics;
 mod guards;
 mod jobs;
 mod mutation;
