@@ -23,7 +23,7 @@ pub(crate) use receipts::SUPPORTED_VERSIONS;
 pub use rows::{Check, SetupCheck, SetupSelection, SetupTimings, SourceAttribution};
 
 use super::{
-    AssessmentMode, CapturedProject, history, path_key, regular_path, selection, stable_path,
+    AssessmentMode, CapturedProject, Setup, history, path_key, regular_path, selection, stable_path,
 };
 use crate::analysis::Analysis;
 use crate::assessment::{PseudoTest, TestState};
@@ -315,47 +315,9 @@ impl CapturedProject {
                 complete = false;
                 break;
             }
-            let collect =
-                || -> Result<(CommandEvidence, Value), String> {
-                    let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd))
-                        .map_err(|e| e.to_string())?;
-                    let path = cwd.join(&setup.coverage.report);
-                    regular_path(&self.directory.0, &path, true)?;
-                    if self.sources.iter().any(|(source, _)| {
-                        path_key(&self.directory.0.join(source)) == path_key(&path)
-                    }) {
-                        return Err("coverage report destination is assessment source".into());
-                    }
-                    // Only discard the configured output inside our copy, never in the checkout.
-                    if path.exists() {
-                        fs::remove_file(&path).map_err(|e| e.to_string())?;
-                    }
-                    let id = format!(
-                        "{}-{index}-coverage",
-                        evidence.file_name().unwrap().to_str().unwrap()
-                    );
-                    let mut result = self.run_job(
-                        setup,
-                        &setup.coverage.command,
-                        evidence,
-                        &id,
-                        JobKind::Coverage(&path),
-                    )?;
-                    if result.state != TestState::Passed {
-                        return Ok((result, Value::Null));
-                    }
-                    match validate_coverage_report(&self.directory.0, &path) {
-                        Ok(report) => Ok((result, report)),
-                        Err(error) => {
-                            result.state = TestState::ExecutionError;
-                            result.details["coverageError"] = json!(error);
-                            Ok((result, Value::Null))
-                        }
-                    }
-                };
             progress.phase(format_args!("coverage {:?}", setup.name));
             let phase_started = Instant::now();
-            let coverage = match collect() {
+            let coverage = match self.collect_coverage(setup, index, evidence) {
                 Ok((result, report)) => {
                     complete = result.state == TestState::Passed;
                     if complete && mutate {
@@ -396,6 +358,52 @@ impl CapturedProject {
             inferred_sources,
             jobs: commands_run,
             complete,
+        }
+    }
+
+    // Runs the setup's coverage command into a fresh report inside the copy,
+    // then validates that report.
+    fn collect_coverage(
+        &self,
+        setup: &Setup,
+        index: usize,
+        evidence: &Path,
+    ) -> Result<(CommandEvidence, Value), String> {
+        let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd)).map_err(|e| e.to_string())?;
+        let path = cwd.join(&setup.coverage.report);
+        regular_path(&self.directory.0, &path, true)?;
+        if self
+            .sources
+            .iter()
+            .any(|(source, _)| path_key(&self.directory.0.join(source)) == path_key(&path))
+        {
+            return Err("coverage report destination is assessment source".into());
+        }
+        // Only discard the configured output inside our copy, never in the checkout.
+        if path.exists() {
+            fs::remove_file(&path).map_err(|e| e.to_string())?;
+        }
+        let id = format!(
+            "{}-{index}-coverage",
+            evidence.file_name().unwrap().to_str().unwrap()
+        );
+        let mut result = self.run_job(
+            setup,
+            &setup.coverage.command,
+            evidence,
+            &id,
+            JobKind::Coverage(&path),
+        )?;
+        if result.state != TestState::Passed {
+            return Ok((result, Value::Null));
+        }
+        match validate_coverage_report(&self.directory.0, &path) {
+            Ok(report) => Ok((result, report)),
+            Err(error) => {
+                result.state = TestState::ExecutionError;
+                result.details["coverageError"] = json!(error);
+                Ok((result, Value::Null))
+            }
         }
     }
 
