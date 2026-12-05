@@ -1,3 +1,4 @@
+use super::super::tests::{capture_calc, write_receipt};
 use super::*;
 use crate::execution::project::{AssessmentMode, create_link, tests::Fixture};
 use std::path::PathBuf;
@@ -234,18 +235,25 @@ fn jobs_use_fresh_temporary_directories_and_remove_them() {
             true,
         ),
     ] {
-        let args = vec!["node".into(), "-e".into(), r#"
+        let args = vec![
+            "node".into(),
+            "-e".into(),
+            format!(
+                r#"
                 const fs = require('fs'), os = require('os'), path = require('path');
                 const tmp = os.tmpdir();
                 fs.writeFileSync(process.argv[1], tmp);
                 if (![process.env.TMPDIR, process.env.TEMP, process.env.TMP].every(p => p === tmp)) throw Error('temp variables differ');
                 if (path.dirname(tmp) !== process.cwd()) throw Error('temp directory outside copy');
                 fs.writeFileSync(path.join(tmp, 'leftover'), 'job artifact');
-                fs.writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-                    executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node,
-                    complete:true, passed:1, failed:0, errors:0}));
-                if (process.argv[2] === 'hang') setInterval(() => {}, 1000);
-            "#.into(), record.to_string_lossy().into_owned(), if hang { "hang" } else { "exit" }.into()];
+                {}
+                if (process.argv[2] === 'hang') setInterval(() => {{}}, 1000);
+            "#,
+                write_receipt("false")
+            ),
+            record.to_string_lossy().into_owned(),
+            if hang { "hang" } else { "exit" }.into(),
+        ];
         let result = captured
             .run_job(&captured.config.setups[0], &args, &evidence.0, id, kind)
             .unwrap();
@@ -284,15 +292,15 @@ fn a_job_past_its_deadline_is_timed_out_despite_a_pipe_error() {
     let args = vec![
         "node".into(),
         "-e".into(),
-        r#"
-            require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-                executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node,
-                complete:true, passed:1, failed:0, errors:0}));
-            require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'],
-                {detached:true, stdio:'inherit'});
-            setInterval(() => {}, 1000);
-        "#
-        .into(),
+        format!(
+            r#"
+            {}
+            require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {{}}, 6000)'],
+                {{detached:true, stdio:'inherit'}});
+            setInterval(() => {{}}, 1000);
+        "#,
+            write_receipt("false")
+        ),
     ];
     let result = captured
         .run_job(
@@ -399,21 +407,25 @@ fn temporary_cleanup_errors_prevent_counting_deadlines() {
 #[test]
 fn completed_jobs_release_artifacts_and_workers_follow_the_plan() {
     let fixture = Fixture::new();
-    let mut captured = fixture.capture().unwrap();
-    captured
-        .sources
-        .retain(|(path, _)| path == Path::new("src/calc.ts"));
+    let mut captured = capture_calc(&fixture);
     captured.config.workers = usize::MAX;
     captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
-    captured.config.setups[0].test = vec!["node".into(), "-e".into(), r#"
+    captured.config.setups[0].test = vec![
+        "node".into(),
+        "-e".into(),
+        format!(
+            r#"
             const fs = require('fs'), path = require('path');
             const receipt = process.env.SESHAT_RECEIPT;
             const names = fs.readdirSync(path.dirname(receipt));
             if (names.filter(n => n.startsWith('node-load-')).length !== 2 || names.some(n => n.includes('.json.load-') || n.includes('.json.events-'))) throw Error('old job artifacts retained');
-            fs.writeFileSync(receipt + '.load-1.json', '{}');
-            fs.writeFileSync(receipt + '.events-fixture', '{}');
-            fs.writeFileSync(receipt, JSON.stringify({version:1, executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node, complete:true, passed:1, failed:0, errors:0}));
-        "#.into()];
+            fs.writeFileSync(receipt + '.load-1.json', '{{}}');
+            fs.writeFileSync(receipt + '.events-fixture', '{{}}');
+            {}
+        "#,
+            write_receipt("false")
+        ),
+    ];
     let evidence = captured.prepare_evidence().unwrap();
     for id in ["first", "second"] {
         let result = captured
@@ -439,10 +451,7 @@ fn completed_jobs_release_artifacts_and_workers_follow_the_plan() {
     fixture.assert_clean();
 
     // A generated invalid link fails worker preparation without disk exhaustion.
-    let mut captured = fixture.capture().unwrap();
-    captured
-        .sources
-        .retain(|(path, _)| path == Path::new("src/calc.ts"));
+    let mut captured = capture_calc(&fixture);
     captured.config = config;
     create_link("missing", captured.directory.0.join("generated-link")).unwrap();
     let report = captured.assess(AssessmentMode::Mutate, false).unwrap();

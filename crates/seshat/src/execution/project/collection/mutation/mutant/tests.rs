@@ -1,4 +1,5 @@
 use super::super::super::mutation_report::{Equivalence, MutantKind};
+use super::super::super::tests::{capture_calc, passing_test};
 use super::super::MutationKind;
 use super::*;
 use crate::execution::project::{
@@ -11,10 +12,7 @@ use std::fs;
 #[test]
 fn zero_coverage_setup_resolves_before_a_stop() {
     let fixture = Fixture::new();
-    let mut captured = fixture.capture().unwrap();
-    captured
-        .sources
-        .retain(|(path, _)| path == Path::new("src/calc.ts"));
+    let mut captured = capture_calc(&fixture);
     let mut second = captured.config.setups[0].clone();
     second.name = "second".into();
     captured.config.setups.push(second);
@@ -49,20 +47,8 @@ fn zero_coverage_setup_resolves_before_a_stop() {
 #[test]
 fn declared_zero_coverage_mutants_still_run_their_tests() {
     let fixture = Fixture::new();
-    let mut captured = fixture.capture().unwrap();
-    captured
-        .sources
-        .retain(|(path, _)| path == Path::new("src/calc.ts"));
-    captured.config.setups[0].test = vec![
-        "node".into(),
-        "-e".into(),
-        r#"
-            require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-                executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node,
-                complete:true, passed:1, failed:0, errors:0}));
-        "#
-        .into(),
-    ];
+    let mut captured = capture_calc(&fixture);
+    captured.config.setups[0].test = passing_test();
     captured.test_selection = vec![Ok(selection::SetupEvidence::unexecuted(1))];
     let facts = first_source_facts(&captured);
     let evidence = captured.prepare_evidence().unwrap();
