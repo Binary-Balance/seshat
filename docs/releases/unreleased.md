@@ -24,6 +24,12 @@ Changes since [Seshat 0.20.0](0.20.0.md).
   `invalid-file-identity`, never free text.
 - A malformed browser entry or compiler findings receipt yields `unknown`
   instead of a panic, and `mutation.error` keeps the first run error.
+- A compiler findings receipt with an unknown field, without `state` or
+  `unsupported`, or with a wrongly typed strictness or inferred-any summary
+  field is rejected as a whole:
+  compiler strictness and inferred any are `unknown` with an
+  `invalid compiler strictness receipt` error. Such a receipt was copied
+  into the report before. The bundled helper always writes a valid receipt.
 - The compiler findings helper now follows the cleanup rule of every other
   job. If its process exit cannot be confirmed, its output pipe stays open or
   its temporary files cannot be removed, no further job starts and the

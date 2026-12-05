@@ -699,20 +699,153 @@ struct MutationSchedule {
 
 /// What the compiler findings helper reported, and whether it could be cleaned up.
 struct CompilerFindings {
-    finding: Value,
+    finding: HelperFindings,
     /// The helper ran as a job and counts as one.
     attempted: bool,
     /// Its process or files may remain, so no later job may start.
     lifecycle_error: Option<String>,
 }
 
+/// Whether the compiler findings helper could report a finding.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum FindingState {
+    Known,
+    // Setup rows without findings exist only in tests; they show as unknown.
+    #[default]
+    Unknown,
+}
+
+impl FindingState {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Known => "known",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// The compiler's strictness settings from the helper's receipt, or the
+/// unknown form when the helper did not run or its receipt was unusable.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CompilerStrictness {
+    pub state: FindingState,
+    pub compiler_version: Option<String>,
+    pub config: Option<String>,
+    config_source: Option<String>,
+    options: Option<BTreeMap<String, Option<bool>>>,
+    pub disabled: Option<Vec<String>>,
+    pub unsupported: Vec<String>,
+    pub enabled_bypass_options: Option<Vec<String>>,
+    pub error: Option<String>,
+    /// The helper's job, once it ran.
+    #[serde(skip)]
+    job: Option<job::JobOutcome>,
+}
+
+impl CompilerStrictness {
+    pub fn unknown(error: &str) -> Self {
+        Self {
+            error: Some(error.into()),
+            ..Self::default()
+        }
+    }
+
+    fn json(&self) -> Value {
+        let mut value = json!({"state":self.state.label(),
+            "compilerVersion":self.compiler_version,"config":self.config,
+            "configSource":self.config_source,"options":self.options,
+            "disabled":self.disabled,"unsupported":self.unsupported,
+            "enabledBypassOptions":self.enabled_bypass_options,"error":self.error});
+        if let Some(job) = &self.job {
+            value["job"] = job.json();
+        }
+        value
+    }
+}
+
+/// The helper's inferred-any summary, without its per-source findings.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InferredAnySummary {
+    pub state: FindingState,
+    pub error: Option<String>,
+    /// As the helper wrote it, so the report repeats it exactly.
+    pub ms: Option<serde_json::Number>,
+}
+
+impl InferredAnySummary {
+    fn json(&self) -> Value {
+        json!({"state":self.state.label(),"error":self.error,"ms":self.ms})
+    }
+}
+
+/// One setup's findings from the compiler findings helper.
+struct HelperFindings {
+    strictness: CompilerStrictness,
+    inferred_any: InferredAnySummary,
+    /// Per-source inferred-any findings, checked when attributed. Null
+    /// unless the summary is known.
+    sources: Value,
+    /// The helper ran and passed every check the setup's typecheck would.
+    typechecked: bool,
+}
+
+impl HelperFindings {
+    fn unknown(error: &str) -> Self {
+        Self::without_inferred_any(CompilerStrictness::unknown(error), false)
+    }
+
+    fn without_inferred_any(strictness: CompilerStrictness, typechecked: bool) -> Self {
+        Self {
+            inferred_any: InferredAnySummary {
+                error: strictness.error.clone(),
+                ..InferredAnySummary::default()
+            },
+            strictness,
+            sources: Value::Null,
+            typechecked,
+        }
+    }
+
+    /// Checks the receipt written by `compiler-strictness.cjs`. The helper
+    /// loads the project's own TypeScript, which can write anything there.
+    fn from_receipt(mut receipt: Value) -> Result<Self, String> {
+        let fields = receipt
+            .as_object_mut()
+            .ok_or("compiler strictness receipt is not an object")?;
+        let typecheck = fields.remove("typecheck");
+        let inferred_any = fields.remove("inferredAny");
+        let invalid =
+            |error: serde_json::Error| format!("invalid compiler strictness receipt: {error}");
+        let strictness: CompilerStrictness = serde_json::from_value(receipt).map_err(invalid)?;
+        let typechecked =
+            strictness.state == FindingState::Known && typecheck == Some(json!("passed"));
+        // A summary that is not an object leaves inferred any unknown, as when it is absent.
+        let Some(mut summary) = inferred_any.filter(Value::is_object) else {
+            return Ok(Self::without_inferred_any(strictness, typechecked));
+        };
+        let sources = summary.as_object_mut().unwrap().remove("sources");
+        let inferred_any: InferredAnySummary = serde_json::from_value(summary).map_err(invalid)?;
+        Ok(Self {
+            sources: match inferred_any.state {
+                FindingState::Known => sources.unwrap_or(Value::Null),
+                FindingState::Unknown => Value::Null,
+            },
+            strictness,
+            inferred_any,
+            typechecked,
+        })
+    }
+}
+
 /// One setup's checks of the unchanged sources: a row of the report's `setups`.
 pub struct SetupCheck {
     pub name: String,
-    /// The compiler findings helper's receipt, with its job.
-    pub compiler_strictness: Value,
-    /// The helper's inferred-any summary, without its per-source findings.
-    pub inferred_any: Value,
+    /// The compiler findings helper's strictness settings, with its job.
+    pub compiler_strictness: Option<CompilerStrictness>,
+    pub inferred_any: Option<InferredAnySummary>,
     pub typecheck: Check,
     pub baseline: Check,
     pub coverage: Check,
@@ -768,8 +901,8 @@ impl SetupCheck {
     fn not_run(name: &str, mutate: bool) -> Self {
         Self {
             name: name.into(),
-            compiler_strictness: Value::Null,
-            inferred_any: Value::Null,
+            compiler_strictness: None,
+            inferred_any: None,
             typecheck: Check::NotRun,
             baseline: Check::NotRun,
             coverage: Check::NotRun,
@@ -786,8 +919,10 @@ impl SetupCheck {
 
     fn json(self) -> Value {
         let timings = &self.timings;
-        json!({"name":self.name,"compilerStrictness":self.compiler_strictness,
-            "inferredAny":self.inferred_any,"typecheck":self.typecheck.json(),
+        json!({"name":self.name,
+            "compilerStrictness":self.compiler_strictness.as_ref().map(CompilerStrictness::json),
+            "inferredAny":self.inferred_any.as_ref().map(InferredAnySummary::json),
+            "typecheck":self.typecheck.json(),
             "baseline":self.baseline.json(),"coverage":self.coverage.json(),
             "selection":self.selection.json(),"timings":{"compilerStrictnessMs":timings.compiler_strictness_ms,
                 "typecheckMs":timings.typecheck_ms,"baselineMs":timings.baseline_ms,
@@ -1509,12 +1644,6 @@ fn runner_packages(runner: Runner, report: Option<&Value>) -> &'static [&'static
     }
 }
 
-fn unknown_strictness(error: &str) -> Value {
-    json!({"state":"unknown","compilerVersion":null,
-    "config":null,"configSource":null,"options":null,"disabled":null,
-    "unsupported":[],"enabledBypassOptions":null,"error":error})
-}
-
 /// The receipt's browser entry, and whether the browser proof covers it
 /// (#293). Other setups still run; the flag is their warning.
 fn browser_support(report: Option<&Value>) -> Option<(Value, bool)> {
@@ -2057,6 +2186,7 @@ impl CapturedProject {
                 browser_retry: None,
                 source_error: None,
                 evidence_error: None,
+                receipt: None,
                 details: json!({"cancelled":true}),
             });
         }
@@ -2191,6 +2321,7 @@ impl CapturedProject {
         };
         let mut job = job::run(&mut command, timeout)?;
         let mut result = json!({});
+        let mut runner_receipt = None;
         match wait_for_browser_processes(evidence, &receipt) {
             Ok(count) if count > 0 => result["detachedProcesses"] = json!(count),
             Err(error) => {
@@ -2226,7 +2357,7 @@ impl CapturedProject {
                         &job,
                         &report,
                     );
-                    result["report"] = report;
+                    runner_receipt = Some(report);
                     state
                 }
                 Err(error) => {
@@ -2246,6 +2377,7 @@ impl CapturedProject {
             browser_retry: None,
             source_error,
             evidence_error,
+            receipt: runner_receipt,
             details: result,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -2264,7 +2396,7 @@ impl CapturedProject {
         evidence: &Path,
         index: usize,
     ) -> CompilerFindings {
-        let unknown = unknown_strictness;
+        let unknown = HelperFindings::unknown;
         let Some((compiler, args)) = setup.typecheck.as_deref().and_then(direct_typescript) else {
             return CompilerFindings {
                 finding: unknown(
@@ -2279,7 +2411,7 @@ impl CapturedProject {
         let mut attempted = false;
         let mut lifecycle_error = None;
         let mut job = None;
-        let run = || -> Result<Value, String> {
+        let run = || -> Result<HelperFindings, String> {
             self.unchanged()?;
             let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd))
                 .map_err(|error| error.to_string())?;
@@ -2329,12 +2461,9 @@ impl CapturedProject {
             let result = if let Err(error) = self.unchanged() {
                 unknown(&error)
             } else if job.exit == Some(0) && !job.timed_out && job.is_clean() {
-                // The helper loads the project's own TypeScript, which can write anything here.
-                match read_report(evidence, &receipt) {
-                    Ok(report) if report.is_object() => report,
-                    Ok(_) => unknown("compiler strictness receipt is not an object"),
-                    Err(error) => unknown(&error),
-                }
+                read_report(evidence, &receipt)
+                    .and_then(HelperFindings::from_receipt)
+                    .unwrap_or_else(|error| unknown(&error))
             } else {
                 unknown("compiler strictness helper did not complete successfully")
             };
@@ -2359,9 +2488,7 @@ impl CapturedProject {
             // Findings from a helper that could not be cleaned up are not used.
             result = unknown(error);
         }
-        if let Some(job) = &job {
-            result["job"] = job.json();
-        }
+        result.strictness.job = job;
         CompilerFindings {
             finding: result,
             attempted,
@@ -2623,7 +2750,7 @@ impl CapturedProject {
                 && observed.can_continue_mutation()
                 && !self.test_selection[index].as_ref().unwrap().verifies(
                     &self.directory.0,
-                    &observed.details["report"],
+                    observed.report().unwrap_or(&Value::Null),
                     files,
                 )
             {
@@ -3262,8 +3389,11 @@ impl CapturedProject {
         let mut blocked = (!complete).then_some("a source has an input error");
         for (index, setup) in self.config.setups.iter().enumerate() {
             let phase_started = Instant::now();
-            let (mut strictness, attempted) = if let Some(reason) = blocked {
-                (unknown_strictness(&format!("not run: {reason}")), false)
+            let (findings, attempted) = if let Some(reason) = blocked {
+                (
+                    HelperFindings::unknown(&format!("not run: {reason}")),
+                    false,
+                )
             } else {
                 progress.phase(format_args!("compiler findings {:?}", setup.name));
                 let findings = self.compiler_strictness(setup, evidence, index);
@@ -3273,31 +3403,11 @@ impl CapturedProject {
                 }
                 (findings.finding, findings.attempted)
             };
-            let typechecked = strictness.as_object_mut().unwrap().remove("typecheck");
-            helper_typechecks
-                .push(strictness["state"] == "known" && typechecked == Some(json!("passed")));
-            let mut inferred = strictness
-                .as_object_mut()
-                .unwrap()
-                .remove("inferredAny")
-                .filter(Value::is_object)
-                .unwrap_or_else(
-                    || json!({"state":"unknown","error":strictness["error"],"ms":null}),
-                );
-            let sources = inferred
-                .as_object_mut()
-                .unwrap()
-                .remove("sources")
-                .unwrap_or(Value::Null);
-            // Per-source findings count only when the helper's summary is known.
-            inferred_sources.push(if inferred["state"] == "known" {
-                sources
-            } else {
-                Value::Null
-            });
+            helper_typechecks.push(findings.typechecked);
+            inferred_sources.push(findings.sources);
             let mut row = SetupCheck::not_run(&setup.name, mutate);
-            row.inferred_any = inferred;
-            row.compiler_strictness = strictness;
+            row.inferred_any = Some(findings.inferred_any);
+            row.compiler_strictness = Some(findings.strictness);
             if attempted {
                 commands_run += 1;
                 row.timings.compiler_strictness_ms =
@@ -3875,12 +3985,13 @@ mod tests {
             attempted,
             lifecycle_error,
         } = captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
+        let missing = missing.strictness;
         assert_eq!(lifecycle_error, None);
         assert!(attempted);
-        assert_eq!(missing["state"], "unknown");
-        assert_eq!(missing["options"], Value::Null);
-        assert!(missing["error"].as_str().unwrap().contains("ENOENT"));
-        assert_eq!(missing["job"]["exit"], 0);
+        assert_eq!(missing.state, FindingState::Unknown);
+        assert_eq!(missing.options, None);
+        assert!(missing.error.unwrap().contains("ENOENT"));
+        assert_eq!(missing.job.unwrap().exit, Some(0));
 
         captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
         let CompilerFindings {
@@ -3890,8 +4001,8 @@ mod tests {
         } = captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
         assert_eq!(lifecycle_error, None);
         assert!(!attempted);
-        assert_eq!(wrapper["state"], "unknown");
-        assert!(wrapper.get("job").is_none());
+        assert_eq!(wrapper.strictness.state, FindingState::Unknown);
+        assert!(wrapper.strictness.job.is_none());
 
         let compiler = captured.directory.0.join("node_modules/typescript");
         fs::create_dir_all(compiler.join("bin")).unwrap();
@@ -3911,8 +4022,8 @@ mod tests {
         } = captured.compiler_strictness(&captured.config.setups[0], &evidence.0, 0);
         assert_eq!(lifecycle_error, None);
         assert!(attempted);
-        assert_eq!(timeout["state"], "unknown");
-        assert_eq!(timeout["job"]["timedOut"], true);
+        assert_eq!(timeout.strictness.state, FindingState::Unknown);
+        assert!(timeout.strictness.job.unwrap().timed_out);
         assert!(!evidence.0.join("strictness-0.json").exists());
         assert!(!evidence.0.join("strictness-0-context.json").exists());
         drop(evidence);
@@ -4189,7 +4300,12 @@ mod tests {
         assert_eq!(browser_support(Some(&json!({"browser":[1]}))), None);
         for (receipt, error) in [
             ("[1]", "compiler strictness receipt is not an object"),
-            (r#"{"state":"known","inferredAny":[1]}"#, ""),
+            (
+                r#"{"state":"known","compilerVersion":"6.0.3","config":null,"configSource":null,
+                    "options":null,"disabled":[],"unsupported":[],"enabledBypassOptions":[],
+                    "error":null,"inferredAny":[1]}"#,
+                "",
+            ),
         ] {
             let fixture = super::super::tests::Fixture::new();
             let typecheck = stub_typescript(&fixture.project, receipt);
@@ -4198,13 +4314,65 @@ mod tests {
             let result = captured.assess(AssessmentMode::Crap, false).unwrap();
             let setup = &result["setups"][0];
             assert_eq!(setup["inferredAny"]["state"], "unknown", "{result}");
-            if !error.is_empty() {
+            if error.is_empty() {
+                // Only the summary is dropped; the strictness settings are kept.
+                assert_eq!(setup["compilerStrictness"]["state"], "known", "{result}");
+            } else {
                 assert_eq!(setup["compilerStrictness"]["state"], "unknown");
                 assert_eq!(setup["compilerStrictness"]["error"], error);
                 // A rejected receipt still keeps the job that wrote it.
                 assert_eq!(setup["compilerStrictness"]["job"]["exit"], 0);
             }
             fixture.assert_clean();
+        }
+    }
+
+    #[test]
+    fn helper_receipts_keep_their_report_shape_or_are_rejected() {
+        let receipt = json!({"state":"known","compilerVersion":"6.0.3",
+            "config":"tsconfig.json","configSource":"project",
+            "options":{"strict":true,"noCheck":false,"exactOptionalPropertyTypes":null},
+            "disabled":[],"unsupported":["future"],"enabledBypassOptions":["skipLibCheck"],
+            "error":null,"typecheck":"passed",
+            "inferredAny":{"state":"known","sources":[{"path":"a.ts","state":"known",
+                "locations":[]}],"error":null,"ms":12}});
+        let findings = HelperFindings::from_receipt(receipt.clone()).unwrap();
+        assert!(findings.typechecked);
+        assert_eq!(findings.sources, receipt["inferredAny"]["sources"]);
+        let mut strictness = receipt.clone();
+        for key in ["typecheck", "inferredAny"] {
+            strictness.as_object_mut().unwrap().remove(key);
+        }
+        assert_eq!(findings.strictness.json(), strictness);
+        // An integer time stays an integer.
+        assert_eq!(
+            findings.inferred_any.json().to_string(),
+            r#"{"error":null,"ms":12,"state":"known"}"#
+        );
+        let without_summary = |summary: Value| {
+            let mut changed = receipt.clone();
+            changed["inferredAny"] = summary;
+            let findings = HelperFindings::from_receipt(changed).unwrap();
+            assert_eq!(findings.inferred_any.state, FindingState::Unknown);
+            assert_eq!(findings.sources, Value::Null);
+        };
+        without_summary(json!([1]));
+        without_summary(json!({"state":"unknown","sources":[],"error":"failed","ms":1}));
+        for (pointer, value) in [
+            ("/state", json!("partial")),
+            ("/unsupported", Value::Null),
+            ("/extra", json!(1)),
+            ("/inferredAny/state", json!(5)),
+            ("/inferredAny/extra", json!(1)),
+        ] {
+            let mut invalid = receipt.clone();
+            let (parent, key) = pointer.rsplit_once('/').unwrap();
+            invalid.pointer_mut(parent).unwrap()[key] = value;
+            let error = HelperFindings::from_receipt(invalid).err().unwrap();
+            assert!(
+                error.starts_with("invalid compiler strictness receipt"),
+                "{pointer}"
+            );
         }
     }
 
@@ -5347,7 +5515,7 @@ mod tests {
         let job = result.job.as_ref().unwrap();
         assert!(job.timed_out, "{}", job.json());
         assert!(job.pipe_error.is_some(), "{}", job.json());
-        assert!(result.details["report"].is_object(), "{}", result.details);
+        assert!(result.report().is_some(), "{}", result.details);
         assert_eq!(result.state, TestState::TimedOut);
         assert!(!result.can_continue_mutation());
         evidence.close().unwrap();
@@ -5467,7 +5635,7 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(result.state, TestState::Passed, "{}", result.details);
-            assert_eq!(result.details["report"]["executionId"], id);
+            assert_eq!(result.report().unwrap()["executionId"], id);
             assert_eq!(fs::read_dir(&evidence.0).unwrap().count(), 13);
         }
         evidence.close().unwrap();
@@ -6048,78 +6216,22 @@ mod tests {
         }
     }
 
-    // A mutant outcome with only what the mutation diagnostics read.
-    fn outcome(
-        id: usize,
-        verdict: Verdict,
-        execution_ms: Option<f64>,
-        tests: Vec<CommandEvidence>,
-    ) -> MutantOutcome {
-        let setups = tests
-            .into_iter()
-            .map(|evidence| MutantSetup {
-                name: "unit".into(),
-                tests: MutantTests::Ran {
-                    evidence: Box::new(evidence),
-                    selection: MutantSelection::Planned(selection::Selection::Full(String::new())),
-                    jobs: 1,
-                },
-                typecheck: None,
-            })
-            .collect();
-        let mutant = Mutant {
-            id,
-            source_index: 0,
-            local_id: 0,
-            path: "a.ts".into(),
-            offset: 0,
-            original: "<".into(),
-            replacement: "<=",
-            kind: MutantKind::Operator {
-                operator: MutationOperator::Comparison,
-                equivalence: None,
-            },
-            setups,
-            execution_ms,
-            preparation_error: None,
-            restoration_error: None,
-        };
-        MutantOutcome { mutant, verdict }
-    }
-
     #[test]
     fn timeout_diagnostics_retain_raw_and_counted_totals() {
         // The runner reported a test timeout; the job itself finished in time.
-        let test_timeout = || {
-            CommandEvidence::from_json(
-                TestState::TimedOut,
-                json!({"timedOut":false,"report":{"complete":true,"timeouts":1}}),
-            )
-        };
-        let job_timeout = CommandEvidence::from_json(TestState::TimedOut, json!({"timedOut":true}));
+        let test_timeout = || vec![MutantSetup::example(TestState::TimedOut, false, true)];
+        let job_timeout = vec![MutantSetup::example(TestState::TimedOut, true, false)];
         let outcomes = [
-            outcome(0, Verdict::CountedTimeout, None, vec![test_timeout()]),
-            outcome(1, Verdict::TimedOut, None, vec![test_timeout()]),
-            outcome(2, Verdict::TimedOut, None, vec![job_timeout]),
-            outcome(3, Verdict::ExecutionError, None, vec![test_timeout()]),
+            MutantOutcome::example(0, Verdict::CountedTimeout, test_timeout()),
+            MutantOutcome::example(1, Verdict::TimedOut, test_timeout()),
+            MutantOutcome::example(2, Verdict::TimedOut, job_timeout),
+            MutantOutcome::example(3, Verdict::ExecutionError, test_timeout()),
         ];
         let breakdown = UnresolvedBreakdown::of(&outcomes).json();
         assert_eq!(breakdown["timedOut"], 3);
         assert_eq!(breakdown["testTimedOut"], 2);
         assert_eq!(breakdown["countedTimeouts"], 1);
         assert_eq!(breakdown["executionError"], 1);
-    }
-
-    fn reported(report: Value) -> Check {
-        Check::Ran(Box::new(CommandEvidence {
-            state: TestState::Passed,
-            job: None,
-            browser_never_connected: false,
-            browser_retry: None,
-            source_error: None,
-            evidence_error: None,
-            details: json!({"report":report}),
-        }))
     }
 
     #[test]
@@ -6148,7 +6260,7 @@ mod tests {
             (None, "inactive", Some("node-version")),
         ] {
             let setups = [(); 3].map(|()| SetupCheck {
-                baseline: reported(json!({"node":node})),
+                baseline: Check::example(TestState::Passed, json!({"node":node})),
                 ..SetupCheck::not_run("", false)
             });
             let diagnostics = captured.diagnostics(&setups, None).json();
@@ -6171,7 +6283,7 @@ mod tests {
             .diagnostics(
                 &[
                     SetupCheck {
-                        coverage: reported(json!({"node":"24.21.0"})),
+                        coverage: Check::example(TestState::Passed, json!({"node":"24.21.0"})),
                         ..SetupCheck::not_run("", false)
                     },
                     SetupCheck::not_run("", false),
@@ -6394,9 +6506,9 @@ mod tests {
         );
 
         let outcomes = [
-            outcome(0, Verdict::Cancelled, Some(20.0), Vec::new()),
-            outcome(1, Verdict::NotRun, Some(5.0), Vec::new()),
-            outcome(2, Verdict::Killed, Some(10.0), Vec::new()),
+            MutantOutcome::example(0, Verdict::Cancelled, Vec::new()).with_execution_ms(20.0),
+            MutantOutcome::example(1, Verdict::NotRun, Vec::new()).with_execution_ms(5.0),
+            MutantOutcome::example(2, Verdict::Killed, Vec::new()).with_execution_ms(10.0),
         ];
         let diagnostics = MutationDiagnostics::of(&outcomes, 4, 100.0).json();
         assert_eq!(diagnostics["unresolvedBreakdown"]["cancelled"], 1);
