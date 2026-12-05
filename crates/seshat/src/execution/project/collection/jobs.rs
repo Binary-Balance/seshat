@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicBool, Ordering},
     time::Duration,
@@ -177,6 +177,14 @@ pub(super) enum JobKind<'a> {
     Typecheck,
 }
 
+/// A job's command, ready to run, and what must outlive the run.
+struct AttemptCommand {
+    command: Command,
+    receipt: PathBuf,
+    temporary: OwnedDirectory,
+    observer: Option<[PathBuf; 2]>,
+}
+
 fn wait_for_browser_processes(evidence: &Path, receipt: &Path) -> Result<usize, String> {
     let path = receipt.with_file_name(format!(
         "{}.browser-processes",
@@ -272,6 +280,44 @@ pub(super) fn attribute_inferred_any(
     for (function, findings) in measured.functions.iter_mut().zip(rows) {
         function.inferred_any = Some(findings);
     }
+}
+
+/// The attempt's state, from the job and, except for a typecheck, the runner's
+/// receipt. Returns the receipt it read, or why it could not be used.
+fn attempt_state(
+    setup: &Setup,
+    kind: JobKind<'_>,
+    job: &job::JobOutcome,
+    evidence: &Path,
+    receipt: &Path,
+    id: &str,
+) -> (TestState, Option<Value>, Option<String>) {
+    let mut runner_receipt = None;
+    let mut evidence_error = None;
+    let state = if matches!(kind, JobKind::Typecheck) {
+        // A compiler's exit code is validation evidence, never a mutant kill.
+        job_failure(job).unwrap_or(if job.exit == Some(0) {
+            TestState::Passed
+        } else {
+            TestState::ExecutionError
+        })
+    } else {
+        match read_report(evidence, receipt).and_then(|report| {
+            validate_runner_receipt(&report, &setup.runner, id)?;
+            Ok(report)
+        }) {
+            Ok(report) => {
+                let state = classify(&setup.runner, job, &report);
+                runner_receipt = Some(report);
+                state
+            }
+            Err(error) => {
+                evidence_error = Some(error);
+                job_failure(job).unwrap_or(TestState::ExecutionError)
+            }
+        }
+    };
+    (state, runner_receipt, evidence_error)
 }
 
 impl CapturedProject {
@@ -413,6 +459,67 @@ impl CapturedProject {
                 details: json!({"cancelled":true}),
             });
         }
+        let AttemptCommand {
+            mut command,
+            receipt,
+            temporary,
+            observer,
+        } = self.attempt_command(setup, args, evidence, id, kind)?;
+        let timeout = match kind {
+            JobKind::Mutant(limit, _) => limit,
+            _ => Duration::from_millis(setup.timeout_ms),
+        };
+        let mut job = job::run(&mut command, timeout)?;
+        let mut result = json!({});
+        match wait_for_browser_processes(evidence, &receipt) {
+            Ok(count) if count > 0 => result["detachedProcesses"] = json!(count),
+            Err(error) => {
+                job.cleanup_error.get_or_insert(error);
+            }
+            _ => {}
+        }
+        if let Err(error) = temporary.close() {
+            job.cleanup_error.get_or_insert(error);
+        }
+        // The Vitest reporter removes this once the page queues a test file.
+        let browser_never_connected =
+            fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok();
+        let (mut state, runner_receipt, evidence_error) =
+            attempt_state(setup, kind, &job, evidence, &receipt, id);
+        let source_error = self.unchanged().err();
+        if source_error.is_some() {
+            state = TestState::ExecutionError;
+        }
+        let mut outcome = CommandEvidence {
+            state,
+            job: Some(job),
+            browser_never_connected,
+            browser_retry: None,
+            source_error,
+            evidence_error,
+            receipt: runner_receipt,
+            details: result,
+        };
+        outcome.clear_job_artifacts(&receipt, observer.as_ref());
+        // Keep successful runs compact and avoid printing ordinary test logs by default.
+        if outcome.state == TestState::Passed
+            && let Some(job) = &mut outcome.job
+        {
+            job.diagnostic = None;
+        }
+        Ok(outcome)
+    }
+
+    // Checks the copy, then builds the job's command with its receipt path,
+    // temporary directory and, for Node jobs, its load observer.
+    fn attempt_command(
+        &self,
+        setup: &Setup,
+        args: &[String],
+        evidence: &Path,
+        id: &str,
+        kind: JobKind<'_>,
+    ) -> Result<AttemptCommand, String> {
         self.unchanged()?;
         let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd)).map_err(|e| e.to_string())?;
         if !within(&self.directory.0, &cwd) || !cwd.is_dir() {
@@ -538,72 +645,12 @@ impl CapturedProject {
                 ),
             );
         }
-        let timeout = match kind {
-            JobKind::Mutant(limit, _) => limit,
-            _ => Duration::from_millis(setup.timeout_ms),
-        };
-        let mut job = job::run(&mut command, timeout)?;
-        let mut result = json!({});
-        let mut runner_receipt = None;
-        match wait_for_browser_processes(evidence, &receipt) {
-            Ok(count) if count > 0 => result["detachedProcesses"] = json!(count),
-            Err(error) => {
-                job.cleanup_error.get_or_insert(error);
-            }
-            _ => {}
-        }
-        if let Err(error) = temporary.close() {
-            job.cleanup_error.get_or_insert(error);
-        }
-        // The Vitest reporter removes this once the page queues a test file.
-        let browser_never_connected =
-            fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok();
-        let mut evidence_error = None;
-        let mut state = if matches!(kind, JobKind::Typecheck) {
-            // A compiler's exit code is validation evidence, never a mutant kill.
-            job_failure(&job).unwrap_or(if job.exit == Some(0) {
-                TestState::Passed
-            } else {
-                TestState::ExecutionError
-            })
-        } else {
-            match read_report(evidence, &receipt).and_then(|report| {
-                validate_runner_receipt(&report, &setup.runner, id)?;
-                Ok(report)
-            }) {
-                Ok(report) => {
-                    let state = classify(&setup.runner, &job, &report);
-                    runner_receipt = Some(report);
-                    state
-                }
-                Err(error) => {
-                    evidence_error = Some(error);
-                    job_failure(&job).unwrap_or(TestState::ExecutionError)
-                }
-            }
-        };
-        let source_error = self.unchanged().err();
-        if source_error.is_some() {
-            state = TestState::ExecutionError;
-        }
-        let mut outcome = CommandEvidence {
-            state,
-            job: Some(job),
-            browser_never_connected,
-            browser_retry: None,
-            source_error,
-            evidence_error,
-            receipt: runner_receipt,
-            details: result,
-        };
-        outcome.clear_job_artifacts(&receipt, observer.as_ref());
-        // Keep successful runs compact and avoid printing ordinary test logs by default.
-        if outcome.state == TestState::Passed
-            && let Some(job) = &mut outcome.job
-        {
-            job.diagnostic = None;
-        }
-        Ok(outcome)
+        Ok(AttemptCommand {
+            command,
+            receipt,
+            temporary,
+            observer,
+        })
     }
 
     pub(super) fn compiler_strictness(

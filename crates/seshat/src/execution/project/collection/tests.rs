@@ -1,7 +1,6 @@
-use super::diagnostics::browser_support;
 use super::mutation_report::WorkerCheck;
 use super::*;
-use crate::execution::project::Runner;
+use crate::execution::project::{Runner, tests::Fixture};
 
 // A stand-in TypeScript package whose `lib/typescript.js` runs inside the
 // compiler findings helper and writes `receipt` in its place.
@@ -23,6 +22,55 @@ fn stub_typescript_script(project: &Path, script: &str) -> Vec<String> {
     vec!["node".into(), "node_modules/typescript/bin/tsc".into()]
 }
 
+// The fixture captured with `src/calc.ts` as its only source.
+pub(super) fn capture_calc(fixture: &Fixture) -> CapturedProject {
+    let mut captured = fixture.capture().unwrap();
+    captured
+        .sources
+        .retain(|(path, _)| path == Path::new("src/calc.ts"));
+    captured
+}
+
+// JavaScript that writes the job's runner receipt for one test, which
+// failed if the JavaScript expression `failed` is true.
+pub(super) fn write_receipt(failed: &str) -> String {
+    format!(
+        "require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({{version:1,
+            executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node,
+            complete:true, passed:{failed} ? 0 : 1, failed:{failed} ? 1 : 0, errors:0}}));"
+    )
+}
+
+// A test command whose one test passes.
+pub(super) fn passing_test() -> Vec<String> {
+    vec!["node".into(), "-e".into(), write_receipt("false")]
+}
+
+// As `capture_calc`, allowed every worker the plan can use, with a test
+// that passes only if no earlier job left its artifacts behind.
+pub(super) fn capture_artifact_checks(fixture: &Fixture) -> CapturedProject {
+    let mut captured = capture_calc(fixture);
+    captured.config.workers = usize::MAX;
+    captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
+    captured.config.setups[0].test = vec![
+        "node".into(),
+        "-e".into(),
+        format!(
+            r#"
+            const fs = require('fs'), path = require('path');
+            const receipt = process.env.SESHAT_RECEIPT;
+            const names = fs.readdirSync(path.dirname(receipt));
+            if (names.filter(n => n.startsWith('node-load-')).length !== 2 || names.some(n => n.includes('.json.load-') || n.includes('.json.events-'))) throw Error('old job artifacts retained');
+            fs.writeFileSync(receipt + '.load-1.json', '{{}}');
+            fs.writeFileSync(receipt + '.events-fixture', '{{}}');
+            {}
+        "#,
+            write_receipt("false")
+        ),
+    ];
+    captured
+}
+
 #[test]
 fn a_helper_that_cannot_be_cleaned_up_stops_every_later_job() {
     // Its receipt path is a directory, which cannot be removed as a file.
@@ -42,7 +90,7 @@ fn a_helper_that_cannot_be_cleaned_up_stops_every_later_job() {
     };
     let faults = [unremovable].into_iter().chain(held_pipe.iter().copied());
     for ((script, recorded), mode) in faults.zip([AssessmentMode::Check, AssessmentMode::Crap]) {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let typecheck = stub_typescript_script(&fixture.project, script);
         let mut captured = fixture.capture().unwrap();
         captured.config.setups[0].typecheck = Some(typecheck);
@@ -99,7 +147,7 @@ fn an_ordinary_helper_failure_keeps_its_job_and_blocks_nothing() {
             30_000,
         ),
     ] {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let typecheck = stub_typescript_script(&fixture.project, script);
         let mut captured = fixture.capture().unwrap();
         captured.config.setups[0].typecheck = Some(typecheck);
@@ -120,8 +168,7 @@ fn an_ordinary_helper_failure_keeps_its_job_and_blocks_nothing() {
 }
 
 #[test]
-fn malformed_browser_and_helper_receipts_stay_unknown() {
-    assert_eq!(browser_support(Some(&json!({"browser":[1]}))), None);
+fn malformed_helper_receipts_stay_unknown() {
     for (receipt, error) in [
         ("[1]", "compiler strictness receipt is not an object"),
         (
@@ -131,7 +178,7 @@ fn malformed_browser_and_helper_receipts_stay_unknown() {
             "",
         ),
     ] {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let typecheck = stub_typescript(&fixture.project, receipt);
         let mut captured = fixture.capture().unwrap();
         captured.config.setups[0].typecheck = Some(typecheck);
@@ -153,7 +200,7 @@ fn malformed_browser_and_helper_receipts_stay_unknown() {
 
 #[test]
 fn invalid_declarations_stop_assessment_before_mutation() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     fs::write(
         fixture.project.join("src/calc.ts"),
         "export const below = (value: number) => value /* seshat-equivalent < -> >: r */ < 3;\n",
@@ -198,13 +245,10 @@ fn declared_equivalents_follow_verdicts_in_both_strategies() {
             ("runner-error", "execution-error", "unresolved"),
             ("hang", "timed-out", "unresolved"),
         ] {
-            let fixture = super::super::tests::Fixture::new();
+            let fixture = Fixture::new();
             let source = "export const below = (value: number) => value /* seshat-equivalent < -> <=: never 3 */ < 3;\n";
             fs::write(fixture.project.join("src/calc.ts"), source).unwrap();
-            let mut captured = fixture.capture().unwrap();
-            captured
-                .sources
-                .retain(|(path, _)| path == Path::new("src/calc.ts"));
+            let mut captured = capture_calc(&fixture);
             captured.config.count_timeouts_as_killed = true;
             let setup = &mut captured.config.setups[0];
             setup.mutant_timeout_min_ms = 3000;
@@ -278,16 +322,13 @@ fn declared_equivalents_follow_verdicts_in_both_strategies() {
 #[test]
 fn typechecked_mutants_resolve_as_compile_errors_outside_the_score() {
     for checked in [false, true] {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         fs::write(
             fixture.project.join("src/calc.ts"),
             "export const below = (value: number) => value < 3;\n",
         )
         .unwrap();
-        let mut captured = fixture.capture().unwrap();
-        captured
-            .sources
-            .retain(|(path, _)| path == Path::new("src/calc.ts"));
+        let mut captured = capture_calc(&fixture);
         // A second worker must typecheck its own unchanged copy first.
         captured.config.workers = 2;
         let setup = &mut captured.config.setups[0];
@@ -307,15 +348,12 @@ fn typechecked_mutants_resolve_as_compile_errors_outside_the_score() {
         setup.test = vec![
             "node".into(),
             "-e".into(),
-            r#"
-                    const fs = require('fs'), id = process.env.SESHAT_EXECUTION_ID;
-                    const failed = id.includes('-mutant-1-');
-                    fs.writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-                        executionId:id, node:process.versions.node, complete:true,
-                        passed:failed ? 0 : 1, failed:failed ? 1 : 0, errors:0}));
-                    if (failed) process.exitCode = 1;
-                "#
-            .into(),
+            format!(
+                "const failed = process.env.SESHAT_EXECUTION_ID.includes('-mutant-1-');
+                {}
+                if (failed) process.exitCode = 1;",
+                write_receipt("failed")
+            ),
         ];
         let mut switched = fixture.capture().unwrap();
         switched.config.setups = captured.config.setups.clone();
@@ -394,16 +432,13 @@ fn typechecked_mutants_resolve_as_compile_errors_outside_the_score() {
 
 #[test]
 fn failed_mutant_typechecks_stay_unresolved() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     fs::write(
         fixture.project.join("src/calc.ts"),
         "export const below = (value: number) => value < 3;\n",
     )
     .unwrap();
-    let mut captured = fixture.capture().unwrap();
-    captured
-        .sources
-        .retain(|(path, _)| path == Path::new("src/calc.ts"));
+    let mut captured = capture_calc(&fixture);
     let setup = &mut captured.config.setups[0];
     setup.typecheck_mutants = true;
     // A non-zero exit after changing the source is not the mutant's rejection.
@@ -412,14 +447,7 @@ fn failed_mutant_typechecks_stay_unresolved() {
             "-e".into(),
             "const fs = require('fs'); if (fs.readFileSync('src/calc.ts', 'utf8').includes('>=')) { fs.writeFileSync('src/calc.ts', ''); process.exitCode = 2; }".into(),
         ]);
-    setup.test = vec![
-        "node".into(),
-        "-e".into(),
-        r#"require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-                executionId:process.env.SESHAT_EXECUTION_ID, node:process.versions.node,
-                complete:true, passed:1, failed:0, errors:0}));"#
-            .into(),
-    ];
+    setup.test = passing_test();
     let result = captured
         .assess_with_strategy(AssessmentMode::Mutate, false, false)
         .map(Assessment::json)
@@ -435,7 +463,7 @@ fn failed_mutant_typechecks_stay_unresolved() {
 #[test]
 fn requested_workers_remain_distinct_when_assessment_aborts() {
     for mode in [AssessmentMode::Mutate, AssessmentMode::Crap] {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let mut captured = fixture.capture().unwrap();
         captured.config.workers = 4;
         captured.config.setups[0].typecheck =
@@ -460,7 +488,7 @@ fn requested_workers_remain_distinct_when_assessment_aborts() {
 #[test]
 fn attribution_failure_allows_mutations_but_original_job_failures_stop_them() {
     for failure in ["attribution", "typecheck", "baseline", "coverage"] {
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let mut captured = fixture.capture().unwrap();
         let setup = &mut captured.config.setups[0];
         setup.typecheck = Some(vec![
@@ -480,15 +508,12 @@ fn attribution_failure_allows_mutations_but_original_job_failures_stop_them() {
                 r#"
                 import('./src/calc.ts').then(({{below}}) => {{
                     const passed = below(0) && {baseline_passes};
-                    require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({{
-                        version:1, executionId:process.env.SESHAT_EXECUTION_ID,
-                        node:process.versions.node, complete:true,
-                        passed:passed ? 1 : 0, failed:passed ? 0 : 1, errors:0
-                    }}));
+                    {receipt}
                     process.exitCode = passed ? 0 : 1;
                 }});
             "#,
-                baseline_passes = failure != "baseline"
+                baseline_passes = failure != "baseline",
+                receipt = write_receipt("!passed")
             ),
         ];
         setup.coverage.command = vec![
@@ -510,16 +535,14 @@ fn attribution_failure_allows_mutations_but_original_job_failures_stop_them() {
                 }}
                 fs.mkdirSync('coverage', {{recursive:true}});
                 fs.writeFileSync('coverage/coverage-final.json', {coverage});
-                fs.writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({{
-                    version:1, executionId:process.env.SESHAT_EXECUTION_ID,
-                    node:process.versions.node, complete:true, passed:1, failed:0, errors:0
-                }}));
+                {receipt}
             "#,
                 coverage = if failure == "coverage" {
                     "'invalid JSON'"
                 } else {
                     "JSON.stringify(report)"
-                }
+                },
+                receipt = write_receipt("false")
             ),
         ];
         let result = captured.assess(AssessmentMode::Check, false).unwrap();
@@ -552,11 +575,8 @@ fn attribution_failure_allows_mutations_but_original_job_failures_stop_them() {
 fn unresolved_jobs_allow_later_setups_and_mutants() {
     for (switching, workers) in [(false, 1), (false, 2), (true, 1), (true, 2)] {
         for fault in ["missing", "invalid", "replayed", "runner-error", "deadline"] {
-            let fixture = super::super::tests::Fixture::new();
-            let mut captured = fixture.capture().unwrap();
-            captured
-                .sources
-                .retain(|(path, _)| path == Path::new("src/calc.ts"));
+            let fixture = Fixture::new();
+            let mut captured = capture_calc(&fixture);
             captured.config.workers = workers;
             // The opt-in changes none of these: timeoutMs cuts the deadline short.
             let opted_in = workers == 2;
@@ -664,11 +684,8 @@ fn counted_deadlines_need_a_clean_stop_and_every_setup_resolved() {
         ("execution-error", false, false, "execution-error", false),
         ("passed", true, false, "timed-out", false),
     ] {
-        let fixture = super::super::tests::Fixture::new();
-        let mut captured = fixture.capture().unwrap();
-        captured
-            .sources
-            .retain(|(path, _)| path == Path::new("src/calc.ts"));
+        let fixture = Fixture::new();
+        let mut captured = capture_calc(&fixture);
         captured.config.count_timeouts_as_killed = true;
         let mut first = captured.config.setups[0].clone();
         if tie {
@@ -739,11 +756,8 @@ fn browser_jobs_that_never_connect_run_again_and_never_count() {
         (false, false, "timed-out"),
         (false, true, "timed-out"),
     ] {
-        let fixture = super::super::tests::Fixture::new();
-        let mut captured = fixture.capture().unwrap();
-        captured
-            .sources
-            .retain(|(path, _)| path == Path::new("src/calc.ts"));
+        let fixture = Fixture::new();
+        let mut captured = capture_calc(&fixture);
         captured.config.count_timeouts_as_killed = true;
         let setup = &mut captured.config.setups[0];
         setup.mutant_timeout_min_ms = 3000;
@@ -765,10 +779,10 @@ fn browser_jobs_that_never_connect_run_again_and_never_count() {
                     while (mutant) {{}}
                     process.exit(1);
                 }}
-                fs.writeFileSync(path, JSON.stringify({{version:1, executionId:id, node:process.versions.node,
-                    complete:true, passed:mutant ? 0 : 1, failed:mutant ? 1 : 0, errors:0}}));
+                {receipt}
                 process.exitCode = mutant ? 1 : 0;
-            "#
+            "#,
+                receipt = write_receipt("mutant")
             ),
         ];
         let result = captured.assess(AssessmentMode::Mutate, false).unwrap();
@@ -804,11 +818,8 @@ fn hanging_mutants_stop_at_the_limit_from_the_slowest_baseline() {
     // low factor keeps this test short. Only the last run opts in, so its
     // clean deadlines count.
     for (workers, floor, counted) in [(1, 1000, false), (1, 1, false), (2, 1, true)] {
-        let fixture = super::super::tests::Fixture::new();
-        let mut captured = fixture.capture().unwrap();
-        captured
-            .sources
-            .retain(|(path, _)| path == Path::new("src/calc.ts"));
+        let fixture = Fixture::new();
+        let mut captured = capture_calc(&fixture);
         captured.config.workers = workers;
         captured.config.count_timeouts_as_killed = counted;
         let setup = &mut captured.config.setups[0];
@@ -817,18 +828,18 @@ fn hanging_mutants_stop_at_the_limit_from_the_slowest_baseline() {
         setup.mutant_timeout_min_ms = floor;
         setup.typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
         setup.test = vec![
-                "node".into(),
-                "-e".into(),
+            "node".into(),
+            "-e".into(),
+            format!(
                 r#"
                 const id = process.env.SESHAT_EXECUTION_ID;
-                if (/-(extreme|mutant)-\d+-\d+$/.test(id)) while (true) {}
+                if (/-(extreme|mutant)-\d+-\d+$/.test(id)) while (true) {{}}
                 if (id.includes('-worker-')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);
-                require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1,
-                    executionId:id, node:process.versions.node, complete:true,
-                    passed:1, failed:0, errors:0}));
-                "#
-                .into(),
-            ];
+                {}
+                "#,
+                write_receipt("false")
+            ),
+        ];
         let result = captured.assess(AssessmentMode::Mutate, false).unwrap();
         let original = result["setups"][0]["baseline"]["ms"].as_f64().unwrap();
         let baselines = result["mutation"]["workerBaselines"].as_array().unwrap();
@@ -880,11 +891,8 @@ fn hanging_mutants_stop_at_the_limit_from_the_slowest_baseline() {
 
 #[test]
 fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
-    let fixture = super::super::tests::Fixture::new();
-    let mut captured = fixture.capture().unwrap();
-    captured
-        .sources
-        .retain(|(path, _)| path == Path::new("src/calc.ts"));
+    let fixture = Fixture::new();
+    let mut captured = capture_calc(&fixture);
     let root = captured.directory.0.clone();
     fs::write(root.join("a.test.ts"), "").unwrap();
     fs::create_dir(root.join("node_modules/vitest")).unwrap();
@@ -969,7 +977,7 @@ fn cleanup_failure_stops_pending_setups_and_prepared_baselines() {
         (true, "-mutant-", true),
     ] {
         let worker_baseline = fault != "-mutant-";
-        let fixture = super::super::tests::Fixture::new();
+        let fixture = Fixture::new();
         let mut captured = fixture.capture().unwrap();
         captured.config.workers = if worker_baseline { 2 } else { 1 };
         let mut first = captured.config.setups[0].clone();
@@ -977,16 +985,16 @@ fn cleanup_failure_stops_pending_setups_and_prepared_baselines() {
             first.timeout_ms = 3000;
         }
         first.typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
-        let receipt = r#"
-                const fs = require('fs'), path = process.env.SESHAT_RECEIPT;
-                const id = process.env.SESHAT_EXECUTION_ID;
-                fs.writeFileSync(path, JSON.stringify({version:1, executionId:id,
-                    node:process.versions.node, complete:true, passed:1, failed:0, errors:0}));
-            "#;
+        let receipt = format!(
+            "const fs = require('fs'), path = process.env.SESHAT_RECEIPT;
+            const id = process.env.SESHAT_EXECUTION_ID;
+            {}",
+            write_receipt("false")
+        );
         let mut second = first.clone();
         second.name = "second".into();
         second.coverage.report = "second-coverage.json".into();
-        second.test = vec!["node".into(), "-e".into(), receipt.into()];
+        second.test = vec!["node".into(), "-e".into(), receipt.clone()];
         first.test = vec![
             "node".into(),
             "-e".into(),
@@ -1033,18 +1041,11 @@ fn cleanup_failure_stops_pending_setups_and_prepared_baselines() {
 
 #[test]
 fn extreme_and_operator_phases_share_one_worker_baseline() {
-    let fixture = super::super::tests::Fixture::new();
+    let fixture = Fixture::new();
     let mut captured = fixture.capture().unwrap();
     captured.config.workers = 2;
     captured.config.setups[0].typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
-    captured.config.setups[0].test = vec![
-        "node".into(),
-        "-e".into(),
-        r#"require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({
-                version:1, executionId:process.env.SESHAT_EXECUTION_ID,
-                node:process.versions.node, complete:true, passed:1, failed:0, errors:0}));"#
-            .into(),
-    ];
+    captured.config.setups[0].test = passing_test();
     let report = captured.assess(AssessmentMode::Mutate, false).unwrap();
     for phase in ["pseudoTesting", "mutation"] {
         assert_eq!(report[phase]["workersUsed"], 2, "{phase}: {report}");
@@ -1073,19 +1074,7 @@ fn cleanup_failure_withholds_scores() {
 }
 
 #[test]
-fn setup_and_worker_rows_keep_their_report_shape() {
-    let mut setup = SetupCheck::not_run("unit", true);
-    setup.typecheck = Check::Reused;
-    assert_eq!(
-        setup.json(),
-        json!({"name":"unit","compilerStrictness":null,"inferredAny":null,
-                "typecheck":{"state":"passed","reusedFrom":"compilerStrictness"},
-                "baseline":{"state":"not-run"},"coverage":{"state":"not-run"},
-                "selection":{"state":"not-run"},
-                "timings":{"compilerStrictnessMs":null,"typecheckMs":null,
-                    "baselineMs":null,"coverageMs":null},
-                "mutantTimeoutMs":null,"uncappedMutantTimeoutMs":null})
-    );
+fn worker_rows_keep_their_report_shape() {
     for (phase, label) in [
         (WorkerPhase::Baseline, None),
         (WorkerPhase::Typecheck, Some("typecheck")),

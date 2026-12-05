@@ -118,7 +118,7 @@ impl<'a> MutationDiagnostics<'a> {
     }
 }
 
-pub(super) fn version_comparison(actual: Option<&str>, expected: Option<&str>) -> &'static str {
+fn version_comparison(actual: Option<&str>, expected: Option<&str>) -> &'static str {
     let (Some(actual), Some(expected)) = (actual, expected) else {
         return "unavailable";
     };
@@ -215,7 +215,7 @@ fn runner_packages(runner: Runner, report: Option<&Value>) -> &'static [&'static
 
 /// The receipt's browser entry, and whether the browser proof covers it
 /// (#293). Other setups still run; the flag is their warning.
-pub(super) fn browser_support(report: Option<&Value>) -> Option<(Value, bool)> {
+fn browser_support(report: Option<&Value>) -> Option<(Value, bool)> {
     // Only Vitest receipts have this entry's shape validated.
     let browser = report
         .and_then(|report| report["browser"].get(0))

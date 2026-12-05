@@ -8,20 +8,22 @@ mod jobs;
 mod mutation;
 mod mutation_report;
 mod receipts;
+mod rows;
 
 pub use diagnostics::{Diagnostics, RunnerVersion, UnresolvedBreakdown};
 use guards::validate_coverage_report;
 pub use jobs::{CompilerStrictness, FindingState, InferredAnySummary};
 use jobs::{HelperFindings, JobKind, attribute_inferred_any};
-use mutation::{MutationContext, MutationKind};
+use mutation::{MutationContext, MutationKind, Workers};
 #[cfg(test)]
 pub use mutation_report::OperatorCount;
 use mutation_report::WorkerPhase;
 pub use mutation_report::{MutantOutcome, MutantSetup, MutationReport, PseudoTestingReport};
 pub(crate) use receipts::SUPPORTED_VERSIONS;
+pub use rows::{Check, SetupCheck, SetupSelection, SetupTimings, SourceAttribution};
 
 use super::{
-    AssessmentMode, CapturedProject, history, path_key, regular_path, selection, stable_path,
+    AssessmentMode, CapturedProject, Setup, history, path_key, regular_path, selection, stable_path,
 };
 use crate::analysis::Analysis;
 use crate::assessment::{PseudoTest, TestState};
@@ -47,133 +49,6 @@ impl Progress {
     }
 }
 
-/// One setup's checks of the unchanged sources: a row of the report's `setups`.
-pub struct SetupCheck {
-    pub name: String,
-    /// The compiler findings helper's strictness settings, with its job.
-    pub compiler_strictness: Option<CompilerStrictness>,
-    pub inferred_any: Option<InferredAnySummary>,
-    pub typecheck: Check,
-    pub baseline: Check,
-    pub coverage: Check,
-    pub selection: SetupSelection,
-    pub timings: SetupTimings,
-    pub mutant_timeout_ms: Option<u64>,
-    pub uncapped_mutant_timeout_ms: Option<u64>,
-}
-
-pub enum Check {
-    NotRun,
-    /// The compiler findings helper already ran every check this typecheck would.
-    Reused,
-    Ran(Box<CommandEvidence>),
-}
-
-/// Whether this setup's mutants can run selected test files.
-pub enum SetupSelection {
-    NotRequested,
-    NotRun,
-    Available,
-    Unavailable(selection::Unavailable),
-}
-
-impl SetupSelection {
-    /// Why mutants run the full test command, and the option that prevented selection.
-    pub fn unavailable(&self) -> Option<(&str, Option<&str>)> {
-        match self {
-            Self::Unavailable(fallback) => Some((&fallback.reason, fallback.option.as_deref())),
-            Self::NotRequested | Self::NotRun | Self::Available => None,
-        }
-    }
-
-    fn json(&self) -> Value {
-        match self {
-            Self::NotRequested => json!({"state":"not-requested"}),
-            Self::NotRun => json!({"state":"not-run"}),
-            Self::Available => json!({"state":"available"}),
-            Self::Unavailable(fallback) => fallback.json(),
-        }
-    }
-}
-
-#[derive(Default)]
-pub struct SetupTimings {
-    pub compiler_strictness_ms: Option<f64>,
-    pub typecheck_ms: Option<f64>,
-    pub baseline_ms: Option<f64>,
-    pub coverage_ms: Option<f64>,
-}
-
-impl SetupCheck {
-    fn not_run(name: &str, mutate: bool) -> Self {
-        Self {
-            name: name.into(),
-            compiler_strictness: None,
-            inferred_any: None,
-            typecheck: Check::NotRun,
-            baseline: Check::NotRun,
-            coverage: Check::NotRun,
-            selection: if mutate {
-                SetupSelection::NotRun
-            } else {
-                SetupSelection::NotRequested
-            },
-            timings: SetupTimings::default(),
-            mutant_timeout_ms: None,
-            uncapped_mutant_timeout_ms: None,
-        }
-    }
-
-    fn json(self) -> Value {
-        let timings = &self.timings;
-        json!({"name":self.name,
-            "compilerStrictness":self.compiler_strictness.as_ref().map(CompilerStrictness::json),
-            "inferredAny":self.inferred_any.as_ref().map(InferredAnySummary::json),
-            "typecheck":self.typecheck.json(),
-            "baseline":self.baseline.json(),"coverage":self.coverage.json(),
-            "selection":self.selection.json(),"timings":{"compilerStrictnessMs":timings.compiler_strictness_ms,
-                "typecheckMs":timings.typecheck_ms,"baselineMs":timings.baseline_ms,
-                "coverageMs":timings.coverage_ms},
-            "mutantTimeoutMs":self.mutant_timeout_ms,
-            "uncappedMutantTimeoutMs":self.uncapped_mutant_timeout_ms})
-    }
-}
-
-impl Check {
-    fn evidence(&self) -> Option<&CommandEvidence> {
-        match self {
-            Check::Ran(evidence) => Some(evidence),
-            Check::NotRun | Check::Reused => None,
-        }
-    }
-
-    pub fn state(&self) -> TestState {
-        match self {
-            Check::NotRun => TestState::NotRun,
-            Check::Reused => TestState::Passed,
-            Check::Ran(evidence) => evidence.state,
-        }
-    }
-
-    /// Why the runner's receipt could not be used.
-    pub fn evidence_error(&self) -> Option<&str> {
-        self.evidence()?.evidence_error.as_deref()
-    }
-
-    /// The Vitest browser setup file's own failure, from the receipt.
-    pub fn adapter_error(&self) -> Option<&str> {
-        self.evidence()?.report()?["adapterError"].as_str()
-    }
-
-    fn json(self) -> Value {
-        match self {
-            Check::NotRun => json!({"state":"not-run"}),
-            Check::Reused => json!({"state":"passed","reusedFrom":"compilerStrictness"}),
-            Check::Ran(evidence) => evidence.into_json(),
-        }
-    }
-}
-
 struct OriginalChecks {
     setups: Vec<SetupCheck>,
     baselines: Vec<TestState>,
@@ -181,21 +56,6 @@ struct OriginalChecks {
     inferred_sources: Vec<Value>,
     jobs: u64,
     complete: bool,
-}
-
-// A source's coverage, or why it could not be analyzed.
-pub struct SourceAttribution {
-    pub path: String,
-    pub result: Result<coverage::CoverageResult, String>,
-}
-
-impl SourceAttribution {
-    fn json(&self) -> Value {
-        match &self.result {
-            Ok(result) => json!({"path":self.path,"result":result.json()}),
-            Err(error) => json!({"path":self.path,"error":error}),
-        }
-    }
 }
 
 struct Attribution {
@@ -356,6 +216,51 @@ impl Assessment {
     }
 }
 
+// Records each extreme mutant's result on its function and counts the
+// functions. One still unknown leaves the extreme phase incomplete.
+fn record_pseudo_testing(
+    sources: &mut [SourceAttribution],
+    mut extreme: MutationReport,
+) -> PseudoTestingReport {
+    for outcome in &extreme.outcomes {
+        let mutant = &outcome.mutant;
+        let function = &mut sources[mutant.source_index]
+            .result
+            .as_mut()
+            .unwrap()
+            .functions[mutant.local_id];
+        function.pseudo_test = Some(match outcome.pseudo_tested() {
+            Some(true) => PseudoTest::PseudoTested,
+            Some(false) => PseudoTest::Checked,
+            None => PseudoTest::Unknown,
+        });
+    }
+    let functions = sources
+        .iter()
+        .filter_map(|source| source.result.as_ref().ok())
+        .flat_map(|measured| &measured.functions);
+    let mut pseudo_tested = 0;
+    let mut checked = 0;
+    let mut unknown = 0;
+    for function in functions {
+        match function.pseudo_test {
+            Some(PseudoTest::PseudoTested) => pseudo_tested += 1,
+            Some(PseudoTest::Checked) => checked += 1,
+            Some(PseudoTest::Unknown) => unknown += 1,
+            _ => {}
+        }
+    }
+    if unknown > 0 {
+        extreme.complete = false;
+    }
+    PseudoTestingReport {
+        extreme,
+        pseudo_tested,
+        checked,
+        unknown,
+    }
+}
+
 impl CapturedProject {
     #[cfg(test)]
     pub fn assess(self, mode: AssessmentMode, show_progress: bool) -> Result<Value, String> {
@@ -455,47 +360,9 @@ impl CapturedProject {
                 complete = false;
                 break;
             }
-            let collect =
-                || -> Result<(CommandEvidence, Value), String> {
-                    let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd))
-                        .map_err(|e| e.to_string())?;
-                    let path = cwd.join(&setup.coverage.report);
-                    regular_path(&self.directory.0, &path, true)?;
-                    if self.sources.iter().any(|(source, _)| {
-                        path_key(&self.directory.0.join(source)) == path_key(&path)
-                    }) {
-                        return Err("coverage report destination is assessment source".into());
-                    }
-                    // Only discard the configured output inside our copy, never in the checkout.
-                    if path.exists() {
-                        fs::remove_file(&path).map_err(|e| e.to_string())?;
-                    }
-                    let id = format!(
-                        "{}-{index}-coverage",
-                        evidence.file_name().unwrap().to_str().unwrap()
-                    );
-                    let mut result = self.run_job(
-                        setup,
-                        &setup.coverage.command,
-                        evidence,
-                        &id,
-                        JobKind::Coverage(&path),
-                    )?;
-                    if result.state != TestState::Passed {
-                        return Ok((result, Value::Null));
-                    }
-                    match validate_coverage_report(&self.directory.0, &path) {
-                        Ok(report) => Ok((result, report)),
-                        Err(error) => {
-                            result.state = TestState::ExecutionError;
-                            result.details["coverageError"] = json!(error);
-                            Ok((result, Value::Null))
-                        }
-                    }
-                };
             progress.phase(format_args!("coverage {:?}", setup.name));
             let phase_started = Instant::now();
-            let coverage = match collect() {
+            let coverage = match self.collect_coverage(setup, index, evidence) {
                 Ok((result, report)) => {
                     complete = result.state == TestState::Passed;
                     if complete && mutate {
@@ -536,6 +403,52 @@ impl CapturedProject {
             inferred_sources,
             jobs: commands_run,
             complete,
+        }
+    }
+
+    // Runs the setup's coverage command into a fresh report inside the copy,
+    // then validates that report.
+    fn collect_coverage(
+        &self,
+        setup: &Setup,
+        index: usize,
+        evidence: &Path,
+    ) -> Result<(CommandEvidence, Value), String> {
+        let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd)).map_err(|e| e.to_string())?;
+        let path = cwd.join(&setup.coverage.report);
+        regular_path(&self.directory.0, &path, true)?;
+        if self
+            .sources
+            .iter()
+            .any(|(source, _)| path_key(&self.directory.0.join(source)) == path_key(&path))
+        {
+            return Err("coverage report destination is assessment source".into());
+        }
+        // Only discard the configured output inside our copy, never in the checkout.
+        if path.exists() {
+            fs::remove_file(&path).map_err(|e| e.to_string())?;
+        }
+        let id = format!(
+            "{}-{index}-coverage",
+            evidence.file_name().unwrap().to_str().unwrap()
+        );
+        let mut result = self.run_job(
+            setup,
+            &setup.coverage.command,
+            evidence,
+            &id,
+            JobKind::Coverage(&path),
+        )?;
+        if result.state != TestState::Passed {
+            return Ok((result, Value::Null));
+        }
+        match validate_coverage_report(&self.directory.0, &path) {
+            Ok(report) => Ok((result, report)),
+            Err(error) => {
+                result.state = TestState::ExecutionError;
+                result.details["coverageError"] = json!(error);
+                Ok((result, Value::Null))
+            }
         }
     }
 
@@ -596,6 +509,32 @@ impl CapturedProject {
         }
     }
 
+    // One limit per setup for both phases. A worker copy's baseline can be
+    // slower than the original's, so the slowest of them sets it. Kept
+    // uncapped so a deadline shows whether timeoutMs cut it short.
+    fn mutant_timeouts(&self, setups: &[SetupCheck], workers: &Workers) -> Vec<u64> {
+        self.config
+            .setups
+            .iter()
+            .zip(setups.iter())
+            .map(|(setup, row)| {
+                let slowest = workers
+                    .baselines
+                    .iter()
+                    // Worker typechecks share this list; only test runs are baselines.
+                    .filter(|check| {
+                        check.setup == setup.name && matches!(check.phase, WorkerPhase::Baseline)
+                    })
+                    .map(|check| &check.evidence)
+                    .chain(row.baseline.evidence())
+                    .filter_map(CommandEvidence::ms)
+                    .fold(0.0, f64::max);
+                ((slowest * setup.mutant_timeout_factor).ceil() as u64)
+                    .max(setup.mutant_timeout_min_ms)
+            })
+            .collect()
+    }
+
     fn assess_mutations(
         &mut self,
         facts: &[Result<Analysis, String>],
@@ -640,30 +579,7 @@ impl CapturedProject {
         };
         let mut workers = self.prepare_workers(limit, progress);
         let ready = mutation_ready && workers.ready;
-        // One limit per setup for both phases. A worker copy's baseline can
-        // be slower than the original's, so the slowest of them sets it.
-        // Kept uncapped so a deadline shows whether timeoutMs cut it short.
-        let mutant_timeouts: Vec<u64> = self
-            .config
-            .setups
-            .iter()
-            .zip(setups.iter())
-            .map(|(setup, row)| {
-                let slowest = workers
-                    .baselines
-                    .iter()
-                    // Worker typechecks share this list; only test runs are baselines.
-                    .filter(|check| {
-                        check.setup == setup.name && matches!(check.phase, WorkerPhase::Baseline)
-                    })
-                    .map(|check| &check.evidence)
-                    .chain(row.baseline.evidence())
-                    .filter_map(CommandEvidence::ms)
-                    .fold(0.0, f64::max);
-                ((slowest * setup.mutant_timeout_factor).ceil() as u64)
-                    .max(setup.mutant_timeout_min_ms)
-            })
-            .collect();
+        let mutant_timeouts = self.mutant_timeouts(setups, &workers);
         progress.phase(format_args!("extreme mutation using source replacement"));
         let context = MutationContext {
             facts,
@@ -672,7 +588,7 @@ impl CapturedProject {
             progress,
             mutant_timeouts: &mutant_timeouts,
         };
-        let (mut extreme, can_continue) = self.mutate(
+        let (extreme, can_continue) = self.mutate(
             &context,
             ready,
             MutationKind::Extreme { sources },
@@ -681,44 +597,8 @@ impl CapturedProject {
         let operator_ready = ready && can_continue;
         let extreme_execution_complete = extreme.complete;
         commands_run += extreme.jobs() as u64;
-        for outcome in &extreme.outcomes {
-            let mutant = &outcome.mutant;
-            let function = &mut sources[mutant.source_index]
-                .result
-                .as_mut()
-                .unwrap()
-                .functions[mutant.local_id];
-            function.pseudo_test = Some(match outcome.pseudo_tested() {
-                Some(true) => PseudoTest::PseudoTested,
-                Some(false) => PseudoTest::Checked,
-                None => PseudoTest::Unknown,
-            });
-        }
-        let functions = sources
-            .iter()
-            .filter_map(|source| source.result.as_ref().ok())
-            .flat_map(|measured| &measured.functions);
-        let mut pseudo_tested = 0;
-        let mut checked = 0;
-        let mut unknown = 0;
-        for function in functions {
-            match function.pseudo_test {
-                Some(PseudoTest::PseudoTested) => pseudo_tested += 1,
-                Some(PseudoTest::Checked) => checked += 1,
-                Some(PseudoTest::Unknown) => unknown += 1,
-                _ => {}
-            }
-        }
-        if unknown > 0 {
-            extreme.complete = false;
-        }
-        complete &= extreme.complete;
-        let pseudo_testing = PseudoTestingReport {
-            extreme,
-            pseudo_tested,
-            checked,
-            unknown,
-        };
+        let pseudo_testing = record_pseudo_testing(sources, extreme);
+        complete &= pseudo_testing.extreme.complete;
         let (mut mutation, _) = self.mutate(
             &context,
             operator_ready,

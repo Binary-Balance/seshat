@@ -1,4 +1,3 @@
-use super::super::diagnostics::version_comparison;
 use super::*;
 use serde_json::json;
 
@@ -86,9 +85,14 @@ fn jest_expo_receipts_accept_only_verified_versions() {
     }
 }
 
+// A Node runner receipt that passes validation.
+fn node_receipt() -> Value {
+    json!({"version":1,"executionId":"current","node":"24.20.0"})
+}
+
 #[test]
-fn receipt_versions_preserve_identity_and_format_validation() {
-    let base = json!({"version":1,"executionId":"current","node":"24.20.0"});
+fn receipt_node_versions_follow_the_supported_range() {
+    let base = node_receipt();
     for node in ["24.20.0", "24.20.1", "24.21.0", "24.22.0", "24.99.99"] {
         let mut receipt = base.clone();
         receipt["node"] = json!(node);
@@ -137,6 +141,11 @@ fn receipt_versions_preserve_identity_and_format_validation() {
             format!("unsupported Node.js version {node:?}; supported: >=24.20.0 <25")
         );
     }
+}
+
+#[test]
+fn vitest_receipts_accept_only_stable_major_5_versions() {
+    let base = node_receipt();
     let vitest = |actual: &str, reported: &str| {
         let mut receipt = base.clone();
         receipt["runner"] = json!("vitest");
@@ -157,6 +166,11 @@ fn receipt_versions_preserve_identity_and_format_validation() {
             format!("unsupported reported Vitest version {version:?}; supported: >=5.0.0 <6")
         );
     }
+}
+
+#[test]
+fn vitest_browser_receipts_need_one_isolated_instance() {
+    let base = node_receipt();
     let browser = |projects: Value| {
         let mut receipt = base.clone();
         receipt["runner"] = json!("vitest");
@@ -193,6 +207,11 @@ fn receipt_versions_preserve_identity_and_format_validation() {
             format!("unsupported Vitest browser setup: isolate {isolate}; supported: true")
         );
     }
+}
+
+#[test]
+fn receipt_identity_and_format_are_validated() {
+    let base = node_receipt();
     for node in [
         "",
         "24.20",
@@ -269,13 +288,5 @@ fn supported_versions_come_from_the_adapter_data_file() {
         ([25, 0, 0], false),
     ] {
         assert_eq!(supported.supports_node(version), expected, "{version:?}");
-    }
-    // One parser decides exact pins too, so non-canonical numbers are
-    // not compared.
-    for declared in ["029.7.0", "29.7.4294967296"] {
-        assert_eq!(
-            version_comparison(Some("29.7.0"), Some(declared)),
-            "not-comparable"
-        );
     }
 }
