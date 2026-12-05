@@ -95,6 +95,52 @@ pub(super) fn validate_path(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+// Reject existing output links before removing stale evidence or reading data.
+fn independent_file(path: &Path) -> Result<bool, String> {
+    RegularFile::open(path, false)?
+        .independent()
+        .map_err(|e| e.to_string())
+}
+
+fn regular_path(root: &Path, path: &Path, missing_ok: bool) -> Result<(), String> {
+    validate_path(root)?;
+    validate_path(path)?;
+    let root_type = fs::symlink_metadata(root)
+        .map_err(|e| e.to_string())?
+        .file_type();
+    if !root_type.is_dir() {
+        return Err("captured root is no longer a real directory".into());
+    }
+    let relative = relative_path(root, path).ok_or("path escapes captured project")?;
+    let mut current = root.to_path_buf();
+    let components = relative.components().collect::<Vec<_>>();
+    for (index, component) in components.iter().enumerate() {
+        if !matches!(component, std::path::Component::Normal(_)) {
+            return Err("non-normal path in captured project".into());
+        }
+        current.push(component.as_os_str());
+        let final_component = index + 1 == components.len();
+        match fs::symlink_metadata(&current) {
+            Ok(metadata) => {
+                if is_link(&metadata) || (!final_component && !metadata.is_dir()) {
+                    return Err(format!("unsafe path: {}", relative.display()));
+                }
+                if final_component && (!metadata.is_file() || !independent_file(&current)?) {
+                    return Err(format!(
+                        "expected independent regular file: {}",
+                        relative.display()
+                    ));
+                }
+            }
+            Err(error) if missing_ok && error.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(());
+            }
+            Err(error) => return Err(format!("{}: {error}", relative.display())),
+        }
+    }
+    Ok(())
+}
+
 fn stable_path(path: &Path) -> String {
     let path = comparable_path(path);
     let value = path.to_str().expect("validated UTF-8 path");
@@ -2286,5 +2332,32 @@ mod tests {
                 .contains("outside the project")
         );
         fixture.assert_clean();
+    }
+
+    #[test]
+    fn report_paths_reject_links_before_removal_or_reading() {
+        let directory = OwnedDirectory::create(&std::env::temp_dir()).unwrap();
+        let root = &directory.0;
+        fs::write(root.join("original.json"), "{}").unwrap();
+        fs::create_dir(root.join("reports")).unwrap();
+        create_link(Path::new("original.json"), root.join("linked.json")).unwrap();
+        create_link(Path::new("reports"), root.join("linked-parent")).unwrap();
+        fs::hard_link(root.join("original.json"), root.join("hard.json")).unwrap();
+        for relative in [
+            "linked.json",
+            "linked-parent/missing.json",
+            "hard.json",
+            "../outside.json",
+        ] {
+            for missing_ok in [true, false] {
+                assert!(regular_path(root, &root.join(relative), missing_ok).is_err());
+            }
+        }
+        assert!(regular_path(root, &root.join("reports/new.json"), true).is_ok());
+        assert_eq!(
+            fs::read_to_string(root.join("original.json")).unwrap(),
+            "{}"
+        );
+        directory.close().unwrap();
     }
 }
