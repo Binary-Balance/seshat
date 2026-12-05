@@ -73,7 +73,7 @@ impl JobOutcome {
     /// A process that ended with `exit`, or no code, without cancellation
     /// or errors.
     #[cfg(test)]
-    pub(super) fn example(exit: Option<i32>, timed_out: bool) -> Self {
+    pub(crate) fn example(exit: Option<i32>, timed_out: bool) -> Self {
         Self {
             started: true,
             exit,
@@ -366,7 +366,7 @@ mod tests {
 
     /// How the Node runner classifies a job that left `receipt`.
     fn classify(job: &JobOutcome, receipt: Value) -> crate::assessment::TestState {
-        super::super::classify("node", job, &receipt)
+        super::super::classify(&super::super::Runner::Node, job, &receipt)
     }
 
     #[test]

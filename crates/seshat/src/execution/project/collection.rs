@@ -2349,14 +2349,7 @@ impl CapturedProject {
                 Ok(report)
             }) {
                 Ok(report) => {
-                    let state = classify(
-                        match setup.runner {
-                            Runner::Node => "node",
-                            _ => "observed",
-                        },
-                        &job,
-                        &report,
-                    );
+                    let state = classify(&setup.runner, &job, &report);
                     runner_receipt = Some(report);
                     state
                 }

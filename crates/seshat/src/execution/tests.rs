@@ -2,7 +2,7 @@ use super::*;
 use job::JobChanges;
 
 /// A job's evidence, in the state `runner`'s receipt gives it.
-fn classified(runner: &str, job: job::JobOutcome, receipt: Value) -> CommandEvidence {
+fn classified(runner: &Runner, job: job::JobOutcome, receipt: Value) -> CommandEvidence {
     CommandEvidence::example(classify(runner, &job, &receipt), job, receipt)
 }
 
@@ -22,13 +22,13 @@ fn exit_code_is_not_a_verdict() {
         let mut job = job::JobOutcome::example(Some(0), false);
         failure(&mut job);
         assert_eq!(
-            classify("node", &job, &receipt),
+            classify(&Runner::Node, &job, &receipt),
             TestState::ExecutionError,
             "{field}"
         );
         job.cancelled = true;
         assert_eq!(
-            classify("node", &job, &receipt),
+            classify(&Runner::Node, &job, &receipt),
             TestState::Cancelled,
             "{field}"
         );
@@ -36,12 +36,12 @@ fn exit_code_is_not_a_verdict() {
     let mut cancelled = job::JobOutcome::example(Some(1), true);
     cancelled.cancelled = true;
     assert_eq!(
-        classify("node", &cancelled, &Value::Null),
+        classify(&Runner::Node, &cancelled, &Value::Null),
         TestState::Cancelled
     );
     assert_eq!(
         classify(
-            "node",
+            &Runner::Node,
             &job::JobOutcome::example(Some(1), false),
             &Value::Null
         ),
@@ -49,7 +49,7 @@ fn exit_code_is_not_a_verdict() {
     );
     assert_eq!(
         classify(
-            "node",
+            &Runner::Node,
             &job::JobOutcome::example(Some(1), true),
             &Value::Null
         ),
@@ -57,7 +57,7 @@ fn exit_code_is_not_a_verdict() {
     );
     assert_eq!(
         classify(
-            "node",
+            &Runner::Node,
             &job::JobOutcome::example(Some(0), false),
             &json!({"complete":true,"passed":0,"failed":0,"errors":0})
         ),
@@ -67,7 +67,7 @@ fn exit_code_is_not_a_verdict() {
 
 #[test]
 fn truncated_output_does_not_change_receipt_verdicts() {
-    for runner in ["node", "observed"] {
+    for runner in [&Runner::Node, &Runner::Jest] {
         for (exit, passed, failed, expected) in
             [(0, 1, 0, TestState::Passed), (1, 0, 1, TestState::Failed)]
         {
@@ -96,7 +96,7 @@ fn only_cleaned_up_execution_errors_allow_more_mutants() {
         json!({"complete":false}),
         json!({"complete":true,"passed":"invalid","failed":0,"errors":0}),
     ] {
-        let outcome = classified("observed", job(), report);
+        let outcome = classified(&Runner::Jest, job(), report);
         assert_eq!(outcome.state, TestState::ExecutionError);
         assert!(outcome.can_continue_mutation(), "{:?}", outcome.receipt);
     }
@@ -130,7 +130,7 @@ fn only_cleaned_up_job_deadlines_continue_or_count() {
         job.output_truncated = true;
         job
     };
-    let outcome = classified("observed", job(), Value::Null);
+    let outcome = classified(&Runner::Jest, job(), Value::Null);
     assert_eq!(outcome.state, TestState::TimedOut);
     assert!(outcome.can_continue_mutation());
     assert_eq!(
@@ -155,10 +155,10 @@ fn only_cleaned_up_job_deadlines_continue_or_count() {
         .map(|(field, failure)| {
             let mut job = job();
             failure(&mut job);
-            (*field, classified("observed", job, Value::Null))
+            (*field, classified(&Runner::Jest, job, Value::Null))
         })
         .collect();
-    let mut source_changed = classified("observed", job(), Value::Null);
+    let mut source_changed = classified(&Runner::Jest, job(), Value::Null);
     source_changed.source_error = Some("captured source changed".into());
     changed.push(("sourceError", source_changed));
     for (field, outcome) in changed {
@@ -175,7 +175,7 @@ fn only_cleaned_up_job_deadlines_continue_or_count() {
 fn only_bounded_runner_timeouts_allow_more_mutants() {
     let receipt = json!({"complete":true,"passed":0,"failed":1,"errors":0,"timeouts":1});
     let job = || job::JobOutcome::example(Some(1), false);
-    let outcome = classified("observed", job(), receipt.clone());
+    let outcome = classified(&Runner::Jest, job(), receipt.clone());
     assert!(outcome.can_continue_mutation());
     assert_eq!(outcome.assessment_state(false, true), TestState::TimedOut);
     assert_eq!(
@@ -200,7 +200,7 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
     ] {
         let mut changed = receipt.clone();
         changed[field] = value;
-        let outcome = classified("observed", job(), changed);
+        let outcome = classified(&Runner::Jest, job(), changed);
         assert_eq!(outcome.state, expected, "{field}");
         assert_eq!(
             outcome.can_continue_mutation(),
@@ -230,7 +230,7 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
     for (field, failure) in failures {
         let mut job = job();
         failure(&mut job);
-        let outcome = classified("observed", job, receipt.clone());
+        let outcome = classified(&Runner::Jest, job, receipt.clone());
         assert!(!outcome.can_continue_mutation(), "{field}");
         assert_ne!(
             outcome.assessment_state(true, true),
@@ -244,7 +244,7 @@ fn only_bounded_runner_timeouts_allow_more_mutants() {
 fn observed_failures_require_complete_hook_evidence() {
     let receipt = json!({"complete":true,"passed":0,"failed":1,"errors":0,"timeouts":0});
     let job = job::JobOutcome::example(Some(1), false);
-    assert_eq!(classify("observed", &job, &receipt), TestState::Failed);
+    assert_eq!(classify(&Runner::Jest, &job, &receipt), TestState::Failed);
     for (field, value, expected) in [
         ("errors", json!(1), TestState::ExecutionError),
         ("complete", json!(false), TestState::ExecutionError),
@@ -253,7 +253,7 @@ fn observed_failures_require_complete_hook_evidence() {
     ] {
         let mut changed = receipt.clone();
         changed[field] = value;
-        assert_eq!(classify("observed", &job, &changed), expected);
+        assert_eq!(classify(&Runner::Jest, &job, &changed), expected);
     }
 }
 
@@ -262,7 +262,7 @@ fn jest_hook_kills_require_all_errors_to_be_attributed() {
     let receipt = json!({"runner":"jest","complete":true,"passed":2,"failed":1,"errors":2,
         "testHookErrors":2,"timeouts":0});
     let job = || job::JobOutcome::example(Some(1), false);
-    let outcome = classified("observed", job(), receipt.clone());
+    let outcome = classified(&Runner::Jest, job(), receipt.clone());
     assert_eq!(outcome.state, TestState::Failed);
     assert!(outcome.can_continue_mutation());
     for (field, value) in [
@@ -286,7 +286,7 @@ fn jest_hook_kills_require_all_errors_to_be_attributed() {
     ] {
         let mut changed = receipt.clone();
         changed[field] = value;
-        let outcome = classified("observed", job(), changed);
+        let outcome = classified(&Runner::Jest, job(), changed);
         assert_eq!(outcome.state, TestState::ExecutionError, "{field}");
         // The job itself was cleaned up, so later mutants still run.
         assert!(outcome.can_continue_mutation(), "{field}");
@@ -307,7 +307,7 @@ fn jest_hook_kills_require_all_errors_to_be_attributed() {
         let mut job = job();
         failure(&mut job);
         assert_eq!(
-            classify("observed", &job, &receipt),
+            classify(&Runner::Jest, &job, &receipt),
             TestState::ExecutionError,
             "{field}"
         );
@@ -315,16 +315,16 @@ fn jest_hook_kills_require_all_errors_to_be_attributed() {
     let mut missing = receipt.clone();
     missing.as_object_mut().unwrap().remove("testHookErrors");
     assert_eq!(
-        classify("observed", &job(), &missing),
+        classify(&Runner::Jest, &job(), &missing),
         TestState::ExecutionError
     );
     assert_eq!(
-        classify("node", &job(), &receipt),
+        classify(&Runner::Node, &job(), &receipt),
         TestState::ExecutionError
     );
     let mut timeout = receipt;
     timeout["timeouts"] = json!(1);
-    let outcome = classified("observed", job(), timeout);
+    let outcome = classified(&Runner::Jest, job(), timeout);
     assert_eq!(outcome.state, TestState::TimedOut);
     assert!(!outcome.can_continue_mutation());
 }

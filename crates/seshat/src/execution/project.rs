@@ -309,7 +309,7 @@ fn default_mutant_timeout_factor() -> f64 {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
-enum Runner {
+pub(crate) enum Runner {
     Node,
     Jest,
     Vitest,

@@ -8,7 +8,6 @@ use crate::{analysis::Analysis, assessment};
 use assessment::TestState;
 use files::RegularFile;
 use percent_encoding::{AsciiSet, CONTROLS, percent_encode};
-pub(crate) use project::SUPPORTED_VERSIONS;
 pub use project::{
     Assessment, AssessmentMode, CapturedProject, CompilerStrictness, Diagnostics, FindingState,
     InferredAnySummary, MutantOutcome, MutantSetup, MutationReport, PseudoTestingReport, Ranking,
@@ -16,6 +15,7 @@ pub use project::{
 };
 #[cfg(test)]
 pub use project::{Check, OperatorCount, SetupSelection};
+pub(crate) use project::{Runner, SUPPORTED_VERSIONS};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -411,41 +411,33 @@ fn job_failure(job: &job::JobOutcome) -> Option<TestState> {
     }
 }
 
-pub(crate) fn classify(runner: &str, job: &job::JobOutcome, report: &Value) -> TestState {
+/// A test job's state from its receipt: the Node reporter's for `Node`,
+/// the observed Jest or Vitest reporter's otherwise.
+pub(crate) fn classify(runner: &Runner, job: &job::JobOutcome, report: &Value) -> TestState {
     if let Some(state) = job_failure(job) {
         return state;
     }
-    // ponytail: legacy Jest/Vitest use single-test totals; captured jobs require observed receipts.
-    let (passed, failed, errors) = if matches!(runner, "node" | "observed") {
-        if report["complete"] != true {
-            return TestState::ExecutionError;
-        }
-        (
-            report["passed"].as_u64(),
-            report["failed"].as_u64(),
-            report["errors"].as_u64(),
-        )
-    } else {
-        let failed = report["numFailedTests"].as_u64();
-        let suites = report["numFailedTestSuites"].as_u64();
-        (
-            report["numPassedTests"].as_u64(),
-            failed,
-            suites.map(|n| if failed == Some(0) { n } else { 0 }),
-        )
-    };
-    let (Some(passed), Some(failed), Some(errors)) = (passed, failed, errors) else {
+    if report["complete"] != true {
+        return TestState::ExecutionError;
+    }
+    let (Some(passed), Some(failed), Some(errors)) = (
+        report["passed"].as_u64(),
+        report["failed"].as_u64(),
+        report["errors"].as_u64(),
+    ) else {
         return TestState::ExecutionError;
     };
     let test_hook_errors = match report.get("testHookErrors") {
         None => 0,
-        Some(value) if runner == "observed" && report["runner"] == "jest" => match value.as_u64() {
-            Some(count) if count <= errors => count,
-            _ => return TestState::ExecutionError,
-        },
+        Some(value) if matches!(runner, Runner::Jest) && report["runner"] == "jest" => {
+            match value.as_u64() {
+                Some(count) if count <= errors => count,
+                _ => return TestState::ExecutionError,
+            }
+        }
         Some(_) => return TestState::ExecutionError,
     };
-    if runner == "observed" {
+    if !matches!(runner, Runner::Node) {
         match report["timeouts"].as_u64() {
             Some(0) => {}
             Some(_) => return TestState::TimedOut,

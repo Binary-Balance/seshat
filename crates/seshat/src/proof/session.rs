@@ -4,8 +4,9 @@ use crate::{
     analysis::Analysis,
     assessment::{self, TestState},
     execution::{
-        CommandEvidence, cancellation_signal, check_cancellation, classify, files::RegularFile,
-        job, module_path, observe_node_loads, read_json_report, validate_command,
+        CommandEvidence, Runner, cancellation_signal, check_cancellation, classify,
+        files::RegularFile, job, module_path, observe_node_loads, read_json_report,
+        validate_command,
     },
 };
 use serde_json::{Value, json};
@@ -52,6 +53,24 @@ impl ProofRunner {
             Self::Vitest => "vitest",
         }
     }
+}
+
+/// Restates a Jest or Vitest JSON report's totals as a Node receipt, so
+/// `classify` judges them by the same rules. Such reports carry no
+/// completeness or timeout evidence, and any hook-error count is rejected.
+fn totals_receipt(report: &Value) -> Value {
+    let failed = report["numFailedTests"].as_u64();
+    let suites = report["numFailedTestSuites"].as_u64();
+    let mut receipt = json!({
+        "complete": true,
+        "passed": report["numPassedTests"],
+        "failed": report["numFailedTests"],
+        "errors": suites.map(|n| if failed == Some(0) { n } else { 0 }),
+    });
+    if let Some(errors) = report.get("testHookErrors") {
+        receipt["testHookErrors"] = errors.clone();
+    }
+    receipt
 }
 
 /// A manifest command.
@@ -299,7 +318,17 @@ impl Session {
                 TestState::ExecutionError
             }
         } else {
-            classify(self.config.runner.label(), &job, &report)
+            match self.config.runner {
+                ProofRunner::Node => classify(&Runner::Node, &job, &report),
+                // An observed receipt names its runner.
+                ProofRunner::Observed if report["runner"] == "jest" => {
+                    classify(&Runner::Jest, &job, &report)
+                }
+                ProofRunner::Observed => classify(&Runner::Vitest, &job, &report),
+                ProofRunner::Jest | ProofRunner::Vitest => {
+                    classify(&Runner::Node, &job, &totals_receipt(&report))
+                }
+            }
         };
         let mut outcome = CommandEvidence {
             state,
@@ -451,5 +480,28 @@ mod tests {
                 .unwrap_err()
                 .contains("clock")
         );
+    }
+
+    #[test]
+    fn runner_totals_are_judged_as_node_receipts() {
+        let totals = |passed, failed, suites| json!({"numPassedTests":passed,"numFailedTests":failed,"numFailedTestSuites":suites});
+        let judge = |exit, report: &Value| {
+            classify(
+                &Runner::Node,
+                &job::JobOutcome::example(Some(exit), false),
+                &totals_receipt(report),
+            )
+        };
+        assert_eq!(judge(0, &totals(1, 0, 0)), TestState::Passed);
+        assert_eq!(judge(1, &totals(0, 1, 1)), TestState::Failed);
+        // A failed suite without a failed test did not load or set up.
+        assert_eq!(judge(1, &totals(1, 0, 1)), TestState::ExecutionError);
+        assert_eq!(
+            judge(0, &json!({"numPassedTests":1,"numFailedTests":0})),
+            TestState::ExecutionError
+        );
+        let mut hooks = totals(0, 1, 1);
+        hooks["testHookErrors"] = json!(0);
+        assert_eq!(judge(1, &hooks), TestState::ExecutionError);
     }
 }
