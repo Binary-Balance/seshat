@@ -9,7 +9,9 @@ process supervision policy.
 
 ## Reproduce and inspect
 
-Run the [benchmark driver](../../benchmarks/audit-performance/README.md). The
+The benchmark driver, `benchmarks/audit-performance`, was removed in
+[#365](https://github.com/Binary-Balance/seshat/pull/365); check out the measured
+source revision to run it. The
 [raw evidence](../../outputs/audit-performance.json) records the measured source
 revision and source hashes, environment, build costs, executable hashes, all
 microbenchmark samples and every Node workspace run. The asset-byte metadata

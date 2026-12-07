@@ -67,7 +67,7 @@ In the installed code,
 [`runner` option docs](https://vitest.dev/config/runner) and the
 [browser mode guide](https://vitest.dev/guide/browser/) do not mention this.
 
-So the shipped [`vitest-runner.mjs`](../../benchmarks/proofs/vitest-runner.mjs)
+So the shipped [`vitest-runner.mjs`](../../crates/seshat/adapters/vitest-runner.mjs)
 cannot be used. A browser config that keeps the Node runner setting produces
 no evidence and stops at the baseline (`missing-evidence`).
 
@@ -146,9 +146,9 @@ both stop at the baseline as execution errors.
 ### Embedded adapter
 
 For #293, Seshat embeds the setup file as
-[`vitest-browser-setup.mjs`](../../benchmarks/proofs/vitest-browser-setup.mjs)
+[`vitest-browser-setup.mjs`](../../crates/seshat/adapters/vitest-browser-setup.mjs)
 and adds it with a small Vite plugin,
-[`vitest-browser-plugin.mjs`](../../benchmarks/proofs/vitest-browser-plugin.mjs).
+[`vitest-browser-plugin.mjs`](../../crates/seshat/adapters/vitest-browser-plugin.mjs).
 Each job gets the plugin's file URL in `SESHAT_VITEST_BROWSER`, so the user's
 config needs one line, which does nothing outside Seshat:
 
