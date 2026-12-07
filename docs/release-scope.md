@@ -271,7 +271,7 @@ The implementation starts with timings and counters already available during
 execution and measures the diagnostics' own overhead. Detailed CPU/memory
 profiling, dashboards and automatic tuning are outside this scope. The exact
 fields, progress frequency and tuning procedure are documented in the
-[CLI candidate proof](../benchmarks/proofs/README.md#cli-candidate).
+[CLI proof](../benchmarks/proofs/README.md#cli).
 
 ## README requirements
 
