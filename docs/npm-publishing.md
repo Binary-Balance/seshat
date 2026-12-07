@@ -17,7 +17,9 @@ All eight names were published in [0.19.0](releases/0.19.0.md) and have
 configured trusted publishers. That release's audit is preserved as
 [JSON](releases/0.19.0-audit.json) and
 [Markdown](releases/0.19.0-audit.md). The
-[0.20.0 release](releases/0.20.0.md) is published. The
+[0.20.0 release](releases/0.20.0.md) is published and its audit is archived
+as [JSON](releases/0.20.0-audit.json) and [Markdown](releases/0.20.0-audit.md).
+The [0.20.1 candidate](releases/0.20.1.md) is in preparation. The
 [current audit](research/release-notice-audit.md) records the most recently
 audited archives; verify its candidate version before using it.
 Releases before 0.19.0 keep their complete six-package sets.
