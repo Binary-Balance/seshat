@@ -25,12 +25,12 @@ insufficiently tested code.
 npm install --save-dev @binary-balance/seshat
 ```
 
-Seshat needs Node `>=24.20.0 <25`. The published 0.20.0 release installs a
+Seshat needs Node `>=24.20.0 <25`. The published 0.20.1 release installs a
 prebuilt binary for Linux x64/ARM64 (glibc or musl), macOS x64/ARM64 or Windows
 x64, so Rust is not required.
 
 Alpine support is verified on Alpine 3.24.2 x64/ARM64 with experimental Node
-musl builds. See the [release notes](docs/releases/0.20.0.md) and
+musl builds. See the [release notes](docs/releases/0.20.1.md) and
 [platform support matrix](docs/platform-support.md) for the verified limits.
 
 The project being assessed must already have its own dependencies installed,

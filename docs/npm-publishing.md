@@ -19,7 +19,7 @@ configured trusted publishers. That release's audit is preserved as
 [Markdown](releases/0.19.0-audit.md). The
 [0.20.0 release](releases/0.20.0.md) is published and its audit is archived
 as [JSON](releases/0.20.0-audit.json) and [Markdown](releases/0.20.0-audit.md).
-The [0.20.1 candidate](releases/0.20.1.md) is in preparation. The
+The [0.20.1 release](releases/0.20.1.md) is published. The
 [current audit](research/release-notice-audit.md) records the most recently
 audited archives; verify its candidate version before using it.
 Releases before 0.19.0 keep their complete six-package sets.
