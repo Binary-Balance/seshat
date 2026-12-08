@@ -27,7 +27,7 @@ oxc_ast = "=0.148.0"
 oxc_ast_visit = "=0.148.0"
 oxc_parser = "=0.148.0"
 oxc_span = "=0.148.0"
-serde_json = "=1.0.151"
+serde_json = "=1.0.157"
 serde = { version = "=1.0.229", features = ["derive"] }
 glob = "=0.3.3"
 percent-encoding = "=2.3.2"
