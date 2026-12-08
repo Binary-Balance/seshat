@@ -7,7 +7,8 @@ implementation; changes to these design choices require renewed discussion.
 The published [0.19.0 release](releases/0.19.0.md) adds Alpine x64/ARM64
 support after the original five-host release. The
 published [0.20.0 release](releases/0.20.0.md) adds optional Git history ranking.
-The [0.20.1 candidate](releases/0.20.1.md) prepares fixes from a code review.
+The published [0.20.1 release](releases/0.20.1.md) fixes defects found by a code
+review.
 
 ## First release
 
