@@ -31,12 +31,13 @@ native Windows tests.
 
 `crates/seshat/Cargo.toml` sets allowed dependency versions. Oxc's direct crates
 use matching exact requirements because their APIs must move together. The
-`serde` and `serde_json` major-version requirements allow compatible updates.
+other direct dependencies also use exact requirements.
 `crates/seshat/Cargo.lock` records exact resolved versions, sources and checksums
-for both, including transitive and target-specific dependencies. Release and CI
-builds use `--locked` to reject a missing or changed resolution. Exact manifest
-requirements do not freeze transitive dependencies; replacing every range with
-an exact requirement adds no release reproducibility beyond the committed lock.
+for all of them, including transitive and target-specific dependencies.
+Release and CI builds use `--locked` to reject a missing or changed
+resolution. Exact manifest requirements do not freeze transitive dependencies;
+replacing every range with an exact requirement adds no release
+reproducibility beyond the committed lock.
 See Cargo's [dependency requirements](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html)
 and [`--locked` documentation](https://doc.rust-lang.org/cargo/commands/cargo-build.html#manifest-options).
 
