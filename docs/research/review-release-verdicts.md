@@ -31,8 +31,10 @@ evidence; they describe record occurrences, not independent executions.
 
 Baseline direct build head: `b9066e16b125b3c196344427f1364c3acb893256`
 ([PR #318](https://github.com/Binary-Balance/seshat/pull/318)).
-Candidate direct build head: `8186c217291d0284c8b63bc995ca4b2abd2c2585`
-([PR #385](https://github.com/Binary-Balance/seshat/pull/385)).
+Candidate direct build head: `ed72431637f595e86298b269fef400ad5d593a7c`
+([PR #386](https://github.com/Binary-Balance/seshat/pull/386)), which updates
+`serde_json` on the 0.20.1 source prepared in
+[PR #385](https://github.com/Binary-Balance/seshat/pull/385).
 Exact source revisions, Git object IDs, artifact IDs/digests and member hashes
 are in [comparison JSON](review-release-verdicts.json) and
 [artifact verification](review-release-artifacts.json).
@@ -52,13 +54,13 @@ and none maps to a behaviour change in the [release notes](../releases/0.20.1.md
   Node example's collector does. The Node example reports `available` in both
   releases. The example changed, not Seshat. The release notes record it
   under internal changes.
-- **Injected faults, which vary by design.** 16 setup states change
+- **Injected faults, which vary by design.** 18 setup states change
   between `not-run` and `execution-error` in injected source-corruption cases,
-  where the corruption races with other workers; 8 report occurrences
+  where the corruption races with other workers; 16 report occurrences
   change total jobs by one. Overall verdicts and incomplete states match.
-- **Receipt numbering and Windows exits.** 38 execution-state differences
-  are missing-receipt filename numbering, 36 of them in injected
-  receipt-error cases. 10 cancelled Windows child exits differ between
+- **Receipt numbering and Windows exits.** 22 execution-state differences
+  are missing-receipt filename numbering, 20 of them in injected
+  receipt-error cases. 7 cancelled Windows child exits differ between
   `-1073741510` and `1`, in both directions; cancellation flags match.
 - **Node patch release.** The macOS ARM64 latest-Node job asks for the latest
   Node 24.x in both builds and ran 24.23.0 instead of 24.22.3.
@@ -71,7 +73,7 @@ and none maps to a behaviour change in the [release notes](../releases/0.20.1.md
   in [#362](https://github.com/Binary-Balance/seshat/pull/362) rewrote.
 - **Build identity.** 45 expected missing-package errors reflect
   0.20.0 → 0.20.1; 4 supervision binary hashes and
-  1 host kernel value differ. All 316 process-summary
+  1 host kernel value differ. All 340 process-summary
   differences are stderr text that differs only in digits. No shared numeric
   process status changes.
 
@@ -94,6 +96,9 @@ of the 127 changed proof, example and workflow paths traces only to
 the 19 listed commits, recorded per path in `fixtureSourceVerification`. Scenario
 identity rests on unchanged report pointers, outcome identities, source arrays
 and fixture hashes.
+
+The candidate build head also updates `serde_json` from 1.0.151 to 1.0.157 in
+`crates/seshat`. That commit changes no proof, example or workflow path.
 
 ## Reproduce and limits
 
@@ -122,10 +127,13 @@ The scripts are the 0.20.0 ones with these changes. No assertion was dropped.
   setting is the same and the runner supplied a newer patch release.
 - Added: the 0.20.0 side must match the previous comparison's candidate side.
   Stderr differences must be digits only.
+- Updated for the rebuilt candidate: the expected candidate build head, and
+  the listed commit for the 0.20.1 preparation, which is now its squash
+  merge on `main` (#385).
 
 The JSON retains every measured job/timing value and verifier/comparator/report
-script hashes. Verification took 10.322s;
-the final comparison took 8.751s.
+script hashes. Verification took 10.477s;
+the final comparison took 16.904s.
 These are analysis-command durations, not product performance measurements.
 No browser defaults or verdict differences are removed. This checks retained
 CI fixture executions without rerunning fixtures and cannot establish behavior
