@@ -4,7 +4,7 @@ This tracks native build and packaging slices of [#125](https://github.com/Binar
 It tests native musl builds and the existing assessment and process supervision
 proofs, then stages and installs the musl packages locally. These are historical
 prerequisite proofs. Alpine packages were published in [0.19.0](releases/0.19.0.md);
-the current release is [0.20.1](releases/0.20.1.md).
+the current release is [0.20.2](releases/0.20.2.md).
 
 ## Candidate environment
 
