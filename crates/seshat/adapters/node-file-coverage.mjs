@@ -88,12 +88,10 @@ if (
             parentPid: process.ppid,
             coverage: started ? result : { complete: false, sources: [] },
           };
-          let json = JSON.stringify(record);
-          if (Buffer.byteLength(json) > 16384) {
-            record.coverage = { complete: false, sources: [] };
-            json = JSON.stringify(record);
-          }
-          writeFileSync(`${stem}.json`, json, { flag: "wx" });
+          // The reporter bounds what it reads, and says so when that drops this.
+          writeFileSync(`${stem}.json`, JSON.stringify(record), {
+            flag: "wx",
+          });
         }
       }
     };

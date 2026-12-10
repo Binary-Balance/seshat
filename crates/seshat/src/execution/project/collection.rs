@@ -346,7 +346,13 @@ impl CapturedProject {
                     "{}-{index}-baseline",
                     evidence.file_name().unwrap().to_str().unwrap()
                 );
-                self.run_job(setup, &setup.test, evidence, &id, JobKind::Test)
+                // Only mutation selects tests, so only it compares what ran.
+                let kind = if mutate {
+                    JobKind::Baseline
+                } else {
+                    JobKind::Test
+                };
+                self.run_job(setup, &setup.test, evidence, &id, kind)
             };
             progress.phase(format_args!("baseline {:?}", setup.name));
             let phase_started = Instant::now();
@@ -362,19 +368,13 @@ impl CapturedProject {
             }
             progress.phase(format_args!("coverage {:?}", setup.name));
             let phase_started = Instant::now();
-            let coverage = match self.collect_coverage(setup, index, evidence) {
+            let coverage = match self.collect_coverage(setup, index, evidence, mutate) {
                 Ok((result, report)) => {
                     complete = result.state == TestState::Passed;
                     if complete && mutate {
                         let baseline = setups[index].baseline.evidence();
                         self.test_selection[index] = selection::SetupEvidence::collect(
-                            self,
-                            setup,
-                            baseline
-                                .and_then(CommandEvidence::report)
-                                .unwrap_or(&Value::Null),
-                            result.report().unwrap_or(&Value::Null),
-                            &report,
+                            self, setup, baseline, &result, &report,
                         );
                         setups[index].selection = match &self.test_selection[index] {
                             Ok(_) => SetupSelection::Available,
@@ -413,6 +413,7 @@ impl CapturedProject {
         setup: &Setup,
         index: usize,
         evidence: &Path,
+        mutate: bool,
     ) -> Result<(CommandEvidence, Value), String> {
         let cwd = fs::canonicalize(self.directory.0.join(&setup.cwd)).map_err(|e| e.to_string())?;
         let path = cwd.join(&setup.coverage.report);
@@ -437,7 +438,7 @@ impl CapturedProject {
             &setup.coverage.command,
             evidence,
             &id,
-            JobKind::Coverage(&path),
+            JobKind::Coverage(&path, mutate),
         )?;
         if result.state != TestState::Passed {
             return Ok((result, Value::Null));

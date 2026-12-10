@@ -60,8 +60,13 @@ const valid = [
   "late-delete",
   "artifact-cleanup",
   "process-error",
+  "large",
   ...Object.keys(aliases),
 ];
+// The large case: more test names and loaded sources than fit in 16 KiB,
+// the size at which the adapters used to drop test evidence (#388).
+const largeTests = 3000,
+  largeSources = 200;
 const cases = (values.cases ?? valid.join(",")).split(",");
 assert.ok(cases.every((name) => valid.includes(name)));
 const work = workDirectory("jest-node-selection");
@@ -351,7 +356,7 @@ for (const runner of runners) {
     if (name === "missing") {
       write(
         "drop-coverage.mjs",
-        "import {spawnSync} from 'node:child_process';import {readFileSync,writeFileSync} from 'node:fs';const run=spawnSync(process.execPath,process.argv.slice(2),{stdio:'inherit'});if(run.status===0){const path=process.env.SESHAT_RECEIPT;const value=JSON.parse(readFileSync(path,'utf8'));delete value.fileCoverage;writeFileSync(path,JSON.stringify(value));}process.exit(run.status??2);\n",
+        "import {spawnSync} from 'node:child_process';import {existsSync,readFileSync,writeFileSync} from 'node:fs';const run=spawnSync(process.execPath,process.argv.slice(2),{stdio:'inherit'});const path=process.env.SESHAT_RECEIPT+'.test-evidence';if(run.status===0&&existsSync(path)){const value=JSON.parse(readFileSync(path,'utf8'));delete value.fileCoverage;writeFileSync(path,JSON.stringify(value));}process.exit(run.status??2);\n",
       );
       config.capture.push("drop-coverage.mjs");
       config.setups[0].coverage.command = [
@@ -363,6 +368,29 @@ for (const runner of runners) {
     if (name === "empty") {
       write(first, "");
       write(second, "");
+    }
+    if (name === "large") {
+      mkdirSync(join(project, "extra"), { recursive: true });
+      const extras = Array.from(
+        { length: largeSources },
+        (_, i) => `extra/source-number-${i}.ts`,
+      );
+      for (const [i, path] of extras.entries())
+        write(path, `export const value${i} = ${i};\n`);
+      write(
+        second,
+        (jest ? "" : "import {test} from 'node:test';") +
+          extras
+            .map((path) => `import './${jest ? path.slice(0, -3) : path}';`)
+            .join("") +
+          `\nfor(let i=0;i<${largeTests};i++)test('an unrelated test with a long enough name '+i,()=>{});\n`,
+      );
+      config.source.include.push(...extras);
+      config.capture.push("extra");
+      if (jest)
+        config.setups[0].coverage.command.push(
+          "--collectCoverageFrom=extra/*.ts",
+        );
     }
     if (name === "changed")
       write(
@@ -480,6 +508,29 @@ for (const runner of runners) {
             full.result.mutation.jobsAttempted,
           "zero coverage must save jobs",
         );
+      if (name === "large") {
+        const setup = selected.result.setups[0];
+        assert.deepEqual(setup.selection, { state: "available" });
+        const unrelatedFile = (row) => row.file.endsWith(`/${second}`);
+        const names = setup.baseline.testEvidence.files.find(unrelatedFile);
+        assert.equal(names.tests.length, largeTests);
+        assert.ok(Buffer.byteLength(JSON.stringify(names)) > 16384);
+        const loaded =
+          setup.coverage.testEvidence.fileCoverage.files.find(unrelatedFile);
+        // Loaded sources that never ran are checked, then left out.
+        assert.deepEqual(loaded.sources, []);
+        assert.ok(
+          Buffer.byteLength(JSON.stringify(setup.baseline.report)) < 2048,
+          "the receipt must stay small",
+        );
+        for (const row of rows(selected))
+          for (const job of row.setups)
+            assert.equal(
+              "testEvidence" in job,
+              false,
+              "a confirmed job must not repeat the tests it ran",
+            );
+      }
       if (Object.hasOwn(aliases, name)) {
         assert.deepEqual(selected.result.setups[0].selection, {
           state: "unavailable",
@@ -511,13 +562,16 @@ for (const runner of runners) {
         for (const setup of retries) {
           assert.equal(setup.jobsAttempted, 2);
           assert.deepEqual(setup.selection.requestedFiles, [first]);
+          // Only the unconfirmed attempt keeps the tests it ran.
           assert.ok(
-            setup.selection.selectedAttempt.report.tests.some((test) =>
-              test.id.includes("extra mutant test"),
+            setup.selection.selectedAttempt.testEvidence.files.some((row) =>
+              row.tests.some((id) => id.includes("extra mutant test")),
             ),
           );
+          const baseline = selected.result.setups[0].baseline.report;
           assert.ok(
-            setup.report.tests.some((test) => test.file.endsWith(second)),
+            setup.report.passed + setup.report.failed >=
+              baseline.passed + baseline.failed,
             "full retry must include unrelated files",
           );
         }

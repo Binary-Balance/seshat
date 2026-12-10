@@ -524,11 +524,24 @@ Attempted or zero-covered mutant setup rows also retain `selection`:
 | `reason` | Why the full command was used, or `verified-zero-coverage` when no job was needed. `declared-equivalent` means proved zero coverage would have skipped the job, but the mutant is declared equivalent. |
 | `requestedFiles`, `selectedAttempt` | When a selected run's executed test identities did not match the baseline, retain the requested files and first attempt before rerunning the full command. |
 
-Vitest receipts include `testFiles` and executed `tests` with file/name identities.
-The baseline and coverage workloads must match before selection is available.
-Coverage receipts also retain versioned `fileCoverage` evidence for each test file
-and selected source. Selection currently supports isolated Vitest Node workers
-with Istanbul coverage; unsupported or ambiguous setups use full commands.
+With selection enabled, each setup's `baseline` and `coverage` rows have
+`testEvidence` when the runner recorded which tests ran. Its `files` lists each
+test file with the names of its executed `tests`. The baseline and coverage
+workloads must match before selection is available. The coverage row's
+`testEvidence` also has versioned `fileCoverage`: for each test file, the
+assessed sources it ran, with `hit` for code run by tests and `static` for
+functions run while the module loaded. A source the file loaded but never ran is
+not listed. Mutant rows do not repeat this evidence, except a `selectedAttempt`,
+which keeps the tests that failed to match, or `testEvidenceError` with one of
+the reason codes below when it has none. The runner `report` holds none of it.
+Like `report`, the shape of `testEvidence` is evidence for diagnosis, not a
+stable contract.
+
+When test evidence cannot be used, `result.setups[].selection.reason` says why:
+`missing-test-files` when the runner recorded none, `test-evidence-too-large`
+when it is over the [size limit](configuration.md#mutation-execution), and
+`invalid-test-evidence` when the file is unreadable or belongs to another job.
+Unsupported or ambiguous setups use full commands.
 Raw coverage IDs outside the assessed source identities, including query-suffixed
 imports, also force full commands because their remapping is unverified.
 The selected set covers any executed code in the source file, rather than only

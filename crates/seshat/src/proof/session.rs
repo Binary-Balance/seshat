@@ -261,6 +261,7 @@ impl Session {
                 source_error: None,
                 evidence_error: None,
                 receipt: None,
+                test_evidence: None,
                 details: json!({"cancelled":true,"exit":null,"ms":0}),
             });
         }
@@ -338,6 +339,7 @@ impl Session {
             source_error: None,
             evidence_error,
             receipt: Some(report),
+            test_evidence: None,
             details: json!({}),
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());

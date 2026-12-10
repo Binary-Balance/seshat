@@ -745,6 +745,14 @@ counter changes from before instrumented imports through cleanup; reset,
 replacement, deletion and incomplete lifecycle evidence disable attribution.
 See the [Jest/Node selection evidence](research/jest-node-selection.md).
 
+The runner adapters record the tests each job ran in a file of their own,
+beside the job's receipt, so a large suite cannot make a verdict unreadable.
+Seshat reads up to 32 MiB of this test evidence per job, which holds roughly
+200,000 tests at about 150 bytes each. Above that, or when one test file's own
+evidence is over the limit, the setup's selection is `unavailable` with reason
+`test-evidence-too-large` and every mutant runs the full command. Verdicts are
+unaffected.
+
 Selection requires matching baseline and coverage test identities, complete
 file attribution and supported command arguments. Module-level mutants and
 sources whose functions execute during module loading use full commands.
@@ -764,8 +772,9 @@ for extreme mutations remains in effect.
 Tests must run independently across files. State or ordering dependencies between
 files can change verdicts when other files are omitted. Disable selection for
 such suites. Matched proof fixtures cannot establish independence for every
-consumer project. Reports retain the selection, executed-test evidence and
-fallback reasons; see the [report format](report-format.md#mutation-assessment).
+consumer project. Reports retain the selection, the baseline and coverage
+jobs' executed-test evidence and the fallback reasons; see the
+[report format](report-format.md#mutation-assessment).
 
 A mutant job that reaches its mutant limit allows later setups and mutants to
 run when its process tree was stopped, cleanup succeeded and captured inputs are

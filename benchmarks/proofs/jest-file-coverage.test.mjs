@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -78,6 +79,7 @@ function run({
   selection = "1",
   projects = false,
   extraConfig = {},
+  limit = 32 * 1024 * 1024,
 } = {}) {
   const receipt = join(work, `receipt-${++sequence}.json`);
   const common = {
@@ -111,6 +113,7 @@ function run({
     SESHAT_RECEIPT: receipt,
     SESHAT_SOURCES: join(work, "sources.json"),
     SESHAT_TEST_SELECTION: selection,
+    SESHAT_TEST_EVIDENCE_LIMIT: String(limit),
     SESHAT_JEST_ENVIRONMENT: JSON.stringify({
       kind: "expo",
       path: projectRequire.resolve(
@@ -140,45 +143,69 @@ function run({
   assert.equal(child.error, undefined, child.stderr);
   assert.ok(child.status === 0 || child.status === 1, child.stderr);
   const report = JSON.parse(readFileSync(receipt, "utf8"));
-  const events = readdirSync(work)
-    .filter(
-      (file) =>
-        file.startsWith(`receipt-${sequence}.json.events-`) &&
-        !file.endsWith("-invalid"),
-    )
+  // The tests each file ran are kept out of the receipt, in their own file.
+  for (const key of ["testFiles", "tests", "files", "fileCoverage"])
+    assert.equal(key in report, false, key);
+  if (existsSync(`${receipt}.test-evidence`)) {
+    report.testEvidence = JSON.parse(
+      readFileSync(`${receipt}.test-evidence`, "utf8"),
+    );
+    assert.equal(report.testEvidence.version, 1);
+    assert.equal(report.testEvidence.executionId, env.SESHAT_EXECUTION_ID);
+  }
+  const eventFiles = readdirSync(work).filter(
+    (file) =>
+      file.startsWith(`receipt-${sequence}.json.events-`) &&
+      !file.endsWith("-invalid"),
+  );
+  // The event files decide the verdict, so they stay small whatever a test
+  // file's own test evidence holds.
+  const events = eventFiles
+    .filter((file) => !file.endsWith("-selection"))
     .map((file) => {
       const raw = readFileSync(join(work, file));
-      assert.ok(
-        raw.length <= 16384,
-        `event receipt exceeds 16 KiB: ${raw.length}`,
-      );
-      return JSON.parse(raw);
+      assert.ok(raw.length < 1024, `event receipt is large: ${raw.length}`);
+      const event = JSON.parse(raw);
+      assert.equal("selection" in event, false);
+      return event;
     });
-  return { report, events, receipt, stderr: child.stderr };
+  const selections = eventFiles
+    .filter((file) => file.endsWith("-selection"))
+    .map((file) => JSON.parse(readFileSync(join(work, file), "utf8")));
+  return { report, events, selections, receipt, stderr: child.stderr };
 }
 
 test("whole-file inventories, identities, workers and selection", () => {
   const full = run();
   assert.equal(full.report.errors, 0, JSON.stringify(full));
   assert.equal(full.report.passed, 5);
-  assert.equal(full.report.fileCoverage.complete, true, JSON.stringify(full));
+  assert.equal(
+    full.report.testEvidence.fileCoverage.complete,
+    true,
+    JSON.stringify(full),
+  );
   write("unrelated.test.tsx", "test('unrelated', () => expect(1).toBe(1));\n");
   const unrelated = run({ files: ["a.test.tsx", "unrelated.test.tsx"] });
-  assert.equal(unrelated.report.fileCoverage.complete, true);
+  assert.equal(unrelated.report.testEvidence.fileCoverage.complete, true);
   assert.deepEqual(
-    unrelated.report.fileCoverage.files.find((row) =>
+    unrelated.report.testEvidence.fileCoverage.files.find((row) =>
       row.file.endsWith("/unrelated.test.tsx"),
     ).sources,
     [],
   );
-  assert.equal(
-    full.report.tests.filter((test) => test.id === '["suite","duplicate"]')
-      .length,
-    2,
-  );
-  assert.ok(full.report.tests.some((test) => test.id === '["a b","c"]'));
-  assert.ok(full.report.tests.some((test) => test.id === '["a","b c"]'));
-  const fileA = full.report.fileCoverage.files.find((file) =>
+  assert.deepEqual(full.report.testEvidence.files, [
+    {
+      file: stable(join(work, "a.test.tsx")),
+      tests: [
+        '["a b","c"]',
+        '["a","b c"]',
+        '["suite","duplicate"]',
+        '["suite","duplicate"]',
+      ],
+    },
+    { file: stable(join(work, "b.test.tsx")), tests: ['["other"]'] },
+  ]);
+  const fileA = full.report.testEvidence.fileCoverage.files.find((file) =>
     file.file.endsWith("/a.test.tsx"),
   );
   const byName = Object.fromEntries(
@@ -186,8 +213,11 @@ test("whole-file inventories, identities, workers and selection", () => {
   );
   assert.equal(byName["body.ts"].hit, true);
   assert.equal(byName["cleanup.ts"].hit, true, "afterAll belongs to the file");
-  assert.equal(byName["cold.ts"].hit, false);
-  assert.equal(byName["cold.ts"].static, false);
+  assert.equal(
+    "cold.ts" in byName,
+    false,
+    "a loaded source that never ran decides nothing, so it is not listed",
+  );
   assert.equal(
     byName["static.ts"].static,
     true,
@@ -209,24 +239,29 @@ test("whole-file inventories, identities, workers and selection", () => {
     "missing instrumentation is an omission",
   );
   const baseline = run({ coverage: false });
-  assert.deepEqual(baseline.report.tests, full.report.tests);
-  assert.equal("fileCoverage" in baseline.report, false);
   assert.deepEqual(
-    run({ workers: true }).report.fileCoverage,
-    full.report.fileCoverage,
+    baseline.report.testEvidence.files,
+    full.report.testEvidence.files,
+  );
+  assert.equal("fileCoverage" in baseline.report.testEvidence, false);
+  assert.deepEqual(
+    run({ workers: true }).report.testEvidence.fileCoverage,
+    full.report.testEvidence.fileCoverage,
   );
   const selected = run({ files: ["a.test.tsx"], coverage: false });
   assert.equal(selected.report.passed, 4);
-  assert.deepEqual(
-    selected.report.tests,
-    full.report.tests.filter((test) => test.file.endsWith("/a.test.tsx")),
-  );
-  assert.equal("fileCoverage" in run({ selection: "0" }).report, false);
+  assert.deepEqual(selected.report.testEvidence.files, [
+    full.report.testEvidence.files[0],
+  ]);
+  assert.equal(run({ selection: "0" }).report.testEvidence, undefined);
 });
 
 test("V8, projects, custom transforms and global hooks fall back", () => {
-  assert.equal(run({ provider: "v8" }).report.fileCoverage?.complete, false);
-  assert.equal("testFiles" in run({ projects: true }).report, false);
+  assert.equal(
+    run({ provider: "v8" }).report.testEvidence.fileCoverage.complete,
+    false,
+  );
+  assert.equal(run({ projects: true }).report.testEvidence, undefined);
   write(
     "transformer.cjs",
     "module.exports=require('babel-jest').createTransformer();\n",
@@ -238,13 +273,16 @@ test("V8, projects, custom transforms and global hooks fall back", () => {
   });
   assert.equal(customTransform.report.passed, 5);
   assert.equal(customTransform.report.errors, 0);
-  assert.equal(customTransform.report.fileCoverage.complete, false);
+  assert.equal(
+    customTransform.report.testEvidence.fileCoverage.complete,
+    false,
+  );
   write("global-hook.cjs", "module.exports=async()=>{};\n");
   for (const hook of ["globalSetup", "globalTeardown"]) {
     assert.equal(
-      "tests" in
-        run({ extraConfig: { [hook]: join(work, "global-hook.cjs") } }).report,
-      false,
+      run({ extraConfig: { [hook]: join(work, "global-hook.cjs") } }).report
+        .testEvidence,
+      undefined,
     );
   }
 });
@@ -257,7 +295,7 @@ test("body, hook and timeout failures keep ordinary verdicts", () => {
   const noV8Observer = run({ files: ["case.test.tsx"], provider: "v8" });
   assert.equal(noV8Observer.report.passed, 1);
   assert.equal(noV8Observer.report.errors, 0);
-  assert.equal(noV8Observer.report.fileCoverage.complete, false);
+  assert.equal(noV8Observer.report.testEvidence.fileCoverage.complete, false);
   write(
     "case.test.tsx",
     "import {value} from './body'; test('assertion', () => expect(value()).toBe(2));\n",
@@ -265,11 +303,10 @@ test("body, hook and timeout failures keep ordinary verdicts", () => {
   const assertion = run({ files: ["case.test.tsx"] });
   assert.equal(assertion.report.failed, 1);
   assert.equal(assertion.report.errors, 0);
-  assert.equal(assertion.report.fileCoverage.complete, true);
-  assert.deepEqual(
-    assertion.report.tests.map((test) => test.id),
-    ['["assertion"]'],
-  );
+  assert.equal(assertion.report.testEvidence.fileCoverage.complete, true);
+  assert.deepEqual(assertion.report.testEvidence.files[0].tests, [
+    '["assertion"]',
+  ]);
   for (const hook of ["beforeAll", "beforeEach"]) {
     write(
       "case.test.tsx",
@@ -278,15 +315,15 @@ test("body, hook and timeout failures keep ordinary verdicts", () => {
     const failed = run({ files: ["case.test.tsx"] });
     assert.equal(failed.report.failed, 1);
     assert.ok(failed.report.errors > 0);
-    assert.deepEqual(failed.events[0].selection.entered, []);
-    assert.deepEqual(failed.events[0].selection.completed, []);
-    assert.equal("tests" in failed.report, false);
+    assert.deepEqual(failed.selections[0].entered, []);
+    assert.deepEqual(failed.selections[0].completed, []);
+    assert.equal(failed.report.testEvidence, undefined);
   }
   write("case.test.tsx", "test('timeout', () => new Promise(() => {}), 20);\n");
   const timeout = run({ files: ["case.test.tsx"] });
   assert.equal(timeout.report.timeouts, 1);
   assert.equal(timeout.report.errors, 0);
-  assert.equal("tests" in timeout.report, false);
+  assert.equal(timeout.report.testEvidence, undefined);
   write(
     "case.test.tsx",
     "import {value} from './body'; afterEach(()=>{throw new Error('cleanup');}); test('cleanup',()=>{value();});\n",
@@ -304,7 +341,10 @@ test("skipped, empty and concurrent files disable identities", () => {
     "test.concurrent('parallel', async () => {});",
   ]) {
     write("case.test.tsx", code);
-    assert.equal("tests" in run({ files: ["case.test.tsx"] }).report, false);
+    assert.equal(
+      run({ files: ["case.test.tsx"] }).report.testEvidence,
+      undefined,
+    );
   }
 });
 
@@ -325,7 +365,11 @@ test("counter integrity changes force fallback", () => {
     const erased = run({ files: ["case.test.tsx"] });
     assert.equal(erased.report.passed, 1, erased.stderr);
     assert.equal(erased.report.errors, 0);
-    assert.equal(erased.report.fileCoverage.complete, false, operation);
+    assert.equal(
+      erased.report.testEvidence.fileCoverage.complete,
+      false,
+      operation,
+    );
   }
 });
 
@@ -337,8 +381,8 @@ test("late imports count and deleting their counters forces fallback", () => {
   });\n`,
   );
   const late = run({ files: ["case.test.tsx"] });
-  assert.equal(late.report.fileCoverage.complete, true);
-  assert.deepEqual(late.report.fileCoverage.files[0].sources, [
+  assert.equal(late.report.testEvidence.fileCoverage.complete, true);
+  assert.deepEqual(late.report.testEvidence.fileCoverage.files[0].sources, [
     { path: stable(join(work, "late.ts")), hit: true, static: false },
   ]);
   write(
@@ -350,7 +394,7 @@ test("late imports count and deleting their counters forces fallback", () => {
   const lostLate = run({ files: ["case.test.tsx"] });
   assert.equal(lostLate.report.passed, 1);
   assert.equal(lostLate.report.errors, 0);
-  assert.equal(lostLate.report.fileCoverage.complete, false);
+  assert.equal(lostLate.report.testEvidence.fileCoverage.complete, false);
 });
 
 test("custom environment teardown falls back and rechecks the watcher", () => {
@@ -371,8 +415,8 @@ test("custom environment teardown falls back and rechecks the watcher", () => {
   assert.equal(teardown.report.passed, 1);
   assert.equal(teardown.report.errors, 0);
   assert.equal(
-    "tests" in teardown.report,
-    false,
+    teardown.report.testEvidence,
+    undefined,
     "custom environments fall back",
   );
   const key = sha256(join(work, "case.test.tsx"));
@@ -435,7 +479,7 @@ test("the root reporter checks late invalidation and identity multiplicity", () 
   );
   assert.equal(
     run({ files: ["case.test.tsx"], reporter: join(work, "reporter.cjs") })
-      .report.fileCoverage.complete,
+      .report.testEvidence.fileCoverage.complete,
     false,
     "root checks late invalidation after workers finish",
   );
@@ -445,9 +489,9 @@ test("the root reporter checks late invalidation and identity multiplicity", () 
     const Base=require(${JSON.stringify(join(adapters, "jest-reporter.cjs"))});
     module.exports=class extends Base {onRunComplete(contexts,results){
       const key=crypto.createHash('sha256').update(results.testResults[0].testFilePath).digest('hex');
-      const path=process.env.SESHAT_RECEIPT+'.events-'+key;
-      const event=JSON.parse(fs.readFileSync(path,'utf8')); event.selection.completed.push(event.selection.completed[0]);
-      fs.writeFileSync(path,JSON.stringify(event)); super.onRunComplete(contexts,results);
+      const path=process.env.SESHAT_RECEIPT+'.events-'+key+'-selection';
+      const selection=JSON.parse(fs.readFileSync(path,'utf8')); selection.completed.push(selection.completed[0]);
+      fs.writeFileSync(path,JSON.stringify(selection)); super.onRunComplete(contexts,results);
     }};\n`,
   );
   const changed = run({
@@ -461,13 +505,14 @@ test("the root reporter checks late invalidation and identity multiplicity", () 
     "selection-only corruption preserves ordinary verdicts",
   );
   assert.equal(
-    "tests" in changed.report,
-    false,
+    changed.report.testEvidence,
+    undefined,
     "duplicate identity multiplicity is reconciled",
   );
 });
 
-test("receipts stay bounded", () => {
+test("evidence of any size stays out of the receipts", () => {
+  // Over 16 KiB of names in one file, which its receipt used to drop (#388).
   write(
     "case.test.tsx",
     Array.from(
@@ -475,11 +520,18 @@ test("receipts stay bounded", () => {
       (_, i) => `test(${JSON.stringify(`${i}${"x".repeat(4000)}`)}, () => {});`,
     ).join("\n"),
   );
-  const overflow = run({ files: ["case.test.tsx"] });
-  assert.equal(overflow.report.passed, 4);
-  assert.equal(overflow.report.errors, 0);
-  assert.equal("selection" in overflow.events[0], false);
-  assert.equal("tests" in overflow.report, false);
+  const large = run({ files: ["case.test.tsx"] });
+  assert.equal(large.report.passed, 4);
+  assert.equal(large.report.errors, 0);
+  assert.equal(large.report.testEvidence.files[0].tests.length, 4);
+  assert.equal(large.report.testEvidence.fileCoverage.complete, true);
+  assert.ok(Buffer.byteLength(readFileSync(large.receipt)) < 2048);
+  // A file's evidence over the limit turns selection off, and says why.
+  const limited = run({ files: ["case.test.tsx"], limit: 1000 });
+  assert.deepEqual([limited.report.passed, limited.report.errors], [4, 0]);
+  assert.equal(limited.report.testEvidence, undefined);
+  assert.equal(limited.report.testEvidenceError, "too-large");
+  // A long source list is recorded once, as a digest, not once per test file.
   write(
     "sources.json",
     JSON.stringify(
@@ -489,12 +541,13 @@ test("receipts stay bounded", () => {
     ),
   );
   write("case.test.tsx", "test('short name',()=>{});\n");
-  const sourceOverflow = run({ files: ["case.test.tsx"] });
-  assert.equal(sourceOverflow.report.passed, 1);
-  assert.equal(sourceOverflow.report.errors, 0);
-  assert.equal(
-    "selection" in sourceOverflow.events[0],
-    false,
-    "final source payload is bounded too",
-  );
+  const manySources = run({ files: ["case.test.tsx"] });
+  assert.equal(manySources.report.passed, 1);
+  assert.equal(manySources.report.errors, 0);
+  assert.ok(JSON.stringify(manySources.selections[0]).length < 1024);
+  assert.deepEqual(manySources.report.testEvidence.fileCoverage, {
+    version: 1,
+    complete: true,
+    files: [{ file: stable(join(work, "case.test.tsx")), sources: [] }],
+  });
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -203,6 +204,16 @@ function run({
   assert.equal(child.error, undefined, child.stderr);
   assert.ok(child.status === 0 || child.status === 1, child.stderr);
   const result = JSON.parse(readFileSync(receipt, "utf8"));
+  // The tests each file ran are kept out of the receipt, in their own file.
+  for (const key of ["testFiles", "tests", "files", "fileCoverage"])
+    assert.equal(key in result, false, key);
+  if (existsSync(`${receipt}.test-evidence`)) {
+    result.testEvidence = JSON.parse(
+      readFileSync(`${receipt}.test-evidence`, "utf8"),
+    );
+    assert.equal(result.testEvidence.version, 1);
+    assert.equal(result.testEvidence.executionId, env.SESHAT_EXECUTION_ID);
+  }
   return result;
 }
 
@@ -218,20 +229,19 @@ test("hooks, fixtures and test bodies attribute sources to their file", () => {
   );
   assert.equal(full.errors, 0, JSON.stringify(full));
   assert.equal(full.passed, 2);
-  assert.deepEqual(
-    full.testFiles,
-    ["a.test.js", "b.test.js"].map((file) => stable(join(work, file))),
-  );
-  assert.deepEqual(full.tests, [
-    { file: stable(join(work, "a.test.js")), id: "suite 🎸 > exact > name" },
-    { file: stable(join(work, "b.test.js")), id: "second" },
+  assert.deepEqual(full.testEvidence.files, [
+    {
+      file: stable(join(work, "a.test.js")),
+      tests: ["suite 🎸 > exact > name"],
+    },
+    { file: stable(join(work, "b.test.js")), tests: ["second"] },
   ]);
-  assert.equal(full.fileCoverage.complete, true, JSON.stringify(full));
-  for (const row of full.fileCoverage.files) {
-    assert.deepEqual(
-      row.sources.map((source) => source.path),
-      sources.filter((path) => basename(path) !== "absent.js"),
-    );
+  assert.equal(
+    full.testEvidence.fileCoverage.complete,
+    true,
+    JSON.stringify(full),
+  );
+  for (const row of full.testEvidence.fileCoverage.files) {
     const byName = Object.fromEntries(
       row.sources.map((source) => [basename(source.path), source]),
     );
@@ -247,29 +257,37 @@ test("hooks, fixtures and test bodies attribute sources to their file", () => {
       "finished",
       "fixture",
     ]) {
-      assert.equal(byName[`${name}.js`].hit, first);
+      assert.equal(byName[`${name}.js`]?.hit, first || undefined, name);
     }
     assert.equal(byName["body.js"].hit, true);
-    assert.equal(byName["static.js"].static, first);
-    assert.equal(byName["static.js"].hit, false);
-    assert.equal(byName["cold.js"].hit, false);
-    assert.equal(byName["cold.js"].static, false);
+    // A loaded source that never ran decides nothing, so it is not listed.
+    assert.deepEqual(
+      byName["static.js"],
+      first
+        ? { path: byName["static.js"].path, hit: false, static: true }
+        : undefined,
+    );
+    assert.equal("cold.js" in byName, false);
+    assert.equal("absent.js" in byName, false);
   }
 });
 
 test("disabled selection, V8, shared isolation and custom instrumenters fall back", () => {
-  assert.equal("fileCoverage" in run({ selection: "0" }), false);
-  assert.equal("fileCoverage" in run({ coverage: false }), false);
-  assert.deepEqual(run({ provider: "v8" }).fileCoverage, {
+  assert.equal(run({ selection: "0" }).testEvidence, undefined);
+  assert.equal("fileCoverage" in run({ coverage: false }).testEvidence, false);
+  assert.deepEqual(run({ provider: "v8" }).testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
   });
-  assert.deepEqual(run({ options: "isolate:false" }).fileCoverage, {
-    version: 1,
-    complete: false,
-    files: [],
-  });
+  assert.deepEqual(
+    run({ options: "isolate:false" }).testEvidence.fileCoverage,
+    {
+      version: 1,
+      complete: false,
+      files: [],
+    },
+  );
   const custom = run({
     extra:
       "import {createInstrumenter} from '@vitest/istanbul-lib-instrument';",
@@ -278,7 +296,7 @@ test("disabled selection, V8, shared isolation and custom instrumenters fall bac
       ignoreLines:true})`,
   });
   assert.equal(custom.passed, 2);
-  assert.deepEqual(custom.fileCoverage, {
+  assert.deepEqual(custom.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -291,8 +309,8 @@ test("files without counters and duplicate names keep identities; query imports 
     "import {test} from 'vitest';test('no counters', () => {});\n",
   );
   const noCounters = run({ files: ["no-counters.test.js"] });
-  assert.equal(noCounters.fileCoverage.complete, true);
-  assert.deepEqual(noCounters.fileCoverage.files, [
+  assert.equal(noCounters.testEvidence.fileCoverage.complete, true);
+  assert.deepEqual(noCounters.testEvidence.fileCoverage.files, [
     { file: stable(join(work, "no-counters.test.js")), sources: [] },
   ]);
 
@@ -303,14 +321,13 @@ test('duplicate', () => value());\ntest('duplicate', () => value());\n`,
   );
   const duplicate = run({ files: ["duplicate.test.js"] });
   assert.equal(duplicate.passed, 2);
-  assert.equal(duplicate.fileCoverage.complete, true);
-  assert.deepEqual(
-    duplicate.tests,
-    Array.from({ length: 2 }, () => ({
+  assert.equal(duplicate.testEvidence.fileCoverage.complete, true);
+  assert.deepEqual(duplicate.testEvidence.files, [
+    {
       file: stable(join(work, "duplicate.test.js")),
-      id: "duplicate",
-    })),
-  );
+      tests: ["duplicate", "duplicate"],
+    },
+  ]);
 
   writeFileSync(
     join(work, "query.test.js"),
@@ -319,7 +336,7 @@ import {value} from './body.js?variant';test('query import', () => expect(value(
   );
   const query = run({ files: ["duplicate.test.js", "query.test.js"] });
   assert.equal(query.passed, 3);
-  assert.deepEqual(query.fileCoverage, {
+  assert.deepEqual(query.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -341,7 +358,7 @@ test('reset', () => {
   const reset = run({ files: ["reset.test.js"] });
   assert.equal(reset.passed, 1);
   assert.equal(reset.errors, 0);
-  assert.deepEqual(reset.fileCoverage, {
+  assert.deepEqual(reset.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -356,9 +373,11 @@ test("assertion failures keep identities; skips and cleanup failures fall back",
   const skipped = run({ files: ["a.test.js", "skip.test.js"] });
   assert.equal(skipped.passed, 1);
   assert.equal(skipped.errors, 1);
-  assert.equal(skipped.testFiles.length, 2);
-  assert.equal(skipped.tests.length, 1);
-  assert.deepEqual(skipped.fileCoverage, {
+  assert.deepEqual(
+    skipped.testEvidence.files.map((row) => row.tests.length),
+    [1, 0],
+  );
+  assert.deepEqual(skipped.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -373,8 +392,8 @@ test('assertion', () => expect(value()).toBe(2));\n`,
   const failure = run({ files: ["failure.test.js"] });
   assert.equal(failure.failed, 1);
   assert.equal(failure.errors, 0);
-  assert.deepEqual(failure.tests, [
-    { file: stable(join(work, "failure.test.js")), id: "assertion" },
+  assert.deepEqual(failure.testEvidence.files, [
+    { file: stable(join(work, "failure.test.js")), tests: ["assertion"] },
   ]);
   writeFileSync(
     join(work, "failure.test.js"),
@@ -386,7 +405,7 @@ test('cleanup', () => value());\n`,
   const cleanupFailure = run({ files: ["failure.test.js"] });
   assert.equal(cleanupFailure.failed, 0);
   assert.equal(cleanupFailure.errors, 1);
-  assert.deepEqual(cleanupFailure.fileCoverage, {
+  assert.deepEqual(cleanupFailure.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],

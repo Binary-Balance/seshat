@@ -228,7 +228,11 @@ fn jobs_use_fresh_temporary_directories_and_remove_them() {
     for (id, kind, hang) in [
         ("typecheck", JobKind::Typecheck, false),
         ("test", JobKind::Test, false),
-        ("coverage", JobKind::Coverage(Path::new("unused")), false),
+        (
+            "coverage",
+            JobKind::Coverage(Path::new("unused"), false),
+            false,
+        ),
         (
             "mutant",
             JobKind::Mutant(Duration::from_secs(2), &stopped),

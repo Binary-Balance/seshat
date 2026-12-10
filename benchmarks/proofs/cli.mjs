@@ -208,6 +208,11 @@ assert.match(
 );
 const crap = json("crap", "crap");
 assert.deepEqual(crap.result.setups[0].selection, { state: "not-requested" });
+// Only mutation compares the tests each job ran, so only its reports hold them.
+for (const row of ["baseline", "coverage"]) {
+  assert.ok(checked.result.setups[0][row].testEvidence.files.length > 0);
+  assert.equal("testEvidence" in crap.result.setups[0][row], false);
+}
 assert.equal(crap.result.mutation, undefined);
 assert.equal(crap.result.jobsAttempted, 3);
 assert.deepEqual(

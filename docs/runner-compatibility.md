@@ -47,10 +47,11 @@ and per-file `@jest-environment` overrides are unverified. A file that bypasses
 Seshat's wrapper cannot provide its event sidecar and leaves the run incomplete.
 ts-jest and other Jest versions remain unsupported.
 
-Plain Jest test-file selection is not claimed here. Its receipts omit the
-Expo-only selection evidence, so each mutant runs the full configured command
-and, with selection enabled, reports `missing-test-files`. This does not weaken
-baseline or coverage validation. The Expo selection route remains unchanged.
+Plain Jest test-file selection is not claimed here. Its jobs record no test
+evidence, which only the Expo route writes, so each mutant runs the full
+configured command and, with selection enabled, reports `missing-test-files`.
+This does not weaken baseline or coverage validation. The Expo selection route
+remains unchanged.
 
 ## Jest/Expo versions
 

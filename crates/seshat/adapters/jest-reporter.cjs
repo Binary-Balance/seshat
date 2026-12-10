@@ -156,35 +156,51 @@ function controlledProject(contexts, globalConfig, actual) {
   }
 }
 
-function selectionReport(
-  contexts,
-  results,
-  events,
-  actual,
-  globalConfig,
-  coverage,
-) {
+// Seshat's limit on test evidence. Past it selection is off, with that reason.
+const evidenceLimit = () => Number(process.env.SESHAT_TEST_EVIDENCE_LIMIT);
+class TooLarge extends Error {}
+
+// The tests one file entered and completed, written by its environment.
+function fileSelection(testFilePath) {
+  const key = createHash("sha256").update(testFilePath).digest("hex");
+  const path = `${process.env.SESHAT_RECEIPT}.events-${key}-selection`;
+  let info;
+  try {
+    info = lstatSync(path);
+  } catch {
+    return undefined;
+  }
+  if (info.isFile() && info.size > evidenceLimit()) throw new TooLarge();
+  if (!info.isFile() || info.nlink !== 1) return undefined;
+  try {
+    const evidence = JSON.parse(readFileSync(path, "utf8"));
+    return evidence.version === 1 &&
+      evidence.executionId === process.env.SESHAT_EXECUTION_ID &&
+      evidence.file === testFilePath &&
+      Array.isArray(evidence.entered) &&
+      Array.isArray(evidence.completed)
+      ? evidence
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function selectionReport(contexts, results, actual, globalConfig, coverage) {
   if (
     process.env.SESHAT_TEST_SELECTION !== "1" ||
     !controlledProject(contexts, globalConfig, actual)
   )
-    return {};
-  const testFiles = [],
-    tests = [];
+    return undefined;
+  const files = [],
+    selections = new Map();
+  let executed = 0;
   for (const result of results.testResults) {
-    const event = events.get(result.testFilePath),
-      evidence = event?.selection;
+    const evidence = fileSelection(result.testFilePath);
     const file = stable(result.testFilePath),
       expected = [];
-    if (
-      !isAbsolute(file) ||
-      !evidence ||
-      evidence.version !== 1 ||
-      !Array.isArray(evidence.entered) ||
-      !Array.isArray(evidence.completed) ||
-      !Array.isArray(result.testResults)
-    )
-      return {};
+    if (!isAbsolute(file) || !evidence || !Array.isArray(result.testResults))
+      return undefined;
     for (const test of result.testResults) {
       if (
         !["passed", "failed"].includes(test.status) ||
@@ -193,26 +209,25 @@ function selectionReport(
         !test.ancestorTitles.every((name) => typeof name === "string") ||
         typeof test.title !== "string"
       )
-        return {};
+        return undefined;
       const names = [...test.ancestorTitles, test.title];
-      if (test.fullName !== names.join(" ")) return {};
+      if (test.fullName !== names.join(" ")) return undefined;
       expected.push(JSON.stringify(names));
     }
     if (
-      expected.length !== event.passed + event.failed ||
       !evidence.entered.every((id) => typeof id === "string") ||
       !evidence.completed.every((id) => typeof id === "string") ||
       !same(expected, evidence.entered) ||
       !same(expected, evidence.completed)
     )
-      return {};
-    testFiles.push(file);
-    tests.push(...expected.map((id) => ({ file, id })));
+      return undefined;
+    executed += expected.length;
+    files.push({ file, tests: expected.sort(compare) });
+    selections.set(result.testFilePath, evidence);
   }
-  if (!tests.length) return {};
+  if (!executed) return undefined;
   const identities = {
-    testFiles: testFiles.sort(compare),
-    tests: tests.sort((a, b) => compare(a.file, b.file) || compare(a.id, b.id)),
+    files: files.sort((a, b) => compare(a.file, b.file)),
   };
   if (!process.env.SESHAT_COVERAGE_REPORT) return identities;
   const fallback = {
@@ -234,6 +249,12 @@ function selectionReport(
     )
       return fallback;
     candidates.sort(compare);
+    const digest = createHash("sha256")
+      .update(JSON.stringify(candidates))
+      .digest("hex");
+    // A set: scanning the list for each entry grows with files times sources.
+    const known = new Set(candidates);
+    const stableCandidates = new Set(candidates.map(stable));
     const config = [...contexts][0].config;
     for (const path of candidates) {
       const transform = config.transform?.find(([pattern]) =>
@@ -248,9 +269,9 @@ function selectionReport(
       )
         return fallback;
     }
-    const files = [];
+    const rows = [];
     for (const result of results.testResults) {
-      const evidence = events.get(result.testFilePath).selection;
+      const evidence = selections.get(result.testFilePath);
       const key = createHash("sha256")
         .update(result.testFilePath)
         .digest("hex");
@@ -267,13 +288,13 @@ function selectionReport(
         !observation ||
         observation.complete !== true ||
         !Array.isArray(observation.sources) ||
-        JSON.stringify(evidence.candidates) !== JSON.stringify(candidates)
+        evidence.candidates !== digest
       )
         return fallback;
       const seen = new Set();
       for (const source of observation.sources) {
         if (
-          !candidates.includes(source.path) ||
+          !known.has(source.path) ||
           seen.has(source.path) ||
           typeof source.hit !== "boolean" ||
           typeof source.static !== "boolean"
@@ -284,15 +305,17 @@ function selectionReport(
       if (
         !same(
           [...seen].map(stable),
-          paths.filter((path) =>
-            candidates.some((candidate) => stable(candidate) === path),
-          ),
+          paths.filter((path) => stableCandidates.has(path)),
         )
       )
         return fallback;
-      files.push({
+      rows.push({
         file: stable(result.testFilePath),
-        sources: observation.sources,
+        // A source the file loaded but never ran decides nothing, and
+        // listing each one grows with test files times sources.
+        sources: observation.sources.filter(
+          (source) => source.hit || source.static,
+        ),
       });
     }
     return {
@@ -300,7 +323,7 @@ function selectionReport(
       fileCoverage: {
         version: 1,
         complete: true,
-        files: files.sort((a, b) => compare(a.file, b.file)),
+        files: rows.sort((a, b) => compare(a.file, b.file)),
       },
     };
   } catch {
@@ -323,7 +346,7 @@ module.exports = class EvidenceReporter {
     try {
       paths = coveragePaths(result);
     } catch {
-      /* Optional selection evidence must not change the verdict. */
+      /* Optional test evidence must not change the verdict. */
     }
     this.coverage.set(
       result.testFilePath,
@@ -351,7 +374,6 @@ module.exports = class EvidenceReporter {
       timeouts = 0,
       testHookErrors = 0;
     const files = new Set();
-    const events = new Map();
     for (const result of results.testResults) {
       if (files.has(result.testFilePath)) errors++;
       files.add(result.testFilePath);
@@ -382,7 +404,6 @@ module.exports = class EvidenceReporter {
           (event.testHookErrors > 0 && event.failed === 0)
         )
           throw Error("invalid event receipt");
-        events.set(result.testFilePath, event);
         errors +=
           event.hookFailures +
           event.retries +
@@ -407,17 +428,33 @@ module.exports = class EvidenceReporter {
       contexts.size === 1 &&
       files.size === results.numTotalTestSuites &&
       files.size > 0;
-    const selection =
-      complete && errors === 0 && timeouts === 0
-        ? selectionReport(
-            contexts,
-            results,
-            events,
-            actual,
-            this.globalConfig,
-            this.coverage,
-          )
-        : {};
+    let testEvidenceError;
+    if (complete && errors === 0 && timeouts === 0) {
+      // The tests each file ran stay out of the receipt: a large suite's list
+      // must not make the verdict unreadable. Failing to write it only turns
+      // selection off.
+      try {
+        const evidence = selectionReport(
+          contexts,
+          results,
+          actual,
+          this.globalConfig,
+          this.coverage,
+        );
+        if (evidence)
+          writeFileSync(
+            `${process.env.SESHAT_RECEIPT}.test-evidence`,
+            JSON.stringify({
+              version: 1,
+              executionId: process.env.SESHAT_EXECUTION_ID,
+              ...evidence,
+            }),
+            { flag: "wx" },
+          );
+      } catch (error) {
+        if (error instanceof TooLarge) testEvidenceError = "too-large";
+      }
+    }
     writeFileSync(
       process.env.SESHAT_RECEIPT,
       JSON.stringify({
@@ -436,7 +473,7 @@ module.exports = class EvidenceReporter {
         errors,
         testHookErrors,
         timeouts,
-        ...selection,
+        testEvidenceError,
       }),
       { flag: "wx" },
     );
