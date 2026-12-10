@@ -896,8 +896,9 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
     let root = captured.directory.0.clone();
     fs::write(root.join("a.test.ts"), "").unwrap();
     fs::create_dir(root.join("node_modules/vitest")).unwrap();
-    // A selected run reports an extra test, so Seshat retries with the
-    // full command, and that retry hangs.
+    // A selected run reports an extra test for an extreme mutant and records
+    // no tests for an operator mutant. Either way Seshat retries with the full
+    // command, and that retry hangs.
     fs::write(
             root.join("node_modules/vitest/vitest.mjs"),
             r#"
@@ -907,7 +908,9 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
             if (id.endsWith('-full')) while (true) {}
             const file = resolve('a.test.ts'), source = resolve('src/calc.ts');
             const tests = ['a'];
-            if (process.argv.some(arg => arg.endsWith('a.test.ts'))) tests.push('b');
+            const selected = process.argv.some(arg => arg.endsWith('a.test.ts'));
+            const unrecorded = selected && id.includes('-mutant-');
+            if (selected && !unrecorded) tests.push('b');
             if (coverage) {
                 const text = readFileSync(source, 'utf8');
                 const start = text.indexOf('=>') + 3, end = text.indexOf(';', start);
@@ -915,7 +918,7 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
                 writeFileSync(coverage, JSON.stringify({[source]:{path:source, branchMap:{}, b:{},
                     statementMap:{0:{start:{line:1,column:start},end:{line:1,column:end}}}, s:{0:1}}}));
             }
-            writeFileSync(process.env.SESHAT_RECEIPT + '.test-evidence', JSON.stringify({version:1,
+            if (!unrecorded) writeFileSync(process.env.SESHAT_RECEIPT + '.test-evidence', JSON.stringify({version:1,
                 executionId:id, files:[{file, tests}], fileCoverage:{version:1, complete:true,
                     files:[{file, sources:[{path:source, static:false, hit:true}]}]}}));
             writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1, executionId:id,
@@ -951,10 +954,16 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
             assert_eq!(job["selection"]["requestedFiles"], json!(["a.test.ts"]));
             let selected = &job["selection"]["selectedAttempt"];
             assert_eq!(selected["state"], "passed");
-            assert_eq!(selected["report"]["passed"], 2);
-            // The unconfirmed attempt keeps its tests; a confirmed job would not.
+            // The unconfirmed attempt keeps its tests, or says why it has none.
+            // A confirmed job would keep neither.
             let files = &selected["testEvidence"]["files"];
-            assert_eq!(files[0]["tests"], json!(["a", "b"]));
+            if phase == "pseudoTesting" {
+                assert_eq!(files[0]["tests"], json!(["a", "b"]));
+                assert!(selected["testEvidenceError"].is_null());
+            } else {
+                assert!(files.is_null());
+                assert_eq!(selected["testEvidenceError"], "missing-test-files");
+            }
             assert!(job["testEvidence"].is_null());
             assert_eq!(selected["timedOut"], false);
             assert_eq!(job["timedOut"], true, "{phase}: {result}");

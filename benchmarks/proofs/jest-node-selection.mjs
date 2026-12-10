@@ -65,7 +65,7 @@ const valid = [
 ];
 // The large case: more test names and loaded sources than fit in 16 KiB,
 // the size at which the adapters used to drop test evidence (#388).
-const largeTests = 1500,
+const largeTests = 3000,
   largeSources = 200;
 const cases = (values.cases ?? valid.join(",")).split(",");
 assert.ok(cases.every((name) => valid.includes(name)));
