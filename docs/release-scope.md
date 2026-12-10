@@ -9,6 +9,8 @@ support after the original five-host release. The
 published [0.20.0 release](releases/0.20.0.md) adds optional Git history ranking.
 The published [0.20.1 release](releases/0.20.1.md) fixes defects found by a code
 review.
+The [0.20.2 candidate](releases/0.20.2.md) keeps test-file selection working on
+large suites.
 
 ## First release
 

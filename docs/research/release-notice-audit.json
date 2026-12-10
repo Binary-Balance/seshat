@@ -1,22 +1,22 @@
 {
   "schemaVersion": 1,
   "kind": "seshat-release-notice-audit",
-  "issue": 384,
+  "issue": 390,
   "status": "native-audit-complete-pending-local-matrix-and-publication",
-  "capturedAt": "2026-12-08",
+  "capturedAt": "2026-12-10",
   "candidate": {
-    "packageVersion": "0.20.1",
-    "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
+    "packageVersion": "0.20.2",
+    "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
     "sourceTrees": {
-      "crates": "bf224244560a39226298b40c34de6175bada800c",
+      "crates": "9206c81b01051ec99badc2bd12de6fd1581a0312",
       "packages": "9c2898a64617315f36cb8e74a225917a635e5364",
-      "packaging": "39febaf8579d30888c37bea1ba7271963ddece65"
+      "packaging": "d68c339d262e5bf225feec74b20da1c4116218fe"
     },
-    "sourceRef": "refs/pull/386/merge",
-    "sourceCommitUrl": "https://github.com/Binary-Balance/seshat/commit/108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-    "directHead": "ed72431637f595e86298b269fef400ad5d593a7c",
-    "directHeadUrl": "https://github.com/Binary-Balance/seshat/commit/ed72431637f595e86298b269fef400ad5d593a7c",
-    "pullRequestUrl": "https://github.com/Binary-Balance/seshat/pull/386",
+    "sourceRef": "refs/pull/391/merge",
+    "sourceCommitUrl": "https://github.com/Binary-Balance/seshat/commit/6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+    "directHead": "03668a1f2c20e376997dcf3f504e0d21b404de80",
+    "directHeadUrl": "https://github.com/Binary-Balance/seshat/commit/03668a1f2c20e376997dcf3f504e0d21b404de80",
+    "pullRequestUrl": "https://github.com/Binary-Balance/seshat/pull/391",
     "rust": {
       "version": "1.98.1",
       "commit": "48a229ceaefd4985c50990b14116b6d856af0985"
@@ -29,49 +29,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-linux-x64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "linux-x64",
       "targetTriple": "x86_64-unknown-linux-gnu",
-      "runId": 47960615730,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615730",
-      "jobId": 147121743464,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615730/job/147121743464",
-      "artifactId": 16126881563,
+      "runId": 48573604734,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604734",
+      "jobId": 149248007516,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604734/job/149248007516",
+      "artifactId": 16425063872,
       "artifactName": "linux-x64-package-proof",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615730/artifacts/16126881563",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16126881563",
-      "artifactSizeBytes": 4122245,
-      "artifactDigest": "sha256:d39b80faed868e3af1184423f0fe96ae8f972bdf113e058155219762c8674468",
-      "createdAt": "2026-12-08T02:08:53Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604734/artifacts/16425063872",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16425063872",
+      "artifactSizeBytes": 4102330,
+      "artifactDigest": "sha256:4a845b3a5d2bde05d5d9d4616ce32114fb514eb192c673d9b44f6a131db89d72",
+      "createdAt": "2026-12-10T16:08:25Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-linux-x64-release.tgz",
       "archiveFile": "seshat-linux-x64-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1264212,
-      "archiveSha256": "fc4b16f59394e164e7cd8087be49133108d26bd6238aa297d138fc31e7c47834",
+      "archiveBytes": 1266667,
+      "archiveSha256": "3f21fc23dc6b00a37fddfaef585b7c175d6acf35915b3f9713dc681807a90b4c",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "Linux x64 package proof",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-x64-package.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-x64-package.yml@refs/pull/391/merge",
         "job": "package",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 9971,
-          "sha256": "b1133acc81e9ae8d0f7e80d37135dc3bd7667e033be7c607440161e835204ebf",
+          "sha256": "cbefe382942ff344be3deb6ef04a5febc4c58b0ef39a1e0e505c9805b6a2b454",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 498,
-          "sha256": "fc6a4106f3c6efd2560ed6df2450964fced7b518fb7a29f037777f6f021011a2",
+          "sha256": "944fd16ef30d50bf298e4f2e91483c94ff1891e0d8fb128d37758e0de783a39e",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat",
-          "bytes": 2779312,
-          "sha256": "9547a539b2f3bd3200eeb4c06b0e17fabe5a1036136985cddf90df5e38b131e7",
+          "bytes": 2786656,
+          "sha256": "c7025f22039999d1fbe4ed719b6c4fba8f280a3bc79896b4a15498e03bde805d",
           "mode": "0755"
         },
         "notice": {
@@ -84,7 +84,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec"
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a"
       }
     },
     {
@@ -92,49 +92,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-linux-arm64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "linux-arm64",
       "targetTriple": "aarch64-unknown-linux-gnu",
-      "runId": 47960615771,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615771",
-      "jobId": 147121743749,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615771/job/147121743749",
-      "artifactId": 16124048747,
+      "runId": 48573606730,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573606730",
+      "jobId": 149248012720,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573606730/job/149248012720",
+      "artifactId": 16422265049,
       "artifactName": "linux-arm64-package-proof",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615771/artifacts/16124048747",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16124048747",
-      "artifactSizeBytes": 3816892,
-      "artifactDigest": "sha256:2714a9e486e3c5858af86d7df5a2196af663046a9f2c21acd3602bc767756092",
-      "createdAt": "2026-12-08T01:29:02Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573606730/artifacts/16422265049",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16422265049",
+      "artifactSizeBytes": 3806751,
+      "artifactDigest": "sha256:a4ca22ab6663c593f53c8c31ea283af005f79a00947e54107f627a0bda234652",
+      "createdAt": "2026-12-10T15:20:33Z",
+      "expiresAt": "2027-03-10T14:54:44Z",
       "expired": false,
       "archivePath": "seshat-linux-arm64-release.tgz",
       "archiveFile": "seshat-linux-arm64-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1192569,
-      "archiveSha256": "69dad862c103b5e64183f0fa4cb148af9d33a00acf561d8b81d226d1de0df392",
+      "archiveBytes": 1194077,
+      "archiveSha256": "bda5b56c7b108cb7948fc60d28690ace58e75ffb76492edb16ceefff19515cb3",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "Linux ARM64 package proof",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-arm64-package.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-arm64-package.yml@refs/pull/391/merge",
         "job": "package",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 9446,
-          "sha256": "0e0d181e116ed7e0c8d1645c878c77539fbc7baef69b92a4f96271de268e4e81",
+          "sha256": "57a5828c6a58f1a98087d7235f1a9b6881f5a8dd671ddce0caaf496128a54d1f",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 504,
-          "sha256": "0aa58f961a1c11e9d879ab3c691452a4d9d7ef4139491e496c5b1fe25c8166ed",
+          "sha256": "0e29322b85ff8c30ec4ca210888aa1f9bb23a6da6126593b6039a2339f6288fb",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat",
-          "bytes": 2474784,
-          "sha256": "3dfc10c96e2c91160749ae63beab56f16d1bcc73b5464fdaf2aef26b445c2d80",
+          "bytes": 2478880,
+          "sha256": "3944bf2d110bbdbd22e078b21c3d7da3238791d57d57335acf34272de7b786f6",
           "mode": "0755"
         },
         "notice": {
@@ -147,7 +147,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec"
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a"
       }
     },
     {
@@ -155,49 +155,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-darwin-x64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "darwin-x64",
       "targetTriple": "x86_64-apple-darwin",
-      "runId": 47960615734,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615734",
-      "jobId": 147121744015,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615734/job/147121744015",
-      "artifactId": 16125846389,
+      "runId": 48573604719,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604719",
+      "jobId": 149248006354,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604719/job/149248006354",
+      "artifactId": 16426337081,
       "artifactName": "macos-x64-package-proof",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615734/artifacts/16125846389",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16125846389",
-      "artifactSizeBytes": 3832202,
-      "artifactDigest": "sha256:c847a4e6ad2f06423a7c22e53f68350246bc02f103c2414700c14636586becd3",
-      "createdAt": "2026-12-08T01:44:52Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604719/artifacts/16426337081",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16426337081",
+      "artifactSizeBytes": 3820149,
+      "artifactDigest": "sha256:030ba3261177df9500910129da9d28f2a552fab59580bd7eb793549c51ca9054",
+      "createdAt": "2026-12-10T16:16:18Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-darwin-x64-release.tgz",
       "archiveFile": "seshat-darwin-x64-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1196372,
-      "archiveSha256": "0afcbbaa12e665fd0aadda810a7e75a1f852498b28964d95241197c81c0c8407",
+      "archiveBytes": 1197282,
+      "archiveSha256": "f996d1b9b362fbd1b000afe6575289f1cab2b4d7c8c3f7a0992fcad3237c79ac",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "macOS package proof",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/macos-package.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/macos-package.yml@refs/pull/391/merge",
         "job": "package",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 9386,
-          "sha256": "9c15b8d0a29211a81ed7009d1b883e0e7103fce533dcf9d4b8cd4cc8cd7d2ef5",
+          "sha256": "85e6e14b71ee848c1480f66b905a378080cbdf509ea7c5074cfcd6f8edb6bd55",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 472,
-          "sha256": "56de2d4001b4088dd4e71bcc6e804c28a2d79e742a11151439796c8e3bb642a7",
+          "sha256": "9db09c154431940a1641424a7894e9144fdf5b82084481fad4f73a8872ba6d1c",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat",
-          "bytes": 2574712,
-          "sha256": "3ff88802aa57209ba215d076a37e8b01af9c41814506873858e3c539fc72f919",
+          "bytes": 2582896,
+          "sha256": "45da17718648748ab37e0b1d2ba567f903179f4e8e0ce980edd6844ee82d7b53",
           "mode": "0755"
         },
         "notice": {
@@ -210,7 +210,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec"
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a"
       }
     },
     {
@@ -218,49 +218,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-darwin-arm64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "darwin-arm64",
       "targetTriple": "aarch64-apple-darwin",
-      "runId": 47960615734,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615734",
-      "jobId": 147121743875,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615734/job/147121743875",
-      "artifactId": 16125143053,
+      "runId": 48573604719,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604719",
+      "jobId": 149248006478,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604719/job/149248006478",
+      "artifactId": 16429150580,
       "artifactName": "macos-arm64-package-proof",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615734/artifacts/16125143053",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16125143053",
-      "artifactSizeBytes": 3883843,
-      "artifactDigest": "sha256:ab7edea86a20dfafbd3f914b5b6ee325f6351062e6a1bb820bdb638847c0fac5",
-      "createdAt": "2026-12-08T01:55:04Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604719/artifacts/16429150580",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16429150580",
+      "artifactSizeBytes": 3869392,
+      "artifactDigest": "sha256:f15262ef02595f9488a5c8b709398becd33100a5d0a71dec119a10365a1e4691",
+      "createdAt": "2026-12-10T16:35:09Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-darwin-arm64-release.tgz",
       "archiveFile": "seshat-darwin-arm64-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1161316,
-      "archiveSha256": "96965c4ae8b4c79eb23a91763506e225aedda9702c8bc22a7f2110089d23668a",
+      "archiveBytes": 1163317,
+      "archiveSha256": "327630aea444b01adee8e92f7ec043e21e2d9c58c5699f781200166773bbf490",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "macOS package proof",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/macos-package.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/macos-package.yml@refs/pull/391/merge",
         "job": "package",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 9390,
-          "sha256": "a10e6a96cc5496bf1094dc3e1867ac44b611861c21cbfd99e36ea2792f195b09",
+          "sha256": "9c0919e82e6a0776a186935970f6ee99e829404a893bef2652e6308536934d32",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 478,
-          "sha256": "9f4cb4f493cf50e21d5d0537f79f218cce0058a515e0ba6c0efd22e70ea454e7",
+          "sha256": "98ca5d786efb8c95102b4555aecf26c6b5f512e42e4e3b86baba1f30a050917c",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat",
-          "bytes": 2478784,
-          "sha256": "311da8d570ae8cee7c8ba84d7180e34cd5128552b849f1b8bd3265d6f9d795e0",
+          "bytes": 2478720,
+          "sha256": "f809ab2465a99653c81c7dc389d1732022aa310329f2e07615d4c0cf08b517a7",
           "mode": "0755"
         },
         "notice": {
@@ -273,7 +273,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec"
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a"
       }
     },
     {
@@ -281,49 +281,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-win32-x64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "win32-x64",
       "targetTriple": "x86_64-pc-windows-msvc",
-      "runId": 47960615993,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615993",
-      "jobId": 147121746331,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615993/job/147121746331",
-      "artifactId": 16125231557,
+      "runId": 48573605049,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573605049",
+      "jobId": 149248005463,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573605049/job/149248005463",
+      "artifactId": 16420908539,
       "artifactName": "windows-x64-package-proof",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615993/artifacts/16125231557",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16125231557",
-      "artifactSizeBytes": 5114289,
-      "artifactDigest": "sha256:a8030395ca3c3ad2dc1cfe36df2060957e104dbc1973faa02cf929ef13dd6b93",
-      "createdAt": "2026-12-08T01:42:12Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573605049/artifacts/16420908539",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16420908539",
+      "artifactSizeBytes": 5115949,
+      "artifactDigest": "sha256:9c046686afa6fb47ccfcde28d08ebce544d238dd97917f2cef46959ae821957e",
+      "createdAt": "2026-12-10T15:35:45Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-win32-x64-release.tgz",
       "archiveFile": "seshat-win32-x64-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1227195,
-      "archiveSha256": "60fafcd9efacc281a6dcfe928c854cc5867e9f2e6e52663939a3a4944e930a75",
+      "archiveBytes": 1231482,
+      "archiveSha256": "b6c2d59d926706173215cd6247c1fa9a328f7d7c2a76e8053a4c6b449ccb2abe",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "Windows x64 package proof",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/windows-package.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/windows-package.yml@refs/pull/391/merge",
         "job": "package",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 10281,
-          "sha256": "0afa13024ce89e0c3eaf430b3f12cec94466dd2340753a8b2a1e6adadfaddd04",
+          "sha256": "5d900b49c56034cbcd5f017c56109b5a1206d16d664e2f201883222755c34c21",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 473,
-          "sha256": "1e43a35fe16c95e285d02db128ae8bacf27599f61c00771144fd541dff856411",
+          "sha256": "674f6795cb971f1292a17ae3599bfa61d77207fa625cdd6cdb5893c0da9f8672",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat.exe",
-          "bytes": 2916864,
-          "sha256": "d1fb6b5c68f835b3537ab7da63de60db8518c3bdf8f88ea459c1e1472648def5",
+          "bytes": 2930176,
+          "sha256": "41b1e67e39ea5e172ba70fcff73c8f0eea831abe48233721be24fa6fd7c4fb8f",
           "mode": "0644"
         },
         "notice": {
@@ -336,7 +336,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec"
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a"
       }
     },
     {
@@ -344,49 +344,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-linux-x64-musl",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "linux-x64-musl",
       "targetTriple": "x86_64-unknown-linux-musl",
-      "runId": 47960615800,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615800",
-      "jobId": 147121744880,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615800/job/147121744880",
-      "artifactId": 16123179592,
+      "runId": 48573604787,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604787",
+      "jobId": 149248012575,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604787/job/149248012575",
+      "artifactId": 16421630118,
       "artifactName": "alpine-prerequisites-x64",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615800/artifacts/16123179592",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16123179592",
-      "artifactSizeBytes": 6325130,
-      "artifactDigest": "sha256:67913abce13038b93c94f2638b109f6fcd1ec2ae95e2908d8646b2097d815747",
-      "createdAt": "2026-12-08T01:31:37Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604787/artifacts/16421630118",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16421630118",
+      "artifactSizeBytes": 6309147,
+      "artifactDigest": "sha256:9f8a0028651d0084ecb178d6ed0dc4ebf8863b5cbd438f47a1d7dc8ce273c7ab",
+      "createdAt": "2026-12-10T15:18:22Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-linux-x64-musl-release.tgz",
       "archiveFile": "seshat-linux-x64-musl-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1318193,
-      "archiveSha256": "683c9b7d7a97b7dc4bca5266b2bff81dba4d6e212465c5a6febfcb045d4283fe",
+      "archiveBytes": 1322677,
+      "archiveSha256": "00d3eb917daa43f77f0fa8896a66be3900c97d9766c2a1f0868a79a1e8daa683",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "Alpine prerequisites",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/alpine-prerequisites.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/alpine-prerequisites.yml@refs/pull/391/merge",
         "job": "native",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 14517,
-          "sha256": "8799ee5f8bac7060c680e7e006cc713b0f2cf774e84c66ea5c24cde251605cfc",
+          "sha256": "ed29e6850d96dee054f14f2d0ba454c9a0a5dedddd14fd66c249718a5ff721f9",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 507,
-          "sha256": "0dbccfaa5d44f05f19b461f57a095790f8d5544233072081d00e9b689008623d",
+          "sha256": "8dece896cdf02b183425ddbd388bf378d4ee11ec7c5979954b7282e04acff081",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat",
-          "bytes": 2851576,
-          "sha256": "a21022e4cb139a714a4b9293d8b4b66ccdb0d558960d5cdeb4ed5ac241da28c2",
+          "bytes": 2859768,
+          "sha256": "0afb21f71330fe8f98080be82f12eca4191c54a6c27065c1c8f02b53506cd0da",
           "mode": "0755"
         },
         "notice": {
@@ -399,7 +399,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "linkage": {
           "kind": "static-musl",
           "elf": {
@@ -549,7 +549,7 @@
               "sha256": "7998a49f23b463b1bf59aecd8fde59df5d0f0bf819d1272d92c6f00ae81fc429"
             }
           ],
-          "mapSha256": "6029731bec66f6cae0764aebd50474fdd14258d40926c0c63c57c472c8dd4ae2"
+          "mapSha256": "99df298b49261909a57220cf600268242e2a085ab197a0cfa3d1cf58aec35a0d"
         }
       }
     },
@@ -558,49 +558,49 @@
       "role": "native-release",
       "canonical": true,
       "package": "@binary-balance/seshat-linux-arm64-musl",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "linux-arm64-musl",
       "targetTriple": "aarch64-unknown-linux-musl",
-      "runId": 47960615800,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615800",
-      "jobId": 147121744472,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615800/job/147121744472",
-      "artifactId": 16124939051,
+      "runId": 48573604787,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604787",
+      "jobId": 149248013425,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604787/job/149248013425",
+      "artifactId": 16420584772,
       "artifactName": "alpine-prerequisites-arm64",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615800/artifacts/16124939051",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16124939051",
-      "artifactSizeBytes": 5970726,
-      "artifactDigest": "sha256:5e64d0342bb661770f0b0ee5d98935d59dfa72a69282db0624f830b3eb5b1ca5",
-      "createdAt": "2026-12-08T01:43:44Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604787/artifacts/16420584772",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16420584772",
+      "artifactSizeBytes": 5950847,
+      "artifactDigest": "sha256:50a1498d365a588897cbfc86b17e040bd62b11a8b320b369e1bef0a226b8383f",
+      "createdAt": "2026-12-10T15:20:08Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-linux-arm64-musl-release.tgz",
       "archiveFile": "seshat-linux-arm64-musl-release.tgz",
       "archiveClass": "native-release",
-      "archiveBytes": 1243021,
-      "archiveSha256": "2db41c3d814d205f884633edef9f9d9477aa077cc979b42e7e70f4911662b05c",
+      "archiveBytes": 1245561,
+      "archiveSha256": "d741db57622077d270a8b201df6ffeea0251d4d0c5cc27ae62f7714f5266ebea",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "Alpine prerequisites",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/alpine-prerequisites.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/alpine-prerequisites.yml@refs/pull/391/merge",
         "job": "native",
         "buildRecord": {
           "path": "package/BUILD.json",
           "bytes": 14519,
-          "sha256": "79c5dfe2b81f4c8d20288ff096130b12d800c07aafc9163cb846541d2864206c",
+          "sha256": "a01431e1187d9b54366f873b124d84d550b856503be7ae7ab579a304df648d31",
           "mode": "0644"
         },
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 513,
-          "sha256": "147a64581e1b2ac5f9a6da6a5c80301a75cdec4dd5fdd7c1b747a56d7d71b1b3",
+          "sha256": "c6e9e52ff6b2ee2e6482b0bc76fd489aeefff791ffe4dc0ee673a2dab8f43697",
           "mode": "0644"
         },
         "binary": {
           "path": "package/bin/seshat",
           "bytes": 2494680,
-          "sha256": "11e5bf08068202096588c3bf184e5cd6495daf9466950bcab5b18a7c5cbdd173",
+          "sha256": "5409d72751ae4114c2b46b8ce50a807a10ca4d8fa4eace8b7d0dea2aec98de4c",
           "mode": "0755"
         },
         "notice": {
@@ -613,7 +613,7 @@
           "count": 65,
           "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
         },
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "linkage": {
           "kind": "static-musl",
           "elf": {
@@ -763,7 +763,7 @@
               "sha256": "06977ce3e033cf2c06fcbac9b25b7c9213c7b4aa09f2a4d4b4427fb809b9f203"
             }
           ],
-          "mapSha256": "c3db1fcf426f58f6d34316c765deabaf900495347d60fecd01671fd569ef8162"
+          "mapSha256": "bc7b4d428127c7a7b4fa11b962c29b8a5e7b129cb6ef1b15bdfe6ef4380b26f3"
         }
       }
     },
@@ -772,37 +772,37 @@
       "role": "entry",
       "canonical": true,
       "package": "@binary-balance/seshat",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "target": "universal",
       "targetTriple": null,
-      "runId": 47960615730,
-      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615730",
-      "jobId": 147121743464,
-      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615730/job/147121743464",
-      "artifactId": 16126881563,
+      "runId": 48573604734,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604734",
+      "jobId": 149248007516,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604734/job/149248007516",
+      "artifactId": 16425063872,
       "artifactName": "linux-x64-package-proof",
-      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615730/artifacts/16126881563",
-      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16126881563",
-      "artifactSizeBytes": 4122245,
-      "artifactDigest": "sha256:d39b80faed868e3af1184423f0fe96ae8f972bdf113e058155219762c8674468",
-      "createdAt": "2026-12-08T02:08:53Z",
-      "expiresAt": "2027-03-08T01:12:50Z",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604734/artifacts/16425063872",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16425063872",
+      "artifactSizeBytes": 4102330,
+      "artifactDigest": "sha256:4a845b3a5d2bde05d5d9d4616ce32114fb514eb192c673d9b44f6a131db89d72",
+      "createdAt": "2026-12-10T16:08:25Z",
+      "expiresAt": "2027-03-10T14:54:43Z",
       "expired": false,
       "archivePath": "seshat-entry.tgz",
       "archiveFile": "seshat-entry.tgz",
       "archiveClass": "canonical-entry",
-      "archiveBytes": 6912,
-      "archiveSha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+      "archiveBytes": 6913,
+      "archiveSha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
       "buildProvenance": {
-        "sourceCommit": "108a8f6ba995bca3610bb3413cc31ee7569a90e0",
-        "sourceRef": "refs/pull/386/merge",
+        "sourceCommit": "6fa4051315f2fc758712dbe8a7d67a7592d8a0b6",
+        "sourceRef": "refs/pull/391/merge",
         "workflow": "Linux x64 package proof",
-        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-x64-package.yml@refs/pull/386/merge",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-x64-package.yml@refs/pull/391/merge",
         "job": "package",
         "packageManifest": {
           "path": "package/package.json",
           "bytes": 870,
-          "sha256": "29f09a5598754d1b98822de1777778279fd60e6f3c363ca91383f1355a7d56f7",
+          "sha256": "0894f2bf40ff0c9a92d2714c585e7f41dd1bdf8da0b58f4fb1aae407447f6898",
           "mode": "0644"
         },
         "launcher": {
@@ -830,8 +830,8 @@
     "archive": {
       "file": "seshat-entry.tgz",
       "canonicalSourceTarget": "linux-x64",
-      "bytes": 6912,
-      "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12"
+      "bytes": 6913,
+      "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e"
     },
     "members": [
       {
@@ -849,7 +849,7 @@
       {
         "path": "package/package.json",
         "bytes": 870,
-        "sha256": "29f09a5598754d1b98822de1777778279fd60e6f3c363ca91383f1355a7d56f7",
+        "sha256": "0894f2bf40ff0c9a92d2714c585e7f41dd1bdf8da0b58f4fb1aae407447f6898",
         "mode": "0644"
       },
       {
@@ -861,7 +861,7 @@
     ],
     "packageMetadata": {
       "name": "@binary-balance/seshat",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "description": "A native CLI for TypeScript and TSX complexity analysis and mutation testing.",
       "license": "MIT",
       "repository": {
@@ -881,70 +881,70 @@
         "LICENSE"
       ],
       "optionalDependencies": {
-        "@binary-balance/seshat-linux-x64-musl": "0.20.1",
-        "@binary-balance/seshat-linux-arm64-musl": "0.20.1",
-        "@binary-balance/seshat-linux-x64": "0.20.1",
-        "@binary-balance/seshat-linux-arm64": "0.20.1",
-        "@binary-balance/seshat-darwin-x64": "0.20.1",
-        "@binary-balance/seshat-darwin-arm64": "0.20.1",
-        "@binary-balance/seshat-win32-x64": "0.20.1"
+        "@binary-balance/seshat-linux-x64-musl": "0.20.2",
+        "@binary-balance/seshat-linux-arm64-musl": "0.20.2",
+        "@binary-balance/seshat-linux-x64": "0.20.2",
+        "@binary-balance/seshat-linux-arm64": "0.20.2",
+        "@binary-balance/seshat-darwin-x64": "0.20.2",
+        "@binary-balance/seshat-darwin-arm64": "0.20.2",
+        "@binary-balance/seshat-win32-x64": "0.20.2"
       }
     },
     "hostVariants": [
       {
         "host": "linux-x64",
-        "runId": 47960615730,
+        "runId": 48573604734,
         "artifactName": "linux-x64-package-proof",
-        "bytes": 6912,
-        "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+        "bytes": 6913,
+        "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
         "launcherMode": "0755"
       },
       {
         "host": "linux-arm64",
-        "runId": 47960615771,
+        "runId": 48573606730,
         "artifactName": "linux-arm64-package-proof",
-        "bytes": 6912,
-        "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+        "bytes": 6913,
+        "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
         "launcherMode": "0755"
       },
       {
         "host": "darwin-x64",
-        "runId": 47960615734,
+        "runId": 48573604719,
         "artifactName": "macos-x64-package-proof",
-        "bytes": 6912,
-        "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+        "bytes": 6913,
+        "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
         "launcherMode": "0755"
       },
       {
         "host": "darwin-arm64",
-        "runId": 47960615734,
+        "runId": 48573604719,
         "artifactName": "macos-arm64-package-proof",
-        "bytes": 6912,
-        "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+        "bytes": 6913,
+        "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
         "launcherMode": "0755"
       },
       {
         "host": "win32-x64",
-        "runId": 47960615993,
+        "runId": 48573605049,
         "artifactName": "windows-x64-package-proof",
         "bytes": 6915,
-        "sha256": "80914024f100aedd38205a6ef3c76d692ff60dd8a2b605756f6ec3a44bd2a09f",
+        "sha256": "7c81cbf0c70de5d8a1f36d14b4587a8294eade13bc415a8f24e6f77a64f1b479",
         "launcherMode": "0755"
       },
       {
         "host": "linux-x64-musl",
-        "runId": 47960615800,
+        "runId": 48573604787,
         "artifactName": "alpine-prerequisites-x64",
-        "bytes": 6912,
-        "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+        "bytes": 6913,
+        "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
         "launcherMode": "0755"
       },
       {
         "host": "linux-arm64-musl",
-        "runId": 47960615800,
+        "runId": 48573604787,
         "artifactName": "alpine-prerequisites-arm64",
-        "bytes": 6912,
-        "sha256": "c9feecd44188d943ca8ea7d6ac7b1e3d750694b904b2f92375b618af05e85d12",
+        "bytes": 6913,
+        "sha256": "fe801f4fdb5998509ddbb75ad9fc77c31137e8f505ed325556aa41a908acbf9e",
         "launcherMode": "0755"
       }
     ]
@@ -953,11 +953,11 @@
     {
       "target": "linux-x64",
       "package": "@binary-balance/seshat-linux-x64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "x86_64-unknown-linux-gnu",
       "packageMetadata": {
         "name": "@binary-balance/seshat-linux-x64",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for linux-x64",
         "license": "MIT",
         "repository": {
@@ -986,20 +986,20 @@
       },
       "archive": {
         "file": "seshat-linux-x64-release.tgz",
-        "bytes": 1264212,
-        "sha256": "fc4b16f59394e164e7cd8087be49133108d26bd6238aa297d138fc31e7c47834"
+        "bytes": 1266667,
+        "sha256": "3f21fc23dc6b00a37fddfaef585b7c175d6acf35915b3f9713dc681807a90b4c"
       },
       "members": [
         {
           "path": "package/bin/seshat",
-          "bytes": 2779312,
-          "sha256": "9547a539b2f3bd3200eeb4c06b0e17fabe5a1036136985cddf90df5e38b131e7",
+          "bytes": 2786656,
+          "sha256": "c7025f22039999d1fbe4ed719b6c4fba8f280a3bc79896b4a15498e03bde805d",
           "mode": "0755"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 9971,
-          "sha256": "b1133acc81e9ae8d0f7e80d37135dc3bd7667e033be7c607440161e835204ebf",
+          "sha256": "cbefe382942ff344be3deb6ef04a5febc4c58b0ef39a1e0e505c9805b6a2b454",
           "mode": "0644"
         },
         {
@@ -1011,7 +1011,7 @@
         {
           "path": "package/package.json",
           "bytes": 498,
-          "sha256": "fc6a4106f3c6efd2560ed6df2450964fced7b518fb7a29f037777f6f021011a2",
+          "sha256": "944fd16ef30d50bf298e4f2e91483c94ff1891e0d8fb128d37758e0de783a39e",
           "mode": "0644"
         },
         {
@@ -1030,7 +1030,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [
           "libgcc_s.so.1",
@@ -1047,17 +1047,17 @@
         "node": "24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/linux-x64/summary.json",
-        "summarySha256": "b87d4a894e07305ce8369a11aa57da9c988ea79563827abbc68f702b5385e7c9"
+        "summarySha256": "22f9f92897589e6c06991e67b972d8d809731600bac465d4c6f7f394ac52b61f"
       }
     },
     {
       "target": "linux-arm64",
       "package": "@binary-balance/seshat-linux-arm64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "aarch64-unknown-linux-gnu",
       "packageMetadata": {
         "name": "@binary-balance/seshat-linux-arm64",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for linux-arm64",
         "license": "MIT",
         "repository": {
@@ -1086,20 +1086,20 @@
       },
       "archive": {
         "file": "seshat-linux-arm64-release.tgz",
-        "bytes": 1192569,
-        "sha256": "69dad862c103b5e64183f0fa4cb148af9d33a00acf561d8b81d226d1de0df392"
+        "bytes": 1194077,
+        "sha256": "bda5b56c7b108cb7948fc60d28690ace58e75ffb76492edb16ceefff19515cb3"
       },
       "members": [
         {
           "path": "package/bin/seshat",
-          "bytes": 2474784,
-          "sha256": "3dfc10c96e2c91160749ae63beab56f16d1bcc73b5464fdaf2aef26b445c2d80",
+          "bytes": 2478880,
+          "sha256": "3944bf2d110bbdbd22e078b21c3d7da3238791d57d57335acf34272de7b786f6",
           "mode": "0755"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 9446,
-          "sha256": "0e0d181e116ed7e0c8d1645c878c77539fbc7baef69b92a4f96271de268e4e81",
+          "sha256": "57a5828c6a58f1a98087d7235f1a9b6881f5a8dd671ddce0caaf496128a54d1f",
           "mode": "0644"
         },
         {
@@ -1111,7 +1111,7 @@
         {
           "path": "package/package.json",
           "bytes": 504,
-          "sha256": "0aa58f961a1c11e9d879ab3c691452a4d9d7ef4139491e496c5b1fe25c8166ed",
+          "sha256": "0e29322b85ff8c30ec4ca210888aa1f9bb23a6da6126593b6039a2339f6288fb",
           "mode": "0644"
         },
         {
@@ -1130,7 +1130,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [
           "libgcc_s.so.1",
@@ -1144,17 +1144,17 @@
         "node": "24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/linux-arm64/summary.json",
-        "summarySha256": "f8650d3cd5ae2b57d9996a0b0fdc967157522ffdf807b3ec73586296d00e674f"
+        "summarySha256": "732babb06c71010ffbe2003a0afe4fea54d2e2819f317eccf49b93dfe5671c09"
       }
     },
     {
       "target": "darwin-x64",
       "package": "@binary-balance/seshat-darwin-x64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "x86_64-apple-darwin",
       "packageMetadata": {
         "name": "@binary-balance/seshat-darwin-x64",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for darwin-x64",
         "license": "MIT",
         "repository": {
@@ -1180,20 +1180,20 @@
       },
       "archive": {
         "file": "seshat-darwin-x64-release.tgz",
-        "bytes": 1196372,
-        "sha256": "0afcbbaa12e665fd0aadda810a7e75a1f852498b28964d95241197c81c0c8407"
+        "bytes": 1197282,
+        "sha256": "f996d1b9b362fbd1b000afe6575289f1cab2b4d7c8c3f7a0992fcad3237c79ac"
       },
       "members": [
         {
           "path": "package/bin/seshat",
-          "bytes": 2574712,
-          "sha256": "3ff88802aa57209ba215d076a37e8b01af9c41814506873858e3c539fc72f919",
+          "bytes": 2582896,
+          "sha256": "45da17718648748ab37e0b1d2ba567f903179f4e8e0ce980edd6844ee82d7b53",
           "mode": "0755"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 9386,
-          "sha256": "9c15b8d0a29211a81ed7009d1b883e0e7103fce533dcf9d4b8cd4cc8cd7d2ef5",
+          "sha256": "85e6e14b71ee848c1480f66b905a378080cbdf509ea7c5074cfcd6f8edb6bd55",
           "mode": "0644"
         },
         {
@@ -1205,7 +1205,7 @@
         {
           "path": "package/package.json",
           "bytes": 472,
-          "sha256": "56de2d4001b4088dd4e71bcc6e804c28a2d79e742a11151439796c8e3bb642a7",
+          "sha256": "9db09c154431940a1641424a7894e9144fdf5b82084481fad4f73a8872ba6d1c",
           "mode": "0644"
         },
         {
@@ -1224,7 +1224,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [
           "/usr/lib/libiconv.2.dylib",
@@ -1237,17 +1237,17 @@
         "node": "24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/darwin-x64/summary.json",
-        "summarySha256": "5c7b708b93e9ae0b8f0907480acfef3c8f481b8b30e68974bc490f7853a0a70f"
+        "summarySha256": "89ab80834d21f5acc55c3fcaa47885a1e8432fd1ce5249863eff46b6980d09bc"
       }
     },
     {
       "target": "darwin-arm64",
       "package": "@binary-balance/seshat-darwin-arm64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "aarch64-apple-darwin",
       "packageMetadata": {
         "name": "@binary-balance/seshat-darwin-arm64",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for darwin-arm64",
         "license": "MIT",
         "repository": {
@@ -1273,20 +1273,20 @@
       },
       "archive": {
         "file": "seshat-darwin-arm64-release.tgz",
-        "bytes": 1161316,
-        "sha256": "96965c4ae8b4c79eb23a91763506e225aedda9702c8bc22a7f2110089d23668a"
+        "bytes": 1163317,
+        "sha256": "327630aea444b01adee8e92f7ec043e21e2d9c58c5699f781200166773bbf490"
       },
       "members": [
         {
           "path": "package/bin/seshat",
-          "bytes": 2478784,
-          "sha256": "311da8d570ae8cee7c8ba84d7180e34cd5128552b849f1b8bd3265d6f9d795e0",
+          "bytes": 2478720,
+          "sha256": "f809ab2465a99653c81c7dc389d1732022aa310329f2e07615d4c0cf08b517a7",
           "mode": "0755"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 9390,
-          "sha256": "a10e6a96cc5496bf1094dc3e1867ac44b611861c21cbfd99e36ea2792f195b09",
+          "sha256": "9c0919e82e6a0776a186935970f6ee99e829404a893bef2652e6308536934d32",
           "mode": "0644"
         },
         {
@@ -1298,7 +1298,7 @@
         {
           "path": "package/package.json",
           "bytes": 478,
-          "sha256": "9f4cb4f493cf50e21d5d0537f79f218cce0058a515e0ba6c0efd22e70ea454e7",
+          "sha256": "98ca5d786efb8c95102b4555aecf26c6b5f512e42e4e3b86baba1f30a050917c",
           "mode": "0644"
         },
         {
@@ -1317,7 +1317,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [
           "/usr/lib/libiconv.2.dylib",
@@ -1330,17 +1330,17 @@
         "node": "24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/darwin-arm64/summary.json",
-        "summarySha256": "4963364dd85c0a7a455d18c8da0c02aa9f84cbbe5c31d6eeb07a17847ce18ce3"
+        "summarySha256": "40f541e91f2dbad06d109f25ba4edc3bde8e35ddf576a74c67299b853140b3f9"
       }
     },
     {
       "target": "win32-x64",
       "package": "@binary-balance/seshat-win32-x64",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "x86_64-pc-windows-msvc",
       "packageMetadata": {
         "name": "@binary-balance/seshat-win32-x64",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for win32-x64",
         "license": "MIT",
         "repository": {
@@ -1366,20 +1366,20 @@
       },
       "archive": {
         "file": "seshat-win32-x64-release.tgz",
-        "bytes": 1227195,
-        "sha256": "60fafcd9efacc281a6dcfe928c854cc5867e9f2e6e52663939a3a4944e930a75"
+        "bytes": 1231482,
+        "sha256": "b6c2d59d926706173215cd6247c1fa9a328f7d7c2a76e8053a4c6b449ccb2abe"
       },
       "members": [
         {
           "path": "package/bin/seshat.exe",
-          "bytes": 2916864,
-          "sha256": "d1fb6b5c68f835b3537ab7da63de60db8518c3bdf8f88ea459c1e1472648def5",
+          "bytes": 2930176,
+          "sha256": "41b1e67e39ea5e172ba70fcff73c8f0eea831abe48233721be24fa6fd7c4fb8f",
           "mode": "0644"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 10281,
-          "sha256": "0afa13024ce89e0c3eaf430b3f12cec94466dd2340753a8b2a1e6adadfaddd04",
+          "sha256": "5d900b49c56034cbcd5f017c56109b5a1206d16d664e2f201883222755c34c21",
           "mode": "0644"
         },
         {
@@ -1391,7 +1391,7 @@
         {
           "path": "package/package.json",
           "bytes": 473,
-          "sha256": "1e43a35fe16c95e285d02db128ae8bacf27599f61c00771144fd541dff856411",
+          "sha256": "674f6795cb971f1292a17ae3599bfa61d77207fa625cdd6cdb5893c0da9f8672",
           "mode": "0644"
         },
         {
@@ -1410,7 +1410,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [
           "KERNEL32.dll",
@@ -1426,17 +1426,17 @@
         "node": "24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/win32-x64/summary.json",
-        "summarySha256": "d54dcf08b783aed77481a260c94dbb3ee14166c444e8aff915651798c16dcbfc"
+        "summarySha256": "999b135b4f5ffe22dd7a876b6dee30756603642cf2496648b5356fa98f296445"
       }
     },
     {
       "target": "linux-x64-musl",
       "package": "@binary-balance/seshat-linux-x64-musl",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "x86_64-unknown-linux-musl",
       "packageMetadata": {
         "name": "@binary-balance/seshat-linux-x64-musl",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for linux-x64-musl",
         "license": "MIT",
         "repository": {
@@ -1465,20 +1465,20 @@
       },
       "archive": {
         "file": "seshat-linux-x64-musl-release.tgz",
-        "bytes": 1318193,
-        "sha256": "683c9b7d7a97b7dc4bca5266b2bff81dba4d6e212465c5a6febfcb045d4283fe"
+        "bytes": 1322677,
+        "sha256": "00d3eb917daa43f77f0fa8896a66be3900c97d9766c2a1f0868a79a1e8daa683"
       },
       "members": [
         {
           "path": "package/bin/seshat",
-          "bytes": 2851576,
-          "sha256": "a21022e4cb139a714a4b9293d8b4b66ccdb0d558960d5cdeb4ed5ac241da28c2",
+          "bytes": 2859768,
+          "sha256": "0afb21f71330fe8f98080be82f12eca4191c54a6c27065c1c8f02b53506cd0da",
           "mode": "0755"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 14517,
-          "sha256": "8799ee5f8bac7060c680e7e006cc713b0f2cf774e84c66ea5c24cde251605cfc",
+          "sha256": "ed29e6850d96dee054f14f2d0ba454c9a0a5dedddd14fd66c249718a5ff721f9",
           "mode": "0644"
         },
         {
@@ -1490,7 +1490,7 @@
         {
           "path": "package/package.json",
           "bytes": 507,
-          "sha256": "0dbccfaa5d44f05f19b461f57a095790f8d5544233072081d00e9b689008623d",
+          "sha256": "8dece896cdf02b183425ddbd388bf378d4ee11ec7c5979954b7282e04acff081",
           "mode": "0644"
         },
         {
@@ -1509,7 +1509,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [],
         "linkage": {
@@ -1661,7 +1661,7 @@
               "sha256": "7998a49f23b463b1bf59aecd8fde59df5d0f0bf819d1272d92c6f00ae81fc429"
             }
           ],
-          "mapSha256": "6029731bec66f6cae0764aebd50474fdd14258d40926c0c63c57c472c8dd4ae2"
+          "mapSha256": "99df298b49261909a57220cf600268242e2a085ab197a0cfa3d1cf58aec35a0d"
         }
       },
       "proof": {
@@ -1670,17 +1670,17 @@
         "node": "v24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/linux-x64-musl/summary.json",
-        "summarySha256": "8f1befbfa7f8768edd3f0a7a3ea061e24aabb65b351ed4d078eb04a7bee07704"
+        "summarySha256": "c2d4c03baf04d826782608213d1e88994b7a36cfa8420ffa151922110b0c7568"
       }
     },
     {
       "target": "linux-arm64-musl",
       "package": "@binary-balance/seshat-linux-arm64-musl",
-      "version": "0.20.1",
+      "version": "0.20.2",
       "targetTriple": "aarch64-unknown-linux-musl",
       "packageMetadata": {
         "name": "@binary-balance/seshat-linux-arm64-musl",
-        "version": "0.20.1",
+        "version": "0.20.2",
         "description": "Native Seshat payload for linux-arm64-musl",
         "license": "MIT",
         "repository": {
@@ -1709,20 +1709,20 @@
       },
       "archive": {
         "file": "seshat-linux-arm64-musl-release.tgz",
-        "bytes": 1243021,
-        "sha256": "2db41c3d814d205f884633edef9f9d9477aa077cc979b42e7e70f4911662b05c"
+        "bytes": 1245561,
+        "sha256": "d741db57622077d270a8b201df6ffeea0251d4d0c5cc27ae62f7714f5266ebea"
       },
       "members": [
         {
           "path": "package/bin/seshat",
           "bytes": 2494680,
-          "sha256": "11e5bf08068202096588c3bf184e5cd6495daf9466950bcab5b18a7c5cbdd173",
+          "sha256": "5409d72751ae4114c2b46b8ce50a807a10ca4d8fa4eace8b7d0dea2aec98de4c",
           "mode": "0755"
         },
         {
           "path": "package/BUILD.json",
           "bytes": 14519,
-          "sha256": "79c5dfe2b81f4c8d20288ff096130b12d800c07aafc9163cb846541d2864206c",
+          "sha256": "a01431e1187d9b54366f873b124d84d550b856503be7ae7ab579a304df648d31",
           "mode": "0644"
         },
         {
@@ -1734,7 +1734,7 @@
         {
           "path": "package/package.json",
           "bytes": 513,
-          "sha256": "147a64581e1b2ac5f9a6da6a5c80301a75cdec4dd5fdd7c1b747a56d7d71b1b3",
+          "sha256": "c6e9e52ff6b2ee2e6482b0bc76fd489aeefff791ffe4dc0ee673a2dab8f43697",
           "mode": "0644"
         },
         {
@@ -1753,7 +1753,7 @@
       "build": {
         "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
         "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
-        "cargoLockSha256": "edc3194f98e13488e7b2cdbe31297b354f5368a043a36a2acd568ddbb1808dec",
+        "cargoLockSha256": "919216092f7cf845f1836b61e10602e66f6ab61df6ee73f9e5c508c7505cca6a",
         "dependencyCount": 65,
         "nativeLibraries": [],
         "linkage": {
@@ -1905,7 +1905,7 @@
               "sha256": "06977ce3e033cf2c06fcbac9b25b7c9213c7b4aa09f2a4d4b4427fb809b9f203"
             }
           ],
-          "mapSha256": "c3db1fcf426f58f6d34316c765deabaf900495347d60fecd01671fd569ef8162"
+          "mapSha256": "bc7b4d428127c7a7b4fa11b962c29b8a5e7b129cb6ef1b15bdfe6ef4380b26f3"
         }
       },
       "proof": {
@@ -1914,46 +1914,33 @@
         "node": "v24.20.0",
         "validationPassed": true,
         "summaryFile": "native-evidence/linux-arm64-musl/summary.json",
-        "summarySha256": "dc99615bfa57029a59cb5a4afcd27147813f2a3c6b8677648d3880b1125feb02"
+        "summarySha256": "bdd691ddbe89d76af74cebbfa9aa23d24b88d22738ea53e55e4ac463b8d0c4d0"
       }
     }
   ],
   "dependencyReview": {
-    "baseline": "0.20.0",
-    "baselineAudit": "docs/releases/0.20.0-audit.json",
+    "baseline": "0.20.1",
+    "baselineAudit": "docs/releases/0.20.1-audit.json",
     "baselineArchive": "linux-x64.tgz",
     "lockedDependencyCount": 65,
-    "dependenciesMatchBaseline": false,
+    "dependenciesMatchBaseline": true,
     "runtimeNoticeAssetsMatchBaseline": true,
     "rustToolchainMatchesBaseline": true,
     "notice": {
       "bytes": 2057917,
       "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
       "identicalOnAllTargets": false,
-      "changeFromBaseline": "Notice bytes changed from 2057917 to 2057917; SHA-256 changed from 890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8 to d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da."
+      "changeFromBaseline": "Notice bytes and SHA-256 match the previous release."
     },
     "differences": {
       "dependencies": {
-        "previousSha256": "1c900df6b67ba2d918dc6e80a429c3f4b30d233b6766d0546f5634ba3224cd1b",
+        "previousSha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679",
         "currentSha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679",
         "currentCanonicalSha256": "acf42422951b5bf534dc8345e7cf9926dd283fd81ba746499169f83c5bd622c2",
         "entries": {
           "added": [],
           "removed": [],
-          "changed": [
-            {
-              "previous": {
-                "name": "serde_json",
-                "version": "1.0.151",
-                "license": "MIT OR Apache-2.0"
-              },
-              "current": {
-                "name": "serde_json",
-                "version": "1.0.157",
-                "license": "MIT OR Apache-2.0"
-              }
-            }
-          ]
+          "changed": []
         }
       },
       "runtimeNoticeAssets": {
@@ -1968,7 +1955,7 @@
       "notice": {
         "previous": {
           "bytes": 2057917,
-          "sha256": "890de6ea484f036b81a26b4b9bc42e926c2efc32a35344ec156a20f9bba1f3f8"
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da"
         },
         "current": {
           "bytes": 2057917,
@@ -1978,34 +1965,34 @@
     }
   },
   "windowsRuntime": {
-    "runId": 47960615709,
-    "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/47960615709",
+    "runId": 48573604858,
+    "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48573604858",
     "artifacts": [
       {
-        "id": 16123403238,
-        "name": "windows-shared-fixture-evidence",
-        "sizeBytes": 143035,
-        "digest": "sha256:f25e25e91115b934e43d332da9ab393b82783bbac1c5e0ab519385759bcb22bf",
-        "expiresAt": "2027-03-08T01:12:50Z"
-      },
-      {
-        "id": 16123396612,
-        "name": "windows-runtime-preflight",
-        "sizeBytes": 1028,
-        "digest": "sha256:2bea5bf3ba119b53b44ad7d74098c8aa43ff4620fc2a28e089ed50b0344a1178",
-        "expiresAt": "2027-03-08T01:12:50Z"
-      },
-      {
-        "id": 16122264312,
+        "id": 16420225093,
         "name": "windows-runtime-cli-evidence",
-        "sizeBytes": 4992,
-        "digest": "sha256:2ead2ad9cb7cb92e68ad7bdfaba49edadbfca15ec22381ad2971088e904ad887",
-        "expiresAt": "2027-03-08T01:12:50Z"
+        "sizeBytes": 4826,
+        "digest": "sha256:cb33a73945e5c2a4bd4bd187b4360d53bb7901d5126040befeb81d05b97da205",
+        "expiresAt": "2027-03-10T14:54:43Z"
+      },
+      {
+        "id": 16419534212,
+        "name": "windows-shared-fixture-evidence",
+        "sizeBytes": 131191,
+        "digest": "sha256:0710d7e90891039dc53b072b0af49036cd6c5f2ea729b4150c5a64e5262da517",
+        "expiresAt": "2027-03-10T14:54:43Z"
+      },
+      {
+        "id": 16419365617,
+        "name": "windows-runtime-preflight",
+        "sizeBytes": 1029,
+        "digest": "sha256:99c21ded89fa38eb21708eb846bc717f318d6f0f2f449ec92cd8ab99217d2130",
+        "expiresAt": "2027-03-10T14:54:43Z"
       }
     ],
     "binary": {
-      "bytes": 2807808,
-      "sha256": "b8e5ebf49ffe287183b0f7f0dba23c2bacab7b45509dc03f9b02ae97e25ffcba"
+      "bytes": 2820096,
+      "sha256": "de30a6a66363ae8b3f40a8f2ab202777d726d14830a5cffdc46655c70fb0300a"
     },
     "scenarios": [
       "baseline",
@@ -2016,7 +2003,7 @@
       "consoleCancellation"
     ],
     "validationPassed": true,
-    "evidenceSha256": "fcc2b74ec1437f8bd6857c8395592f69deed15c3d4d5b542be7ecb55719b2f87"
+    "evidenceSha256": "7c5193086a90d68651b699b405f79fadda051be525b9a1c7ced9280f1fb6eb86"
   },
   "remainingChecks": [
     "Run the release local install workflow on all 7 targets.",
@@ -2025,6 +2012,10 @@
     "Create the GitHub release with the 8 audited archives."
   ],
   "historicalEvidence": [
+    {
+      "record": "docs/releases/0.20.1-audit.json",
+      "use": "Previous 0.20.1 release audit."
+    },
     {
       "record": "docs/releases/0.20.0-audit.json",
       "use": "Previous 0.20.0 release audit."

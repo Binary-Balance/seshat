@@ -1175,8 +1175,10 @@ function main() {
       !existsSync(evidence) || readdirSync(evidence).length === 0,
       "download evidence directory must be empty",
     );
+    // No status filter: GitHub's filtered listing left out a run for over an
+    // hour after it succeeded (0.20.2). selectRun checks each run's state.
     const runs = paged(
-      `actions/runs?head_sha=${head}&status=success&per_page=100`,
+      `actions/runs?head_sha=${head}&per_page=100`,
       "workflow_runs",
     );
     const download = (run, artifact, directory) => {
