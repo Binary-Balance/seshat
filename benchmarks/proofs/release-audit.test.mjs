@@ -931,7 +931,7 @@ test("CLI discovers release version from committed Cargo manifest without a gene
         if (endpoint === 'repos/${repository}/contents/crates/seshat/Cargo.toml?ref=${head}') {
           return JSON.stringify({encoding:'base64', content:Buffer.from('[package]\\nversion = "0.19.0"\\n').toString('base64')});
         }
-        if (endpoint === 'repos/${repository}/actions/runs?head_sha=${head}&status=success&per_page=100') {
+        if (endpoint === 'repos/${repository}/actions/runs?head_sha=${head}&per_page=100') {
           return JSON.stringify([{workflow_runs:[]}]);
         }
         throw new Error('Unexpected GitHub request (generated npm manifest is unavailable): ' + endpoint);
