@@ -11,7 +11,6 @@ use crate::execution::{
     files::RegularFile,
     project::{CapturedProject, selection},
 };
-use serde_json::Value;
 use std::{
     path::Path,
     sync::atomic::{AtomicBool, Ordering},
@@ -313,8 +312,12 @@ impl CapturedProject {
             // not when a lower timeoutMs cut it short.
             let at_mutant_limit = mutant_timeouts[index] <= setup.timeout_ms;
             let limit = Duration::from_millis(mutant_timeouts[index].min(setup.timeout_ms));
+            let kind = match &selections[index] {
+                selection::Selection::Files { .. } => JobKind::SelectedMutant(limit, stopped),
+                _ => JobKind::Mutant(limit, stopped),
+            };
             let mut observed = self
-                .run_job(setup, args, evidence, &id, JobKind::Mutant(limit, stopped))
+                .run_job(setup, args, evidence, &id, kind)
                 .unwrap_or_else(CommandEvidence::error);
             execution.jobs += observed.attempts();
             if let selection::Selection::Files { files, .. } = &selections[index]
@@ -323,7 +326,7 @@ impl CapturedProject {
                 && observed.can_continue_mutation()
                 && !self.test_selection[index].as_ref().unwrap().verifies(
                     &self.directory.0,
-                    observed.report().unwrap_or(&Value::Null),
+                    &observed,
                     files,
                 )
             {
@@ -343,6 +346,8 @@ impl CapturedProject {
                     .unwrap_or_else(CommandEvidence::error);
                 execution.jobs += observed.attempts();
             }
+            // Confirmed: the report's `selection` row already names the files.
+            observed.test_evidence = None;
             execution.states.push(
                 observed.assessment_state(self.config.count_timeouts_as_killed, at_mutant_limit),
             );

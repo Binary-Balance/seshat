@@ -5,6 +5,7 @@ use super::receipts::{SUPPORTED_VERSIONS_JSON, validate_runner_receipt};
 use crate::analysis::Analysis;
 use crate::assessment::TestState;
 use crate::coverage::{self, InferredAny, InferredAnyFindings};
+use crate::execution::project::selection;
 use crate::execution::{
     CommandEvidence, cancellation_signal, classify,
     files::RegularFile,
@@ -170,9 +171,13 @@ impl HelperFindings {
 #[derive(Clone, Copy)]
 pub(super) enum JobKind<'a> {
     Test,
+    // The setup's own baseline, whose tests selection compares.
+    Baseline,
     // A mutant's test job, stopped at its setup's mutant limit. The flag is
     // set when other workers must not start more jobs.
     Mutant(Duration, &'a AtomicBool),
+    // The same on selected test files, whose tests must be confirmed.
+    SelectedMutant(Duration, &'a AtomicBool),
     Coverage(&'a Path),
     Typecheck,
 }
@@ -425,8 +430,7 @@ impl CapturedProject {
         // causes this itself now and then (vitest-dev/vitest#10166), so try once
         // more. Only after a clean stop, as before any further job. Remove the
         // retry once Vitest fixes the bug (#299).
-        let stopped =
-            matches!(kind, JobKind::Mutant(_, stopped) if stopped.load(Ordering::Relaxed));
+        let stopped = matches!(kind, JobKind::Mutant(_, stopped) | JobKind::SelectedMutant(_, stopped) if stopped.load(Ordering::Relaxed));
         if !first.browser_never_connected
             || !first.can_continue_mutation()
             || stopped
@@ -456,6 +460,7 @@ impl CapturedProject {
                 source_error: None,
                 evidence_error: None,
                 receipt: None,
+                test_evidence: None,
                 details: json!({"cancelled":true}),
             });
         }
@@ -466,7 +471,7 @@ impl CapturedProject {
             observer,
         } = self.attempt_command(setup, args, evidence, id, kind)?;
         let timeout = match kind {
-            JobKind::Mutant(limit, _) => limit,
+            JobKind::Mutant(limit, _) | JobKind::SelectedMutant(limit, _) => limit,
             _ => Duration::from_millis(setup.timeout_ms),
         };
         let mut job = job::run(&mut command, timeout)?;
@@ -486,6 +491,16 @@ impl CapturedProject {
             fs::symlink_metadata(evidence.join(format!("{id}.json.browser-waiting"))).is_ok();
         let (mut state, runner_receipt, evidence_error) =
             attempt_state(setup, kind, &job, evidence, &receipt, id);
+        // Read before the job's files are cleared, and only for the jobs whose
+        // tests selection compares: every other job would hold its list for nothing.
+        let test_evidence = matches!(
+            kind,
+            JobKind::Baseline | JobKind::Coverage(_) | JobKind::SelectedMutant(..)
+        )
+        .then(|| {
+            let report = runner_receipt.as_ref().unwrap_or(&Value::Null);
+            selection::read_evidence(evidence, &receipt, report, id)
+        });
         let source_error = self.unchanged().err();
         if source_error.is_some() {
             state = TestState::ExecutionError;
@@ -498,6 +513,7 @@ impl CapturedProject {
             source_error,
             evidence_error,
             receipt: runner_receipt,
+            test_evidence,
             details: result,
         };
         outcome.clear_job_artifacts(&receipt, observer.as_ref());
@@ -578,7 +594,11 @@ impl CapturedProject {
             .env("SESHAT_NODE_REPORTER", &reporter)
             .env("SESHAT_VITEST_RUNNER", &vitest_runner)
             .env("SESHAT_VITEST_BROWSER", &vitest_browser)
-            .env("SESHAT_SOURCES", evidence.join("sources.json"));
+            .env("SESHAT_SOURCES", evidence.join("sources.json"))
+            .env(
+                "SESHAT_SELECTION_LIMIT",
+                selection::EVIDENCE_LIMIT.to_string(),
+            );
         if matches!(setup.runner, Runner::Jest)
             && !matches!(kind, JobKind::Typecheck)
             && args.iter().any(|arg| arg.contains("{seshatEnvironment}"))

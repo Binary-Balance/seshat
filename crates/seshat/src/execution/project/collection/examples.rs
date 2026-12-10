@@ -217,6 +217,7 @@ impl MutantSetup {
             source_error: None,
             evidence_error: None,
             receipt: Some(report),
+            test_evidence: None,
             details: json!({}),
         };
         assert_eq!(evidence.test_timed_out(), test_timed_out);
@@ -249,6 +250,7 @@ impl Check {
             source_error: None,
             evidence_error: None,
             receipt: Some(report),
+            test_evidence: None,
             details: json!({}),
         }))
     }

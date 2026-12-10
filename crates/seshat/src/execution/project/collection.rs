@@ -346,7 +346,7 @@ impl CapturedProject {
                     "{}-{index}-baseline",
                     evidence.file_name().unwrap().to_str().unwrap()
                 );
-                self.run_job(setup, &setup.test, evidence, &id, JobKind::Test)
+                self.run_job(setup, &setup.test, evidence, &id, JobKind::Baseline)
             };
             progress.phase(format_args!("baseline {:?}", setup.name));
             let phase_started = Instant::now();
@@ -368,13 +368,7 @@ impl CapturedProject {
                     if complete && mutate {
                         let baseline = setups[index].baseline.evidence();
                         self.test_selection[index] = selection::SetupEvidence::collect(
-                            self,
-                            setup,
-                            baseline
-                                .and_then(CommandEvidence::report)
-                                .unwrap_or(&Value::Null),
-                            result.report().unwrap_or(&Value::Null),
-                            &report,
+                            self, setup, baseline, &result, &report,
                         );
                         setups[index].selection = match &self.test_selection[index] {
                             Ok(_) => SetupSelection::Available,

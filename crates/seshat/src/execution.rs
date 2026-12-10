@@ -163,6 +163,10 @@ pub(crate) fn check_cancellation() -> Result<(), String> {
     }
 }
 
+/// The tests a job ran, read from the file its adapter writes beside the
+/// receipt, or the reason code for why selection cannot use them.
+pub(crate) type TestEvidence = Result<Value, &'static str>;
+
 pub(crate) struct CommandEvidence {
     pub(crate) state: TestState,
     /// Absent when no job outcome was produced.
@@ -178,6 +182,9 @@ pub(crate) struct CommandEvidence {
     /// The runner's receipt, which the report shows as `report`. Proof
     /// sessions show `null` there when no receipt was read.
     pub(crate) receipt: Option<Value>,
+    /// The tests the job ran, read only for the jobs selection compares. The
+    /// report shows it as `testEvidence`.
+    pub(crate) test_evidence: Option<TestEvidence>,
     /// Everything else the report shows for the job.
     pub(crate) details: Value,
 }
@@ -312,6 +319,7 @@ impl CommandEvidence {
             let name = receipt.file_name().unwrap().to_str().unwrap();
             let load_prefix = format!("{name}.load-");
             let event_prefix = format!("{name}.events-");
+            let test_evidence = format!("{name}.selection");
             let browser_waiting = format!("{name}.browser-waiting");
             let browser_processes = format!("{name}.browser-processes");
             for entry in fs::read_dir(receipt.parent().unwrap()).map_err(|e| e.to_string())? {
@@ -320,6 +328,7 @@ impl CommandEvidence {
                 let sidecar = entry.file_name().to_str().is_some_and(|name| {
                     name.starts_with(&load_prefix)
                         || name.starts_with(&event_prefix)
+                        || name == test_evidence
                         || name == browser_waiting
                         || name == browser_processes
                 });
@@ -352,6 +361,7 @@ impl CommandEvidence {
             source_error: None,
             evidence_error: None,
             receipt: None,
+            test_evidence: None,
             details: json!({"error":error}),
         }
     }
@@ -388,6 +398,9 @@ impl CommandEvidence {
         }
         if let Some(receipt) = self.receipt {
             self.details["report"] = receipt;
+        }
+        if let Some(Ok(tests)) = self.test_evidence {
+            self.details["testEvidence"] = tests;
         }
         self.details["state"] = json!(self.state.label());
         if let Some(Value::Object(fields)) = self.job.as_ref().map(job::JobOutcome::json) {
@@ -465,6 +478,7 @@ impl CommandEvidence {
             source_error: None,
             evidence_error: None,
             receipt: Some(receipt),
+            test_evidence: None,
             details: json!({}),
         }
     }

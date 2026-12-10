@@ -27,9 +27,14 @@ const processIsolation = !process.execArgv.some(
     (arg === "--test-isolation" && args[index + 1] === "none"),
 );
 
+// Seshat's limit on test evidence. Past it selection is off, with that reason.
+const evidenceLimit = () => Number(process.env.SESHAT_SELECTION_LIMIT);
+class TooLarge extends Error {}
+
 function readChild(path) {
   const before = lstatSync(path);
-  if (!before.isFile() || before.nlink !== 1 || before.size > 16384)
+  if (before.isFile() && before.size > evidenceLimit()) throw new TooLarge();
+  if (!before.isFile() || before.nlink !== 1)
     throw Error("unsafe child receipt");
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
@@ -37,12 +42,12 @@ function readChild(path) {
     if (
       !opened.isFile() ||
       opened.nlink !== 1 ||
-      opened.size > 16384 ||
+      opened.size !== before.size ||
       before.dev !== opened.dev ||
       before.ino !== opened.ino
     )
       throw Error("replaced child receipt");
-    const buffer = Buffer.alloc(16385);
+    const buffer = Buffer.alloc(opened.size + 1);
     let length = 0,
       bytes;
     while (
@@ -53,7 +58,7 @@ function readChild(path) {
     const after = fstatSync(fd),
       current = lstatSync(path);
     if (
-      length > 16384 ||
+      length !== opened.size ||
       opened.size !== after.size ||
       opened.mtimeMs !== after.mtimeMs ||
       after.nlink !== 1 ||
@@ -88,7 +93,10 @@ function fileCoverage(files, identitiesComplete) {
       name.startsWith(prefix),
     );
     if (names.length !== files.length) return fallback;
-    const seen = new Set(),
+    // Sets: scanning the lists for each entry grows with files times sources.
+    const expected = new Set(files),
+      candidates = new Set(sources),
+      seen = new Set(),
       rows = [];
     for (const name of names) {
       const match = name.slice(prefix.length).match(/^([1-9]\d*)\.json$/);
@@ -100,7 +108,7 @@ function fileCoverage(files, identitiesComplete) {
         child.parentPid !== process.pid ||
         child.pid !== Number(match[1]) ||
         !Number.isSafeInteger(child.pid) ||
-        !files.includes(child.file) ||
+        !expected.has(child.file) ||
         seen.has(child.file) ||
         child.coverage?.complete !== true ||
         !Array.isArray(child.coverage.sources)
@@ -110,7 +118,7 @@ function fileCoverage(files, identitiesComplete) {
       const paths = new Set();
       for (const source of child.coverage.sources) {
         if (
-          !sources.includes(source.path) ||
+          !candidates.has(source.path) ||
           paths.has(source.path) ||
           typeof source.hit !== "boolean" ||
           typeof source.static !== "boolean"
@@ -120,8 +128,10 @@ function fileCoverage(files, identitiesComplete) {
       }
       rows.push({
         file: child.file,
+        // A source the file loaded but never ran decides nothing, and
+        // listing each one grows with test files times sources.
         sources: child.coverage.sources
-          .slice()
+          .filter((source) => source.hit || source.static)
           .sort((a, b) => compare(a.path, b.path)),
       });
     }
@@ -130,14 +140,15 @@ function fileCoverage(files, identitiesComplete) {
       complete: true,
       files: rows.sort((a, b) => compare(a.file, b.file)),
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof TooLarge) throw error;
     return fallback;
   }
 }
 
 function executedTests(children, terminals) {
   const files = [...children.keys()].sort(),
-    tests = [];
+    rows = [];
   if (!supportedNode || !files.length) return undefined;
   const scopes = new Map(files.map((file) => [file, new Map()]));
   for (const { type, data } of terminals) {
@@ -167,7 +178,8 @@ function executedTests(children, terminals) {
     scope.set(data.testId, { type, data });
   }
   for (const [file, scope] of scopes) {
-    const counts = children.get(file).counts;
+    const counts = children.get(file).counts,
+      tests = [];
     if (
       !counts ||
       ![
@@ -232,15 +244,13 @@ function executedTests(children, terminals) {
         node = parent;
       }
       if (node.nesting !== 0) return undefined;
-      tests.push({ file, id: JSON.stringify(ancestry) });
+      tests.push(JSON.stringify(ancestry));
     }
     if (Object.keys(observed).some((key) => observed[key] !== counts[key]))
       return undefined;
+    rows.push({ file, tests: tests.sort(compare) });
   }
-  return {
-    testFiles: files,
-    tests: tests.sort((a, b) => compare(a.file, b.file) || compare(a.id, b.id)),
-  };
+  return rows;
 }
 
 function loadFailures() {
@@ -359,9 +369,6 @@ export default async function* reporter(events) {
   }
   const complete =
     summary !== undefined && (summary.success || failed + errors > 0);
-  const identities = identitiesComplete
-    ? executedTests(children, terminals)
-    : undefined;
   const result = {
     version: 1,
     executionId: process.env.SESHAT_EXECUTION_ID,
@@ -371,27 +378,35 @@ export default async function* reporter(events) {
     failed,
     errors,
     moduleFailures,
-    ...identities,
   };
-  if (
-    process.env.SESHAT_COVERAGE_REPORT &&
-    process.env.SESHAT_TEST_SELECTION === "1"
-  ) {
-    // Diagnostic starts also include skipped noops, so their first-body boundary is ambiguous.
-    const directives = terminals.some(
-      (event) => event.data.skip || event.data.todo,
-    );
-    result.fileCoverage = fileCoverage(
-      identities?.testFiles ?? [],
-      Boolean(identities) && complete && errors === 0 && !directives,
-    );
+  const files =
+    process.env.SESHAT_TEST_SELECTION === "1" && identitiesComplete
+      ? executedTests(children, terminals)
+      : undefined;
+  if (files) {
+    // The tests each file ran stay out of the receipt: a large suite's list
+    // must not make the verdict unreadable. Failing to write it only turns
+    // selection off.
+    try {
+      const evidence = { version: 1, executionId: result.executionId, files };
+      if (process.env.SESHAT_COVERAGE_REPORT) {
+        // Diagnostic starts also include skipped noops, so their first-body boundary is ambiguous.
+        const directives = terminals.some(
+          (event) => event.data.skip || event.data.todo,
+        );
+        evidence.fileCoverage = fileCoverage(
+          files.map((row) => row.file),
+          complete && errors === 0 && !directives,
+        );
+      }
+      writeFileSync(
+        `${process.env.SESHAT_RECEIPT}.selection`,
+        JSON.stringify(evidence),
+        { flag: "wx" },
+      );
+    } catch (error) {
+      if (error instanceof TooLarge) result.selectionEvidence = "too-large";
+    }
   }
-  let json = JSON.stringify(result);
-  if (Buffer.byteLength(json) > 16384) {
-    delete result.testFiles;
-    delete result.tests;
-    delete result.fileCoverage;
-    json = JSON.stringify(result);
-  }
-  writeFileSync(process.env.SESHAT_RECEIPT, json);
+  writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify(result));
 }

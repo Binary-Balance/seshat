@@ -1,6 +1,7 @@
 // Select a conservative superset: whole test files that execute any code in the source.
 use super::*;
 use crate::coverage;
+use crate::execution::{CommandEvidence, TestEvidence};
 
 #[derive(Clone)]
 pub(super) struct SetupEvidence {
@@ -89,47 +90,93 @@ fn identity(root: &Path, value: &Value) -> Result<String, String> {
     Ok(relative)
 }
 
-fn files(root: &Path, report: &Value) -> Result<BTreeSet<String>, String> {
-    let mut result = BTreeSet::new();
-    for file in report["testFiles"].as_array().ok_or("missing-test-files")? {
-        if !result.insert(identity(root, file)?) {
+/// Largest test evidence file read. At about 150 bytes a test this holds
+/// some 200,000 tests; a larger one turns selection off for the setup.
+pub(super) const EVIDENCE_LIMIT: u64 = 32 * 1024 * 1024;
+
+/// Test evidence stays out of the receipt, so that however large it grows it
+/// can only turn selection off, never make the job's verdict unreadable.
+pub(super) fn read_evidence(
+    directory: &Path,
+    receipt_path: &Path,
+    receipt: &Value,
+    id: &str,
+) -> TestEvidence {
+    let mut name = receipt_path.as_os_str().to_owned();
+    name.push(".selection");
+    let path = PathBuf::from(name);
+    if matches!(fs::symlink_metadata(&path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+    {
+        // An adapter that read more than the limit from its own files says so.
+        return Err(if receipt["selectionEvidence"] == "too-large" {
+            "test-evidence-too-large"
+        } else {
+            "missing-test-files"
+        });
+    }
+    let bytes = super::regular_path(directory, &path, false)
+        .and_then(|()| RegularFile::open(&path, false)?.read(EVIDENCE_LIMIT + 1))
+        .map_err(|_| "invalid-test-evidence")?;
+    if bytes.len() as u64 > EVIDENCE_LIMIT {
+        return Err("test-evidence-too-large");
+    }
+    serde_json::from_slice::<Value>(&bytes)
+        .ok()
+        .filter(|evidence| evidence["version"] == 1 && evidence["executionId"] == id)
+        .ok_or("invalid-test-evidence")
+}
+
+fn tests(
+    root: &Path,
+    receipt: &Value,
+    evidence: Option<&TestEvidence>,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let evidence = evidence
+        .ok_or("missing-test-files")?
+        .as_ref()
+        .map_err(|code| *code)?;
+    let mut result = BTreeMap::new();
+    let mut executed = 0;
+    for row in evidence["files"].as_array().ok_or("missing-test-files")? {
+        let file = identity(root, &row["file"])?;
+        let mut ids = Vec::new();
+        for id in row["tests"].as_array().ok_or("missing-executed-tests")? {
+            let id = id.as_str().filter(|id| !id.is_empty());
+            ids.push(id.ok_or("invalid-test-id")?.to_owned());
+        }
+        ids.sort();
+        executed += ids.len() as u64;
+        // A listed file that ran no test cannot confirm a later selected run.
+        if ids.is_empty() {
+            return Err("executed-test-count-mismatch".into());
+        }
+        if result.insert(file, ids).is_some() {
             return Err("duplicate-test-file".into());
         }
     }
     if result.is_empty() {
         return Err("empty-test-files".into());
     }
-    Ok(result)
-}
-
-fn tests(root: &Path, report: &Value) -> Result<BTreeMap<String, Vec<String>>, String> {
-    let expected_files = files(root, report)?;
-    let mut result = BTreeMap::<String, Vec<String>>::new();
-    let rows = report["tests"].as_array().ok_or("missing-executed-tests")?;
-    for row in rows {
-        let file = identity(root, &row["file"])?;
-        let id = row["id"]
-            .as_str()
-            .filter(|id| !id.is_empty())
-            .ok_or("invalid-test-id")?;
-        if !expected_files.contains(&file) {
-            return Err("test-file-mismatch".into());
-        }
-        result.entry(file).or_default().push(id.into());
-    }
-    for ids in result.values_mut() {
-        ids.sort();
-    }
-    if result.len() != expected_files.len()
-        || report["passed"]
-            .as_u64()
-            .zip(report["failed"].as_u64())
-            .and_then(|(passed, failed)| passed.checked_add(failed))
-            != Some(rows.len() as u64)
+    if receipt["passed"]
+        .as_u64()
+        .zip(receipt["failed"].as_u64())
+        .and_then(|(passed, failed)| passed.checked_add(failed))
+        != Some(executed)
     {
         return Err("executed-test-count-mismatch".into());
     }
     Ok(result)
+}
+
+fn executed_tests(
+    root: &Path,
+    job: &CommandEvidence,
+) -> Result<BTreeMap<String, Vec<String>>, String> {
+    tests(
+        root,
+        job.report().unwrap_or(&Value::Null),
+        job.test_evidence.as_ref(),
+    )
 }
 
 fn runner_command(args: &[String], runner: &Runner) -> Result<Vec<String>, Unavailable> {
@@ -223,8 +270,8 @@ impl SetupEvidence {
     pub(super) fn collect(
         project: &CapturedProject,
         setup: &Setup,
-        baseline: &Value,
-        receipt: &Value,
+        baseline: Option<&CommandEvidence>,
+        covered: &CommandEvidence,
         coverage: &Value,
     ) -> Result<Self, Unavailable> {
         if !project.config.test_selection {
@@ -233,11 +280,14 @@ impl SetupEvidence {
         let command = runner_command(&setup.test, &setup.runner)?;
         // Positional filters must not widen the baseline workload through substring matching.
         let root = &project.directory.0;
-        let baseline_tests = tests(root, baseline)?;
-        if tests(root, receipt)? != baseline_tests {
+        let baseline_tests = executed_tests(root, baseline.ok_or("missing-test-files")?)?;
+        if executed_tests(root, covered)? != baseline_tests {
             return Err("coverage-workload-mismatch".into());
         }
-        let attribution = &receipt["fileCoverage"];
+        let attribution = match &covered.test_evidence {
+            Some(Ok(evidence)) => &evidence["fileCoverage"],
+            _ => &Value::Null,
+        };
         if attribution["version"] != 1 || attribution["complete"] != true {
             return Err("attribution-unavailable".into());
         }
@@ -354,8 +404,8 @@ impl SetupEvidence {
         }
     }
 
-    pub(super) fn verifies(&self, root: &Path, receipt: &Value, selected: &[String]) -> bool {
-        let Ok(observed) = tests(root, receipt) else {
+    pub(super) fn verifies(&self, root: &Path, job: &CommandEvidence, selected: &[String]) -> bool {
+        let Ok(observed) = executed_tests(root, job) else {
             return false;
         };
         let expected: Option<BTreeMap<_, _>> = selected
@@ -396,6 +446,37 @@ mod tests {
         ] {
             assert_eq!(identity(&root, &value).unwrap_err(), code, "{value}");
         }
+    }
+
+    #[test]
+    fn unusable_test_evidence_reports_why() {
+        let fixture = super::super::tests::Fixture::new();
+        let root = fixture.project.canonicalize().unwrap();
+        let receipt = root.join("job.json");
+        let path = root.join("job.json.selection");
+        let read = |receipt_json: &Value| read_evidence(&root, &receipt, receipt_json, "job");
+        assert_eq!(read(&json!({})), Err("missing-test-files"));
+        assert_eq!(
+            read(&json!({"selectionEvidence":"too-large"})),
+            Err("test-evidence-too-large")
+        );
+        let valid = json!({"version":1,"executionId":"job","files":[]});
+        fs::write(&path, valid.to_string()).unwrap();
+        assert_eq!(read(&json!({})), Ok(valid));
+        for invalid in [
+            "{".to_owned(),
+            json!({"version":2,"executionId":"job"}).to_string(),
+            json!({"version":1,"executionId":"another job"}).to_string(),
+        ] {
+            fs::write(&path, &invalid).unwrap();
+            assert_eq!(read(&json!({})), Err("invalid-test-evidence"), "{invalid}");
+        }
+        // One byte over the limit, without writing 32 MiB.
+        fs::File::create(&path)
+            .unwrap()
+            .set_len(EVIDENCE_LIMIT + 1)
+            .unwrap();
+        assert_eq!(read(&json!({})), Err("test-evidence-too-large"));
     }
 
     #[test]
@@ -555,9 +636,16 @@ mod tests {
         project.config.setups[0].test = vec!["vitest".into(), "run".into()];
         let root = &project.directory.0;
         let test_file = stable_path(&root.join("tests/check.mjs"));
-        let baseline = json!({"passed":1,"failed":0,"testFiles":[test_file],
-            "tests":[{"file":test_file,"id":"checks the value"}]});
-        let mut receipt = baseline.clone();
+        // A job as selection sees it: the receipt's counts and the evidence file.
+        let ran = |passed: u64, evidence: &Value| {
+            let mut job = CommandEvidence::error(String::new());
+            job.receipt = Some(json!({"passed":passed,"failed":0}));
+            job.test_evidence = Some(Ok(evidence.clone()));
+            job
+        };
+        let executed = json!({"files":[{"file":test_file,"tests":["checks the value"]}]});
+        let baseline = ran(1, &executed);
+        let mut receipt = executed.clone();
         let (source_path, source) = &project.sources[0];
         let path = stable_path(&root.join(source_path));
         let start = source.find("=>").unwrap() + 3;
@@ -567,24 +655,25 @@ mod tests {
             "s":{"0":1},"branchMap":{},"b":{}}});
         receipt["fileCoverage"] = json!({"version":1,"complete":true,"files":[{"file":test_file,
             "sources":project.sources.iter().map(|(path,_)| json!({"path":stable_path(&root.join(path)),"hit":true,"static":false})).collect::<Vec<_>>()}]});
-        let collect = |receipt: &Value| {
+        let collect_with = |receipt: &Value, coverage: &Value| {
             SetupEvidence::collect(
                 &project,
                 &project.config.setups[0],
-                &baseline,
-                receipt,
-                &coverage,
+                Some(&baseline),
+                &ran(1, receipt),
+                coverage,
             )
         };
+        let collect = |receipt: &Value| collect_with(receipt, &coverage);
         let evidence = collect(&receipt).unwrap();
         let selected = match evidence.select(root, 0, true) {
             Selection::Files { files, .. } => files,
             _ => panic!("verified source should select its test file"),
         };
         assert!(evidence.verifies(root, &baseline, &selected));
-        let mut different = baseline.clone();
-        different["tests"][0]["id"] = json!("different test with the same count");
-        assert!(!evidence.verifies(root, &different, &selected));
+        let mut different = executed.clone();
+        different["files"][0]["tests"][0] = json!("different test with the same count");
+        assert!(!evidence.verifies(root, &ran(1, &different), &selected));
         assert!(matches!(
             evidence.select(root, 0, false),
             Selection::Full(_)
@@ -604,35 +693,36 @@ mod tests {
         );
         let mut zero = coverage.clone();
         zero[&path]["s"]["0"] = json!(0);
-        let zero_evidence = SetupEvidence::collect(
-            &project,
-            &project.config.setups[0],
-            &baseline,
-            &missing_source,
-            &zero,
-        )
-        .unwrap();
         assert!(matches!(
-            zero_evidence.select(root, 0, true),
+            collect_with(&missing_source, &zero)
+                .unwrap()
+                .select(root, 0, true),
             Selection::NoCoverage
         ));
-        assert!(
-            SetupEvidence::collect(
-                &project,
-                &project.config.setups[0],
-                &baseline,
-                &missing_source,
-                &json!({})
-            )
-            .is_err()
-        );
+        assert!(collect_with(&missing_source, &json!({})).is_err());
         let mut missing_test = receipt.clone();
-        missing_test["tests"] = json!([]);
-        assert!(collect(&missing_test).is_err());
-        let mut empty_tests = baseline.clone();
-        empty_tests["tests"] = json!([]);
-        empty_tests["passed"] = json!(0);
-        assert!(!evidence.verifies(root, &empty_tests, &selected));
+        missing_test["files"][0]["tests"] = json!([]);
+        assert_eq!(
+            collect(&missing_test).err().unwrap().reason,
+            "executed-test-count-mismatch"
+        );
+        assert!(!evidence.verifies(root, &ran(0, &missing_test), &selected));
+        // The adapter's own reason for unusable evidence reaches the report.
+        let mut too_large = ran(1, &receipt);
+        too_large.test_evidence = Some(Err("test-evidence-too-large"));
+        assert!(!evidence.verifies(root, &too_large, &selected));
+        let unavailable = SetupEvidence::collect(
+            &project,
+            &project.config.setups[0],
+            Some(&baseline),
+            &too_large,
+            &coverage,
+        );
+        assert_eq!(unavailable.err().unwrap().reason, "test-evidence-too-large");
+        let mut twice = receipt.clone();
+        let row = twice["files"][0].clone();
+        twice["files"].as_array_mut().unwrap().push(row);
+        assert_eq!(collect(&twice).err().unwrap().reason, "duplicate-test-file");
         let mut unexpected = receipt.clone();
         unexpected["fileCoverage"]["files"][0]["sources"][0]["path"] = json!(test_file);
         assert_eq!(

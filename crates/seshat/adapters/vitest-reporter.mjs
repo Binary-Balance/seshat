@@ -55,8 +55,10 @@ function fileCoverage(modules, context, identitiesComplete, reason) {
       }
       files.push({
         file: module.moduleId,
+        // A source the file loaded but never ran decides nothing, and
+        // listing each one grows with test files times sources.
         sources: evidence.sources
-          .slice()
+          .filter((source) => source.hit || source.static)
           .sort((a, b) => compare(a.path, b.path)),
       });
     }
@@ -124,8 +126,8 @@ export default class EvidenceReporter {
       failed = 0,
       errors = unhandled.length,
       timeouts = 0;
-    const testFiles = [],
-      tests = [];
+    // Each test file's executed test names.
+    const tests = new Map();
     let identitiesComplete = true,
       adapterError;
     const browserVersions = new Map();
@@ -141,8 +143,8 @@ export default class EvidenceReporter {
     for (const module of modules) {
       const file = module.moduleId;
       const validFile = typeof file === "string" && isAbsolute(file);
-      if (!validFile || testFiles.includes(file)) identitiesComplete = false;
-      else testFiles.push(file);
+      if (!validFile || tests.has(file)) identitiesComplete = false;
+      else tests.set(file, []);
       for (const suite of [module, ...module.children.allSuites()]) {
         errors += suite.errors().length;
         inspect(suite.errors());
@@ -174,7 +176,7 @@ export default class EvidenceReporter {
             test.module.moduleId !== file
           )
             identitiesComplete = false;
-          else tests.push({ file, id });
+          else tests.get(file).push(id);
         }
         // Browser evidence comes from the page, so accept only the exact values the
         // adapters write. A partial or mistyped record is an error, never a default.
@@ -224,9 +226,36 @@ export default class EvidenceReporter {
           ),
         };
       });
-    const selection =
-      Boolean(process.env.SESHAT_COVERAGE_REPORT) &&
-      process.env.SESHAT_TEST_SELECTION === "1";
+    if (process.env.SESHAT_TEST_SELECTION === "1") {
+      // The tests each file ran stay out of the receipt: a large suite's list
+      // must not make the verdict unreadable. Failing to write it only turns
+      // selection off.
+      try {
+        writeFileSync(
+          `${process.env.SESHAT_RECEIPT}.selection`,
+          JSON.stringify({
+            version: 1,
+            executionId: process.env.SESHAT_EXECUTION_ID,
+            files: [...tests.keys()]
+              .sort()
+              .map((file) => ({ file, tests: tests.get(file).sort() })),
+            ...(process.env.SESHAT_COVERAGE_REPORT
+              ? {
+                  fileCoverage: fileCoverage(
+                    modules,
+                    this.context,
+                    identitiesComplete && errors === 0 && timeouts === 0,
+                    reason,
+                  ),
+                }
+              : {}),
+          }),
+          { flag: "wx" },
+        );
+      } catch {
+        /* Optional selection evidence must not change the verdict. */
+      }
+    }
     writeFileSync(
       process.env.SESHAT_RECEIPT,
       JSON.stringify({
@@ -244,20 +273,6 @@ export default class EvidenceReporter {
         timeouts,
         ...(adapterError ? { adapterError } : {}),
         ...(browser.length ? { browser } : {}),
-        testFiles: testFiles.sort(),
-        tests: tests.sort(
-          (a, b) => compare(a.file, b.file) || compare(a.id, b.id),
-        ),
-        ...(selection
-          ? {
-              fileCoverage: fileCoverage(
-                modules,
-                this.context,
-                identitiesComplete && errors === 0 && timeouts === 0,
-                reason,
-              ),
-            }
-          : {}),
       }),
       { flag: "wx" },
     );

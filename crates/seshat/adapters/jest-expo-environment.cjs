@@ -5,7 +5,6 @@ const { createHash } = require("node:crypto");
 const baseEnvironment = JSON.parse(process.env.SESHAT_JEST_ENVIRONMENT);
 const loaded = require(baseEnvironment.path);
 const Base = loaded.TestEnvironment ?? loaded.default ?? loaded;
-const EVENT_LIMIT = 16384;
 
 function testIdentity(test) {
   const names = [];
@@ -36,9 +35,14 @@ module.exports = class EvidenceEnvironment extends Base {
     };
     this.key = createHash("sha256").update(this.evidence.file).digest("hex");
     this.entered = new WeakMap();
-    this.selectionBytes = 0;
     if (process.env.SESHAT_TEST_SELECTION === "1") {
-      this.selection = { version: 1, entered: [], completed: [] };
+      this.selection = {
+        version: 1,
+        executionId: this.evidence.executionId,
+        file: this.evidence.file,
+        entered: [],
+        completed: [],
+      };
       if (
         process.env.SESHAT_COVERAGE_REPORT &&
         config.globalConfig?.collectCoverage === true &&
@@ -56,7 +60,10 @@ module.exports = class EvidenceEnvironment extends Base {
             new Set(candidates).size !== candidates.length
           )
             throw Error("invalid sources");
-          this.selection.candidates = candidates.sort();
+          // A digest: the list itself would be copied for every test file.
+          this.selection.candidates = createHash("sha256")
+            .update(JSON.stringify(candidates.sort()))
+            .digest("hex");
           const { observeCoverage } = require("./coverage-observer.cjs");
           this.observer = observeCoverage(this.global, candidates, () =>
             this.invalidateCoverage(),
@@ -77,10 +84,8 @@ module.exports = class EvidenceEnvironment extends Base {
     this.invalidated = true;
   }
   recordIdentity(field, id) {
-    if (!this.selection) return;
-    this.selectionBytes += Buffer.byteLength(id ?? "", "utf8") + 4;
-    if (!id || this.selectionBytes > EVENT_LIMIT) this.selection = undefined;
-    else this.selection[field].push(id);
+    if (!id) this.selection = undefined;
+    else this.selection?.[field].push(id);
   }
   async teardown() {
     try {
@@ -163,25 +168,25 @@ module.exports = class EvidenceEnvironment extends Base {
     }
     if (event.name === "run_finish") {
       const coverage = this.observer?.finish();
-      const evidence = {
-        ...this.evidence,
-        ...(this.selection
-          ? {
-              selection: {
-                ...this.selection,
-                ...(coverage ? { coverage } : {}),
-              },
-            }
-          : {}),
-      };
-      let serialized = JSON.stringify(evidence);
-      if (Buffer.byteLength(serialized, "utf8") > EVENT_LIMIT) {
-        delete evidence.selection;
-        serialized = JSON.stringify(evidence);
+      if (this.selection) {
+        // Its own file, of any size: the event file below decides the verdict
+        // and must stay small. Failing to write this only turns selection off.
+        try {
+          writeFileSync(
+            `${process.env.SESHAT_RECEIPT}.events-${this.key}-selection`,
+            JSON.stringify({
+              ...this.selection,
+              ...(coverage ? { coverage } : {}),
+            }),
+            { flag: "wx" },
+          );
+        } catch {
+          /* Optional selection evidence must not change the verdict. */
+        }
       }
       writeFileSync(
         `${process.env.SESHAT_RECEIPT}.events-${this.key}`,
-        serialized,
+        JSON.stringify(this.evidence),
         { flag: "wx" },
       );
     }

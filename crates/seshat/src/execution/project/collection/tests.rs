@@ -906,8 +906,8 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
             const id = process.env.SESHAT_EXECUTION_ID, coverage = process.env.SESHAT_COVERAGE_REPORT;
             if (id.endsWith('-full')) while (true) {}
             const file = resolve('a.test.ts'), source = resolve('src/calc.ts');
-            const tests = [{file, id:'a'}];
-            if (process.argv.some(arg => arg.endsWith('a.test.ts'))) tests.push({file, id:'b'});
+            const tests = ['a'];
+            if (process.argv.some(arg => arg.endsWith('a.test.ts'))) tests.push('b');
             if (coverage) {
                 const text = readFileSync(source, 'utf8');
                 const start = text.indexOf('=>') + 3, end = text.indexOf(';', start);
@@ -915,11 +915,12 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
                 writeFileSync(coverage, JSON.stringify({[source]:{path:source, branchMap:{}, b:{},
                     statementMap:{0:{start:{line:1,column:start},end:{line:1,column:end}}}, s:{0:1}}}));
             }
+            writeFileSync(process.env.SESHAT_RECEIPT + '.selection', JSON.stringify({version:1,
+                executionId:id, files:[{file, tests}], fileCoverage:{version:1, complete:true,
+                    files:[{file, sources:[{path:source, static:false, hit:true}]}]}}));
             writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1, executionId:id,
                 runner:'vitest', vitest:'5.0.0', actual:{vitest:'5.0.0'}, node:process.versions.node,
-                complete:true, passed:tests.length, failed:0, errors:0, timeouts:0, testFiles:[file], tests,
-                fileCoverage:{version:1, complete:true,
-                    files:[{file, sources:[{path:source, static:false, hit:true}]}]}}));
+                complete:true, passed:tests.length, failed:0, errors:0, timeouts:0}));
             "#,
         )
         .unwrap();
@@ -951,7 +952,10 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
             let selected = &job["selection"]["selectedAttempt"];
             assert_eq!(selected["state"], "passed");
             assert_eq!(selected["report"]["passed"], 2);
-            assert_eq!(selected["report"]["tests"].as_array().unwrap().len(), 2);
+            // The unconfirmed attempt keeps its tests; a confirmed job would not.
+            let files = &selected["testEvidence"]["files"];
+            assert_eq!(files[0]["tests"], json!(["a", "b"]));
+            assert!(job["testEvidence"].is_null());
             assert_eq!(selected["timedOut"], false);
             assert_eq!(job["timedOut"], true, "{phase}: {result}");
             let ms = job["ms"].as_f64().unwrap();

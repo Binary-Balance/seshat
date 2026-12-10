@@ -138,11 +138,13 @@ function reset({
     include:${JSON.stringify(coverageSources)},reporter:['json'],reportsDirectory:'coverage'}}};\n`,
   );
 }
-// Run the coverage command, then remove its file attribution from the receipt.
-const dropAttribution = `import {spawnSync} from 'node:child_process';import {readFileSync,writeFileSync} from 'node:fs';
+// Run the coverage command, then remove its file attribution from the test
+// evidence, which exists only when selection is enabled.
+const dropAttribution = `import {spawnSync} from 'node:child_process';import {existsSync,readFileSync,writeFileSync} from 'node:fs';
       const child=spawnSync(process.execPath,process.argv.slice(2),{stdio:'inherit'});
-      if(child.status===0){const receipt=JSON.parse(readFileSync(process.env.SESHAT_RECEIPT,'utf8'));
-        delete receipt.fileCoverage;writeFileSync(process.env.SESHAT_RECEIPT,JSON.stringify(receipt));}
+      const path=process.env.SESHAT_RECEIPT+'.selection';
+      if(child.status===0&&existsSync(path)){const evidence=JSON.parse(readFileSync(path,'utf8'));
+        delete evidence.fileCoverage;writeFileSync(path,JSON.stringify(evidence));}
       process.exit(child.status??2);\n`;
 const runs = [];
 const comparisons = [];
@@ -513,13 +515,14 @@ export default {test:{...config.test,include:['b.test.ts'],coverage:{...config.t
       );
       assert.equal(selected.timedOut, false);
       assert.equal(selected.report.complete, true);
+      // Only the unconfirmed attempt keeps the tests it ran.
       assert.ok(
-        selected.report.testFiles.length >
+        selected.testEvidence.files.length >
           setup.selection.requestedFiles.length,
         "retain evidence of the expanded workload",
       );
       assert.ok(
-        selected.report.tests.length > 0,
+        selected.testEvidence.files.every((row) => row.tests.length > 0),
         "retain the executed test identities",
       );
     }
