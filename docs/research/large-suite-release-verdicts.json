@@ -613160,5 +613160,5 @@
     "No fixtures were rerun locally. This comparison verifies official retained CI evidence, not every consuming project.",
     "No browser:null defaults are removed. Only documented execution identity, path, timing and test-evidence normalization is applied."
   ],
-  "reportGeneratorSha256": "9dadd616ebe00c29feccd8d74c5d3b5972b5b76e7b052a63d03ea2d54ca60cfc"
+  "reportGeneratorSha256": "fb9c3a5e6a119ea0aba4680b470687073c1deba27e7b368fe9b1c1421b35be47"
 }

@@ -111,7 +111,9 @@ same, apart from the two added cases. The latest Node version directory and
 the random suffixes of Alpine raw-result directories are paired by role.
 
 Every fixture is an unchanged Git object. Of the 16 proof generators,
-2 changed, `cli.mjs` and `test-selection.mjs`, both in #389. Each of the
+2 changed, `cli.mjs` and `test-selection.mjs`, both in #389.
+`jest-node-selection.mjs` also changed in #389. It is not in that list, but it
+writes `jest-node-selection.json`, which this comparison reads. Each of the
 8 changed proof, example and workflow paths traces only to the
 3 listed commits, recorded per path in `fixtureSourceVerification`.
 
