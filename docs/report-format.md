@@ -532,9 +532,10 @@ workloads must match before selection is available. The coverage row's
 assessed sources it ran, with `hit` for code run by tests and `static` for
 functions run while the module loaded. A source the file loaded but never ran is
 not listed. Mutant rows do not repeat this evidence, except a `selectedAttempt`,
-which keeps the tests that failed to match. The runner `report` no longer holds
-any of it. Like `report`, the shape of `testEvidence` is evidence for diagnosis,
-not a stable contract.
+which keeps the tests that failed to match, or `testEvidenceError` with the
+reason code when it has none. The runner `report` holds none of it. Like
+`report`, the shape of `testEvidence` is evidence for diagnosis, not a stable
+contract.
 
 When test evidence cannot be used, `result.setups[].selection.reason` says why:
 `missing-test-files` when the runner recorded none, `test-evidence-too-large`

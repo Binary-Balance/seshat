@@ -915,7 +915,7 @@ fn unconfirmed_selection_retries_stop_at_the_mutant_limit() {
                 writeFileSync(coverage, JSON.stringify({[source]:{path:source, branchMap:{}, b:{},
                     statementMap:{0:{start:{line:1,column:start},end:{line:1,column:end}}}, s:{0:1}}}));
             }
-            writeFileSync(process.env.SESHAT_RECEIPT + '.selection', JSON.stringify({version:1,
+            writeFileSync(process.env.SESHAT_RECEIPT + '.test-evidence', JSON.stringify({version:1,
                 executionId:id, files:[{file, tests}], fileCoverage:{version:1, complete:true,
                     files:[{file, sources:[{path:source, static:false, hit:true}]}]}}));
             writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({version:1, executionId:id,

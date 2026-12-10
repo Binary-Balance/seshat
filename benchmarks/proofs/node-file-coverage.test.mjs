@@ -70,7 +70,7 @@ function run(
     SESHAT_RECEIPT: receipt,
     SESHAT_EXECUTION_ID: `node-${runNumber}`,
     SESHAT_TEST_SELECTION: selection,
-    SESHAT_SELECTION_LIMIT: String(limit),
+    SESHAT_TEST_EVIDENCE_LIMIT: String(limit),
     SESHAT_SOURCES: join(work, "sources.json"),
     ...(coverage
       ? { SESHAT_COVERAGE_REPORT: join(work, "coverage.json") }
@@ -126,10 +126,12 @@ function run(
   // The tests each file ran are kept out of the receipt, in their own file.
   for (const key of ["testFiles", "tests", "files", "fileCoverage"])
     assert.equal(key in result, false, key);
-  if (existsSync(`${receipt}.selection`)) {
-    result.selection = JSON.parse(readFileSync(`${receipt}.selection`, "utf8"));
-    assert.equal(result.selection.version, 1);
-    assert.equal(result.selection.executionId, env.SESHAT_EXECUTION_ID);
+  if (existsSync(`${receipt}.test-evidence`)) {
+    result.testEvidence = JSON.parse(
+      readFileSync(`${receipt}.test-evidence`, "utf8"),
+    );
+    assert.equal(result.testEvidence.version, 1);
+    assert.equal(result.testEvidence.executionId, env.SESHAT_EXECUTION_ID);
   }
   return { child, receipt, result };
 }
@@ -142,7 +144,7 @@ test("unknown collectors retain their globals and fall back without attribution"
     { istanbul: false },
   );
   assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
-  assert.equal(result.selection.fileCoverage.complete, false);
+  assert.equal(result.testEvidence.fileCoverage.complete, false);
 });
 
 test("a collector can revoke attribution after a noncanonical source load", () => {
@@ -151,7 +153,7 @@ test("a collector can revoke attribution after a noncanonical source load", () =
       "test('revoked',()=>{value();process.env.SESHAT_NODE_ISTANBUL='0';});",
   );
   assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
-  assert.equal(result.selection.fileCoverage.complete, false);
+  assert.equal(result.testEvidence.fileCoverage.complete, false);
 });
 
 test("real concurrent identities belong to entry files and retain duplicate ancestry", () => {
@@ -169,7 +171,7 @@ after(()=>cleanup());`,
   );
   assert.equal(child.status, 0);
   assert.deepEqual([result.passed, result.failed, result.errors], [6, 0, 0]);
-  assert.deepEqual(result.selection.files, [
+  assert.deepEqual(result.testEvidence.files, [
     {
       file: join(work, "a.test.mjs"),
       tests: [
@@ -183,19 +185,19 @@ after(()=>cleanup());`,
     { file: join(work, "b.test.mjs"), tests: ['["other"]'] },
   ]);
   assert.equal(
-    result.selection.fileCoverage.complete,
+    result.testEvidence.fileCoverage.complete,
     true,
     JSON.stringify(result),
   );
   assert.deepEqual(
-    result.selection.fileCoverage.files[0].sources,
+    result.testEvidence.fileCoverage.files[0].sources,
     [sources[0], sources[1]].map((path) => ({
       path,
       hit: true,
       static: false,
     })),
   );
-  assert.deepEqual(result.selection.fileCoverage.files[1].sources, [
+  assert.deepEqual(result.testEvidence.fileCoverage.files[1].sources, [
     { path: sources[0], hit: true, static: false },
   ]);
 });
@@ -203,7 +205,7 @@ after(()=>cleanup());`,
 test("structured ancestry distinguishes names containing separators", () => {
   const { result } = run(`import {describe,test} from 'node:test';
 describe('a > b',()=>test('c',()=>{}));describe('a',()=>test('b > c',()=>{}));`);
-  assert.deepEqual(result.selection.files[0].tests, [
+  assert.deepEqual(result.testEvidence.files[0].tests, [
     '["a > b","c"]',
     '["a","b > c"]',
   ]);
@@ -212,15 +214,15 @@ describe('a > b',()=>test('c',()=>{}));describe('a',()=>test('b > c',()=>{}));`)
 test("empty wrappers, suites, skipped and todo declarations are not executions", () => {
   const empty = run("// no tests").result;
   assert.deepEqual([empty.passed, empty.failed, empty.errors], [0, 0, 0]);
-  assert.equal(empty.selection, undefined);
+  assert.equal(empty.testEvidence, undefined);
   const skipped = run(
     "import {describe,test} from 'node:test';describe('suite',()=>{test.skip('skip',()=>{});test.todo('todo');});",
   ).result;
   assert.deepEqual([skipped.passed, skipped.failed, skipped.errors], [0, 0, 0]);
-  assert.deepEqual(skipped.selection.files, [
+  assert.deepEqual(skipped.testEvidence.files, [
     { file: join(work, "a.test.mjs"), tests: [] },
   ]);
-  assert.equal(skipped.selection.fileCoverage.complete, false);
+  assert.equal(skipped.testEvidence.fileCoverage.complete, false);
 });
 
 test("assertion failures retain identities while hook failures remain errors", () => {
@@ -231,7 +233,7 @@ test("assertion failures retain identities while hook failures remain errors", (
     [assertion.passed, assertion.failed, assertion.errors],
     [0, 1, 0],
   );
-  assert.deepEqual(assertion.selection.files, [
+  assert.deepEqual(assertion.testEvidence.files, [
     { file: join(work, "a.test.mjs"), tests: ['["assertion"]'] },
   ]);
   const hook = run(
@@ -240,7 +242,7 @@ test("assertion failures retain identities while hook failures remain errors", (
   ).result;
   assert.equal(hook.failed, 0);
   assert.ok(hook.errors > 0);
-  assert.equal(hook.selection, undefined);
+  assert.equal(hook.testEvidence, undefined);
 });
 
 test("runner timeout errors keep the existing verdict and disable identities", () => {
@@ -250,7 +252,7 @@ test("runner timeout errors keep the existing verdict and disable identities", (
   );
   assert.equal(child.status, 1);
   assert.deepEqual([result.passed, result.failed, result.errors], [0, 0, 1]);
-  assert.equal(result.selection, undefined);
+  assert.equal(result.testEvidence, undefined);
 });
 
 test("fatal-import attribution composes with the helper without inventing a test", () => {
@@ -266,24 +268,24 @@ test("fatal-import attribution composes with the helper without inventing a test
   assert.deepEqual([result.passed, result.failed, result.errors], [0, 1, 0]);
   assert.equal(result.moduleFailures.length, 1);
   assert.equal(result.moduleFailures[0].source, source);
-  assert.equal(result.selection, undefined);
+  assert.equal(result.testEvidence, undefined);
 });
 
 test("late imports and cleanup are included; early calls force static fallback", () => {
   const late = run(
     "import {test} from 'node:test';test('late',async()=>{(await import('./late.mjs')).value();});",
   ).result;
-  assert.deepEqual(late.selection.fileCoverage.files[0].sources, [
+  assert.deepEqual(late.testEvidence.fileCoverage.files[0].sources, [
     { path: sources[2], hit: true, static: false },
   ]);
   const module = run(prelude + "value();test('module',()=>{});").result;
-  assert.deepEqual(module.selection.fileCoverage.files[0].sources, [
+  assert.deepEqual(module.testEvidence.fileCoverage.files[0].sources, [
     { path: sources[0], hit: false, static: true },
   ]);
   const exit = run(
     prelude + "process.on('exit',()=>value());test('exit cleanup',()=>{});",
   ).result;
-  assert.deepEqual(exit.selection.fileCoverage.files[0].sources, [
+  assert.deepEqual(exit.testEvidence.fileCoverage.files[0].sources, [
     { path: sources[0], hit: true, static: false },
   ]);
 });
@@ -317,7 +319,7 @@ for (const [name, code] of [
     );
     assert.equal(child.status, 0);
     assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
-    assert.deepEqual(result.selection.fileCoverage, {
+    assert.deepEqual(result.testEvidence.fileCoverage, {
       version: 1,
       complete: false,
       files: [],
@@ -331,7 +333,7 @@ test("missing helper and unsupported isolation fall back with ordinary verdicts"
   }).result;
   assert.equal(missing.passed, 1);
   assert.equal(missing.errors, 0);
-  assert.deepEqual(missing.selection.fileCoverage, {
+  assert.deepEqual(missing.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -343,7 +345,7 @@ test("missing helper and unsupported isolation fall back with ordinary verdicts"
     [isolation.passed, isolation.failed, isolation.errors],
     [1, 0, 0],
   );
-  assert.equal(isolation.selection, undefined);
+  assert.equal(isolation.testEvidence, undefined);
 });
 
 test("ordinary programs and test descendants do not start an extra harness", () => {
@@ -378,17 +380,17 @@ test("ordinary programs and test descendants do not start an extra harness", () 
 test('descendant',()=>{const r=spawnSync(process.execPath,['plain.mjs'],{encoding:'utf8'});
 if(r.status!==0||r.stdout!=='plain only\\n')throw Error(r.stdout+r.stderr);});`).result;
   assert.deepEqual([nested.passed, nested.failed, nested.errors], [1, 0, 0]);
-  assert.equal(nested.selection.fileCoverage.complete, true);
+  assert.equal(nested.testEvidence.fileCoverage.complete, true);
 });
 
 test("baseline jobs record identities without coverage data, disabled jobs nothing", () => {
   const code = prelude + "test('baseline',()=>value());";
-  assert.deepEqual(run(code, { coverage: false }).result.selection, {
+  assert.deepEqual(run(code, { coverage: false }).result.testEvidence, {
     version: 1,
     executionId: `node-${runNumber}`,
     files: [{ file: join(work, "a.test.mjs"), tests: ['["baseline"]'] }],
   });
-  assert.equal(run(code, { selection: "0" }).result.selection, undefined);
+  assert.equal(run(code, { selection: "0" }).result.testEvidence, undefined);
 });
 
 test("required child evidence write failures remain infrastructure errors", () => {
@@ -398,7 +400,7 @@ test('blocked evidence',()=>mkdirSync(process.env.SESHAT_RECEIPT+'.events-node-'
   assert.equal(child.status, 1);
   assert.equal(result.failed, 0);
   assert.ok(result.errors > 0);
-  assert.equal(result.selection, undefined);
+  assert.equal(result.testEvidence, undefined);
 });
 
 test("identities of any size stay out of the receipt", () => {
@@ -407,14 +409,14 @@ test("identities of any size stay out of the receipt", () => {
   const { result, receipt } = run(code);
   assert.equal(result.passed, 100);
   assert.equal(result.errors, 0);
-  assert.equal(result.selection.files[0].tests.length, 100);
-  assert.equal(result.selection.fileCoverage.complete, true);
+  assert.equal(result.testEvidence.files[0].tests.length, 100);
+  assert.equal(result.testEvidence.fileCoverage.complete, true);
   assert.ok(Buffer.byteLength(readFileSync(receipt)) < 1024);
   // A child's coverage record over the limit turns selection off, and says why.
   const limited = run(code, { limit: 100 }).result;
   assert.deepEqual([limited.passed, limited.errors], [100, 0]);
-  assert.equal(limited.selection, undefined);
-  assert.equal(limited.selectionEvidence, "too-large");
+  assert.equal(limited.testEvidence, undefined);
+  assert.equal(limited.testEvidenceError, "too-large");
 });
 
 test("unsafe, stale, duplicate, malformed and late-invalid child records cause fallback", async () => {
@@ -438,7 +440,7 @@ test("unsafe, stale, duplicate, malformed and late-invalid child records cause f
         SESHAT_EXECUTION_ID: "unit",
         SESHAT_SOURCES: join(work, "sources.json"),
         SESHAT_TEST_SELECTION: "1",
-        SESHAT_SELECTION_LIMIT: "16384",
+        SESHAT_TEST_EVIDENCE_LIMIT: "16384",
         SESHAT_COVERAGE_REPORT: join(work, "coverage.json"),
       });
       const value = {
@@ -508,17 +510,20 @@ test("unsafe, stale, duplicate, malformed and late-invalid child records cause f
         kind,
       );
       assert.equal(
-        result.selectionEvidence,
+        result.testEvidenceError,
         kind === "oversized" ? "too-large" : undefined,
         kind,
       );
       if (kind !== "oversized") {
         const selection = JSON.parse(
-          readFileSync(`${receipt}.selection`, "utf8"),
+          readFileSync(`${receipt}.test-evidence`, "utf8"),
         );
         assert.equal(selection.fileCoverage.complete, kind === "valid", kind);
       }
-      assert.equal(existsSync(`${receipt}.selection`), kind !== "oversized");
+      assert.equal(
+        existsSync(`${receipt}.test-evidence`),
+        kind !== "oversized",
+      );
     }
   } finally {
     for (const key of Object.keys(process.env))

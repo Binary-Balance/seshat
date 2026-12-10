@@ -64,7 +64,7 @@ const valid = [
   ...Object.keys(aliases),
 ];
 // The large case: more test names and loaded sources than fit in 16 KiB,
-// the size at which the adapters used to drop selection evidence (#388).
+// the size at which the adapters used to drop test evidence (#388).
 const largeTests = 1500,
   largeSources = 200;
 const cases = (values.cases ?? valid.join(",")).split(",");
@@ -356,7 +356,7 @@ for (const runner of runners) {
     if (name === "missing") {
       write(
         "drop-coverage.mjs",
-        "import {spawnSync} from 'node:child_process';import {existsSync,readFileSync,writeFileSync} from 'node:fs';const run=spawnSync(process.execPath,process.argv.slice(2),{stdio:'inherit'});const path=process.env.SESHAT_RECEIPT+'.selection';if(run.status===0&&existsSync(path)){const value=JSON.parse(readFileSync(path,'utf8'));delete value.fileCoverage;writeFileSync(path,JSON.stringify(value));}process.exit(run.status??2);\n",
+        "import {spawnSync} from 'node:child_process';import {existsSync,readFileSync,writeFileSync} from 'node:fs';const run=spawnSync(process.execPath,process.argv.slice(2),{stdio:'inherit'});const path=process.env.SESHAT_RECEIPT+'.test-evidence';if(run.status===0&&existsSync(path)){const value=JSON.parse(readFileSync(path,'utf8'));delete value.fileCoverage;writeFileSync(path,JSON.stringify(value));}process.exit(run.status??2);\n",
       );
       config.capture.push("drop-coverage.mjs");
       config.setups[0].coverage.command = [

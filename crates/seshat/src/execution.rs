@@ -319,7 +319,7 @@ impl CommandEvidence {
             let name = receipt.file_name().unwrap().to_str().unwrap();
             let load_prefix = format!("{name}.load-");
             let event_prefix = format!("{name}.events-");
-            let test_evidence = format!("{name}.selection");
+            let test_evidence = format!("{name}.test-evidence");
             let browser_waiting = format!("{name}.browser-waiting");
             let browser_processes = format!("{name}.browser-processes");
             for entry in fs::read_dir(receipt.parent().unwrap()).map_err(|e| e.to_string())? {

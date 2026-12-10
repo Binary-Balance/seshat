@@ -142,7 +142,7 @@ function reset({
 // evidence, which exists only when selection is enabled.
 const dropAttribution = `import {spawnSync} from 'node:child_process';import {existsSync,readFileSync,writeFileSync} from 'node:fs';
       const child=spawnSync(process.execPath,process.argv.slice(2),{stdio:'inherit'});
-      const path=process.env.SESHAT_RECEIPT+'.selection';
+      const path=process.env.SESHAT_RECEIPT+'.test-evidence';
       if(child.status===0&&existsSync(path)){const evidence=JSON.parse(readFileSync(path,'utf8'));
         delete evidence.fileCoverage;writeFileSync(path,JSON.stringify(evidence));}
       process.exit(child.status??2);\n`;

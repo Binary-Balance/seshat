@@ -103,12 +103,12 @@ pub(super) fn read_evidence(
     id: &str,
 ) -> TestEvidence {
     let mut name = receipt_path.as_os_str().to_owned();
-    name.push(".selection");
+    name.push(".test-evidence");
     let path = PathBuf::from(name);
     if matches!(fs::symlink_metadata(&path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
     {
         // An adapter that read more than the limit from its own files says so.
-        return Err(if receipt["selectionEvidence"] == "too-large" {
+        return Err(if receipt["testEvidenceError"] == "too-large" {
             "test-evidence-too-large"
         } else {
             "missing-test-files"
@@ -126,12 +126,12 @@ pub(super) fn read_evidence(
         .ok_or("invalid-test-evidence")
 }
 
-fn tests(
-    root: &Path,
-    receipt: &Value,
-    evidence: Option<&TestEvidence>,
-) -> Result<BTreeMap<String, Vec<String>>, String> {
-    let evidence = evidence
+/// Each test file's executed test names, from a job's test evidence.
+fn tests(root: &Path, job: &CommandEvidence) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let receipt = job.report().unwrap_or(&Value::Null);
+    let evidence = job
+        .test_evidence
+        .as_ref()
         .ok_or("missing-test-files")?
         .as_ref()
         .map_err(|code| *code)?;
@@ -166,17 +166,6 @@ fn tests(
         return Err("executed-test-count-mismatch".into());
     }
     Ok(result)
-}
-
-fn executed_tests(
-    root: &Path,
-    job: &CommandEvidence,
-) -> Result<BTreeMap<String, Vec<String>>, String> {
-    tests(
-        root,
-        job.report().unwrap_or(&Value::Null),
-        job.test_evidence.as_ref(),
-    )
 }
 
 fn runner_command(args: &[String], runner: &Runner) -> Result<Vec<String>, Unavailable> {
@@ -280,8 +269,8 @@ impl SetupEvidence {
         let command = runner_command(&setup.test, &setup.runner)?;
         // Positional filters must not widen the baseline workload through substring matching.
         let root = &project.directory.0;
-        let baseline_tests = executed_tests(root, baseline.ok_or("missing-test-files")?)?;
-        if executed_tests(root, covered)? != baseline_tests {
+        let baseline_tests = tests(root, baseline.ok_or("missing-test-files")?)?;
+        if tests(root, covered)? != baseline_tests {
             return Err("coverage-workload-mismatch".into());
         }
         let attribution = match &covered.test_evidence {
@@ -405,7 +394,7 @@ impl SetupEvidence {
     }
 
     pub(super) fn verifies(&self, root: &Path, job: &CommandEvidence, selected: &[String]) -> bool {
-        let Ok(observed) = executed_tests(root, job) else {
+        let Ok(observed) = tests(root, job) else {
             return false;
         };
         let expected: Option<BTreeMap<_, _>> = selected
@@ -453,11 +442,11 @@ mod tests {
         let fixture = super::super::tests::Fixture::new();
         let root = fixture.project.canonicalize().unwrap();
         let receipt = root.join("job.json");
-        let path = root.join("job.json.selection");
+        let path = root.join("job.json.test-evidence");
         let read = |receipt_json: &Value| read_evidence(&root, &receipt, receipt_json, "job");
         assert_eq!(read(&json!({})), Err("missing-test-files"));
         assert_eq!(
-            read(&json!({"selectionEvidence":"too-large"})),
+            read(&json!({"testEvidenceError":"too-large"})),
             Err("test-evidence-too-large")
         );
         let valid = json!({"version":1,"executionId":"job","files":[]});

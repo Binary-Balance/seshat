@@ -28,7 +28,7 @@ const processIsolation = !process.execArgv.some(
 );
 
 // Seshat's limit on test evidence. Past it selection is off, with that reason.
-const evidenceLimit = () => Number(process.env.SESHAT_SELECTION_LIMIT);
+const evidenceLimit = () => Number(process.env.SESHAT_TEST_EVIDENCE_LIMIT);
 class TooLarge extends Error {}
 
 function readChild(path) {
@@ -400,12 +400,12 @@ export default async function* reporter(events) {
         );
       }
       writeFileSync(
-        `${process.env.SESHAT_RECEIPT}.selection`,
+        `${process.env.SESHAT_RECEIPT}.test-evidence`,
         JSON.stringify(evidence),
         { flag: "wx" },
       );
     } catch (error) {
-      if (error instanceof TooLarge) result.selectionEvidence = "too-large";
+      if (error instanceof TooLarge) result.testEvidenceError = "too-large";
     }
   }
   writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify(result));

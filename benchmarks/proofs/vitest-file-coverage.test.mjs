@@ -207,10 +207,12 @@ function run({
   // The tests each file ran are kept out of the receipt, in their own file.
   for (const key of ["testFiles", "tests", "files", "fileCoverage"])
     assert.equal(key in result, false, key);
-  if (existsSync(`${receipt}.selection`)) {
-    result.selection = JSON.parse(readFileSync(`${receipt}.selection`, "utf8"));
-    assert.equal(result.selection.version, 1);
-    assert.equal(result.selection.executionId, env.SESHAT_EXECUTION_ID);
+  if (existsSync(`${receipt}.test-evidence`)) {
+    result.testEvidence = JSON.parse(
+      readFileSync(`${receipt}.test-evidence`, "utf8"),
+    );
+    assert.equal(result.testEvidence.version, 1);
+    assert.equal(result.testEvidence.executionId, env.SESHAT_EXECUTION_ID);
   }
   return result;
 }
@@ -227,7 +229,7 @@ test("hooks, fixtures and test bodies attribute sources to their file", () => {
   );
   assert.equal(full.errors, 0, JSON.stringify(full));
   assert.equal(full.passed, 2);
-  assert.deepEqual(full.selection.files, [
+  assert.deepEqual(full.testEvidence.files, [
     {
       file: stable(join(work, "a.test.js")),
       tests: ["suite 🎸 > exact > name"],
@@ -235,11 +237,11 @@ test("hooks, fixtures and test bodies attribute sources to their file", () => {
     { file: stable(join(work, "b.test.js")), tests: ["second"] },
   ]);
   assert.equal(
-    full.selection.fileCoverage.complete,
+    full.testEvidence.fileCoverage.complete,
     true,
     JSON.stringify(full),
   );
-  for (const row of full.selection.fileCoverage.files) {
+  for (const row of full.testEvidence.fileCoverage.files) {
     const byName = Object.fromEntries(
       row.sources.map((source) => [basename(source.path), source]),
     );
@@ -271,18 +273,21 @@ test("hooks, fixtures and test bodies attribute sources to their file", () => {
 });
 
 test("disabled selection, V8, shared isolation and custom instrumenters fall back", () => {
-  assert.equal(run({ selection: "0" }).selection, undefined);
-  assert.equal("fileCoverage" in run({ coverage: false }).selection, false);
-  assert.deepEqual(run({ provider: "v8" }).selection.fileCoverage, {
+  assert.equal(run({ selection: "0" }).testEvidence, undefined);
+  assert.equal("fileCoverage" in run({ coverage: false }).testEvidence, false);
+  assert.deepEqual(run({ provider: "v8" }).testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
   });
-  assert.deepEqual(run({ options: "isolate:false" }).selection.fileCoverage, {
-    version: 1,
-    complete: false,
-    files: [],
-  });
+  assert.deepEqual(
+    run({ options: "isolate:false" }).testEvidence.fileCoverage,
+    {
+      version: 1,
+      complete: false,
+      files: [],
+    },
+  );
   const custom = run({
     extra:
       "import {createInstrumenter} from '@vitest/istanbul-lib-instrument';",
@@ -291,7 +296,7 @@ test("disabled selection, V8, shared isolation and custom instrumenters fall bac
       ignoreLines:true})`,
   });
   assert.equal(custom.passed, 2);
-  assert.deepEqual(custom.selection.fileCoverage, {
+  assert.deepEqual(custom.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -304,8 +309,8 @@ test("files without counters and duplicate names keep identities; query imports 
     "import {test} from 'vitest';test('no counters', () => {});\n",
   );
   const noCounters = run({ files: ["no-counters.test.js"] });
-  assert.equal(noCounters.selection.fileCoverage.complete, true);
-  assert.deepEqual(noCounters.selection.fileCoverage.files, [
+  assert.equal(noCounters.testEvidence.fileCoverage.complete, true);
+  assert.deepEqual(noCounters.testEvidence.fileCoverage.files, [
     { file: stable(join(work, "no-counters.test.js")), sources: [] },
   ]);
 
@@ -316,8 +321,8 @@ test('duplicate', () => value());\ntest('duplicate', () => value());\n`,
   );
   const duplicate = run({ files: ["duplicate.test.js"] });
   assert.equal(duplicate.passed, 2);
-  assert.equal(duplicate.selection.fileCoverage.complete, true);
-  assert.deepEqual(duplicate.selection.files, [
+  assert.equal(duplicate.testEvidence.fileCoverage.complete, true);
+  assert.deepEqual(duplicate.testEvidence.files, [
     {
       file: stable(join(work, "duplicate.test.js")),
       tests: ["duplicate", "duplicate"],
@@ -331,7 +336,7 @@ import {value} from './body.js?variant';test('query import', () => expect(value(
   );
   const query = run({ files: ["duplicate.test.js", "query.test.js"] });
   assert.equal(query.passed, 3);
-  assert.deepEqual(query.selection.fileCoverage, {
+  assert.deepEqual(query.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -353,7 +358,7 @@ test('reset', () => {
   const reset = run({ files: ["reset.test.js"] });
   assert.equal(reset.passed, 1);
   assert.equal(reset.errors, 0);
-  assert.deepEqual(reset.selection.fileCoverage, {
+  assert.deepEqual(reset.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -369,10 +374,10 @@ test("assertion failures keep identities; skips and cleanup failures fall back",
   assert.equal(skipped.passed, 1);
   assert.equal(skipped.errors, 1);
   assert.deepEqual(
-    skipped.selection.files.map((row) => row.tests.length),
+    skipped.testEvidence.files.map((row) => row.tests.length),
     [1, 0],
   );
-  assert.deepEqual(skipped.selection.fileCoverage, {
+  assert.deepEqual(skipped.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],
@@ -387,7 +392,7 @@ test('assertion', () => expect(value()).toBe(2));\n`,
   const failure = run({ files: ["failure.test.js"] });
   assert.equal(failure.failed, 1);
   assert.equal(failure.errors, 0);
-  assert.deepEqual(failure.selection.files, [
+  assert.deepEqual(failure.testEvidence.files, [
     { file: stable(join(work, "failure.test.js")), tests: ["assertion"] },
   ]);
   writeFileSync(
@@ -400,7 +405,7 @@ test('cleanup', () => value());\n`,
   const cleanupFailure = run({ files: ["failure.test.js"] });
   assert.equal(cleanupFailure.failed, 0);
   assert.equal(cleanupFailure.errors, 1);
-  assert.deepEqual(cleanupFailure.selection.fileCoverage, {
+  assert.deepEqual(cleanupFailure.testEvidence.fileCoverage, {
     version: 1,
     complete: false,
     files: [],

@@ -346,7 +346,7 @@ impl CapturedProject {
                     .unwrap_or_else(CommandEvidence::error);
                 execution.jobs += observed.attempts();
             }
-            // Confirmed: the report's `selection` row already names the files.
+            // Only an unconfirmed attempt, kept above, shows the tests it ran.
             observed.test_evidence = None;
             execution.states.push(
                 observed.assessment_state(self.config.count_timeouts_as_killed, at_mutant_limit),

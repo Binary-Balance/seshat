@@ -181,7 +181,7 @@ module.exports = class EvidenceEnvironment extends Base {
             { flag: "wx" },
           );
         } catch {
-          /* Optional selection evidence must not change the verdict. */
+          /* Optional test evidence must not change the verdict. */
         }
       }
       writeFileSync(

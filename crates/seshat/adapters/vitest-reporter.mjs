@@ -24,6 +24,10 @@ function fileCoverage(modules, context, identitiesComplete, reason) {
     )
       return fallback;
     paths.sort();
+    // Compared once per test file: scanning the list for each entry grows
+    // with files times sources.
+    const candidates = JSON.stringify(paths),
+      known = new Set(paths);
     const files = [];
     for (const module of modules) {
       const config = module.project.config,
@@ -38,14 +42,14 @@ function fileCoverage(modules, context, identitiesComplete, reason) {
         evidence.executionId !== process.env.SESHAT_EXECUTION_ID ||
         evidence.file !== module.moduleId ||
         evidence.complete !== true ||
-        JSON.stringify(evidence.candidates) !== JSON.stringify(paths) ||
+        JSON.stringify(evidence.candidates) !== candidates ||
         !Array.isArray(evidence.sources)
       )
         return fallback;
       const seen = new Set();
       for (const source of evidence.sources) {
         if (
-          !paths.includes(source.path) ||
+          !known.has(source.path) ||
           seen.has(source.path) ||
           typeof source.hit !== "boolean" ||
           typeof source.static !== "boolean"
@@ -232,7 +236,7 @@ export default class EvidenceReporter {
       // selection off.
       try {
         writeFileSync(
-          `${process.env.SESHAT_RECEIPT}.selection`,
+          `${process.env.SESHAT_RECEIPT}.test-evidence`,
           JSON.stringify({
             version: 1,
             executionId: process.env.SESHAT_EXECUTION_ID,
@@ -253,7 +257,7 @@ export default class EvidenceReporter {
           { flag: "wx" },
         );
       } catch {
-        /* Optional selection evidence must not change the verdict. */
+        /* Optional test evidence must not change the verdict. */
       }
     }
     writeFileSync(

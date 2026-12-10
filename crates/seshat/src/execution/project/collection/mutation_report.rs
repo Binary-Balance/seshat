@@ -122,8 +122,17 @@ impl MutantSelection {
         match self {
             Self::Planned(selection) => selection.json(),
             Self::NotConfirmed { files, attempt } => {
+                // Without usable test evidence the attempt shows no tests, so say why.
+                let unusable = match &attempt.test_evidence {
+                    Some(Err(code)) => Some(*code),
+                    _ => None,
+                };
+                let mut attempt = attempt.into_json();
+                if let Some(code) = unusable {
+                    attempt["testEvidenceError"] = json!(code);
+                }
                 json!({"mode":"full","reason":"selection-not-confirmed",
-                    "requestedFiles":files,"selectedAttempt":attempt.into_json()})
+                    "requestedFiles":files,"selectedAttempt":attempt})
             }
         }
     }

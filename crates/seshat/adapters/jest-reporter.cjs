@@ -157,7 +157,7 @@ function controlledProject(contexts, globalConfig, actual) {
 }
 
 // Seshat's limit on test evidence. Past it selection is off, with that reason.
-const evidenceLimit = () => Number(process.env.SESHAT_SELECTION_LIMIT);
+const evidenceLimit = () => Number(process.env.SESHAT_TEST_EVIDENCE_LIMIT);
 class TooLarge extends Error {}
 
 // The tests one file entered and completed, written by its environment.
@@ -346,7 +346,7 @@ module.exports = class EvidenceReporter {
     try {
       paths = coveragePaths(result);
     } catch {
-      /* Optional selection evidence must not change the verdict. */
+      /* Optional test evidence must not change the verdict. */
     }
     this.coverage.set(
       result.testFilePath,
@@ -374,7 +374,6 @@ module.exports = class EvidenceReporter {
       timeouts = 0,
       testHookErrors = 0;
     const files = new Set();
-    const events = new Map();
     for (const result of results.testResults) {
       if (files.has(result.testFilePath)) errors++;
       files.add(result.testFilePath);
@@ -405,7 +404,6 @@ module.exports = class EvidenceReporter {
           (event.testHookErrors > 0 && event.failed === 0)
         )
           throw Error("invalid event receipt");
-        events.set(result.testFilePath, event);
         errors +=
           event.hookFailures +
           event.retries +
@@ -430,7 +428,7 @@ module.exports = class EvidenceReporter {
       contexts.size === 1 &&
       files.size === results.numTotalTestSuites &&
       files.size > 0;
-    let selectionEvidence;
+    let testEvidenceError;
     if (complete && errors === 0 && timeouts === 0) {
       // The tests each file ran stay out of the receipt: a large suite's list
       // must not make the verdict unreadable. Failing to write it only turns
@@ -445,7 +443,7 @@ module.exports = class EvidenceReporter {
         );
         if (evidence)
           writeFileSync(
-            `${process.env.SESHAT_RECEIPT}.selection`,
+            `${process.env.SESHAT_RECEIPT}.test-evidence`,
             JSON.stringify({
               version: 1,
               executionId: process.env.SESHAT_EXECUTION_ID,
@@ -454,7 +452,7 @@ module.exports = class EvidenceReporter {
             { flag: "wx" },
           );
       } catch (error) {
-        if (error instanceof TooLarge) selectionEvidence = "too-large";
+        if (error instanceof TooLarge) testEvidenceError = "too-large";
       }
     }
     writeFileSync(
@@ -475,7 +473,7 @@ module.exports = class EvidenceReporter {
         errors,
         testHookErrors,
         timeouts,
-        selectionEvidence,
+        testEvidenceError,
       }),
       { flag: "wx" },
     );
