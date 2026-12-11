@@ -862,6 +862,53 @@ fn unicode_names_remain_distinct_and_copies_are_private() {
     fixture.assert_clean();
 }
 
+// A file held open without delete sharing, as in #306. A plain open would
+// lock nothing: Rust shares delete access by default.
+#[cfg(windows)]
+fn locked_directory(parent: &Path) -> (OwnedDirectory, fs::File) {
+    use std::os::windows::fs::OpenOptionsExt;
+    let directory = OwnedDirectory::create(parent).unwrap();
+    let file = directory.0.join("held");
+    fs::write(&file, "").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(file)
+        .unwrap();
+    (directory, held)
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_close_waits_out_a_brief_lock() {
+    let parent = OwnedDirectory::create(&std::env::temp_dir()).unwrap();
+    let (directory, held) = locked_directory(&parent.0);
+    let path = directory.0.clone();
+    let holder = std::thread::spawn(move || {
+        // Longer than std's own retries, which do not sleep.
+        std::thread::sleep(Duration::from_millis(200));
+        drop(held);
+    });
+    directory.close().unwrap();
+    holder.join().unwrap();
+    assert!(!path.exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_close_reports_a_lasting_lock() {
+    let parent = OwnedDirectory::create(&std::env::temp_dir()).unwrap();
+    let (directory, held) = locked_directory(&parent.0);
+    let path = directory.0.clone();
+    let error = directory.close().unwrap_err();
+    assert!(
+        error.starts_with("cleanup ") && error.contains("os error 32"),
+        "{error}"
+    );
+    assert!(path.exists());
+    drop(held);
+}
+
 #[cfg(windows)]
 #[test]
 fn windows_literal_paths_reject_device_and_verbatim_only_names() {

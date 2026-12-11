@@ -46,7 +46,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicUsize, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 #[cfg(unix)]
@@ -612,9 +612,30 @@ impl OwnedDirectory {
     }
 
     fn close(mut self) -> Result<(), String> {
-        fs::remove_dir_all(&self.0).map_err(|e| format!("cleanup {}: {e}", self.0.display()))?;
+        let result = remove(&self.0).map_err(|e| format!("cleanup {}: {e}", self.0.display()));
+        // Removal has already waited out a brief lock; Drop must not wait again.
         self.0.clear();
-        Ok(())
+        result
+    }
+}
+
+// On Windows, files of a browser that has just been stopped can stay locked
+// after its processes have gone: "in use" (32) on a file, or "not empty" (145)
+// on its directory. std retries both without sleeping, which is too short.
+// In #306 the lock had cleared within 35 ms every time, so the limit is generous.
+fn remove(path: &Path) -> std::io::Result<()> {
+    let started = Instant::now();
+    loop {
+        match fs::remove_dir_all(path) {
+            Err(error)
+                if cfg!(windows)
+                    && matches!(error.raw_os_error(), Some(32 | 145))
+                    && started.elapsed() < Duration::from_secs(2) =>
+            {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            result => return result,
+        }
     }
 }
 
@@ -623,7 +644,7 @@ impl Drop for OwnedDirectory {
         if self.0.as_os_str().is_empty() {
             return;
         }
-        if let Err(error) = fs::remove_dir_all(&self.0)
+        if let Err(error) = remove(&self.0)
             && error.kind() != std::io::ErrorKind::NotFound
         {
             eprintln!("capture cleanup failed for {}: {error}", self.0.display());
