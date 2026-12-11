@@ -10,7 +10,8 @@ Changes since [Seshat 0.20.2](0.20.2.md).
   and was incomplete.
 - Seshat now retries that removal for up to two seconds, pausing 25 ms between
   attempts. In 474 repeated Windows Firefox runs the lock occurred 19 times and
-  had cleared by the first retry each time.
+  the retry removed the directory every time. Where the wait was timed, 8 of
+  the 19, the first retry succeeded.
 - "Directory not empty" (error 145) is retried in the same way. It was seen
   once in the same place and did not recur in those runs, so this part is
   untested against a real occurrence.
