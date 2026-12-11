@@ -625,13 +625,15 @@ impl OwnedDirectory {
 // retried too, because Windows removes a deleted file only once its last
 // handle closes. It was seen once on #306; its cause there is not known.
 fn remove(path: &Path) -> std::io::Result<()> {
-    let started = Instant::now();
+    // Timed from the first failure: removing a large copy can itself take seconds.
+    let mut failed = None;
     loop {
         match fs::remove_dir_all(path) {
             Err(error)
                 if cfg!(windows)
                     && matches!(error.raw_os_error(), Some(32 | 145))
-                    && started.elapsed() < Duration::from_secs(2) =>
+                    && failed.get_or_insert_with(Instant::now).elapsed()
+                        < Duration::from_secs(2) =>
             {
                 std::thread::sleep(Duration::from_millis(25));
             }
