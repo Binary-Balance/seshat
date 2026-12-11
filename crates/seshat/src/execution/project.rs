@@ -619,9 +619,11 @@ impl OwnedDirectory {
 }
 
 // On Windows, files of a browser that has just been stopped can stay locked
-// after its processes have gone: "in use" (32) on a file, or "not empty" (145)
-// on its directory. std retries both without sleeping, which is too short.
-// In #306 every timed lock had cleared 35 ms later, so the limit is generous.
+// after its processes have gone, and removal fails with "in use" (32). std
+// retries that without sleeping, which is too short: in #306 every timed lock
+// had cleared 33-36 ms later, so the limit is generous. "Not empty" (145) is
+// retried too, because Windows removes a deleted file only once its last
+// handle closes. It was seen once on #306; its cause there is not known.
 fn remove(path: &Path) -> std::io::Result<()> {
     let started = Instant::now();
     loop {
