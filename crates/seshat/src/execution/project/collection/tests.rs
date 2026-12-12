@@ -760,9 +760,12 @@ fn browser_jobs_that_never_connect_run_again_and_never_count() {
         let mut captured = capture_calc(&fixture);
         captured.config.count_timeouts_as_killed = true;
         let setup = &mut captured.config.setups[0];
-        setup.mutant_timeout_min_ms = 3000;
+        // A first attempt must start Node and write the waiting file before its
+        // limit, or no retry follows. The 2000 ms this allowed is the likely
+        // cause of a failure on a loaded macOS runner (#348).
+        setup.mutant_timeout_min_ms = 6000;
         if capped {
-            setup.timeout_ms = 2000;
+            setup.timeout_ms = 4000;
         }
         setup.typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
         setup.test = vec![
