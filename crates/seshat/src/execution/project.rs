@@ -46,7 +46,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     sync::atomic::{AtomicUsize, Ordering},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 #[cfg(unix)]
@@ -612,9 +612,33 @@ impl OwnedDirectory {
     }
 
     fn close(mut self) -> Result<(), String> {
-        fs::remove_dir_all(&self.0).map_err(|e| format!("cleanup {}: {e}", self.0.display()))?;
+        remove(&self.0).map_err(|e| format!("cleanup {}: {e}", self.0.display()))?;
         self.0.clear();
         Ok(())
+    }
+}
+
+// On Windows, files of a browser that has just been stopped can stay locked
+// after its processes have gone, and removal fails with "in use" (32). std
+// retries that without sleeping, which is too short: in #306 every timed lock
+// had cleared 33-36 ms later, so the limit is generous. "Not empty" (145) is
+// retried too, because Windows removes a deleted file only once its last
+// handle closes. It was seen once on #306; its cause there is not known.
+fn remove(path: &Path) -> std::io::Result<()> {
+    // Timed from the first failure: removing a large copy can itself take seconds.
+    let mut failed = None;
+    loop {
+        match fs::remove_dir_all(path) {
+            Err(error)
+                if cfg!(windows)
+                    && matches!(error.raw_os_error(), Some(32 | 145))
+                    && failed.get_or_insert_with(Instant::now).elapsed()
+                        < Duration::from_secs(2) =>
+            {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            result => return result,
+        }
     }
 }
 
