@@ -1,6 +1,6 @@
 # Native platform support
 
-The current release is [0.20.2](releases/0.20.2.md). It retains the platform
+The current release is [0.20.3](releases/0.20.3.md). It retains the platform
 scope below; its release notes link the current publication and installation
 checks.
 
