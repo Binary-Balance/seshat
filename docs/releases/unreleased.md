@@ -24,3 +24,26 @@ What held the lock was not identified.
 
 Resolves [#306](https://github.com/Binary-Balance/seshat/issues/306),
 implemented in [#393](https://github.com/Binary-Balance/seshat/pull/393).
+
+## Vitest browser jobs no longer depend on port 63315
+
+- On some Windows machines every Vitest browser baseline failed at startup
+  with `listen EACCES: permission denied ::1:63315`. 63315 is Vitest's fixed
+  default port for its browser server. Windows reserves port ranges that
+  differ between machines and refuses a port inside one, and Vite moves to
+  another port only when one is in use.
+- Seshat's browser plugin now gives each job a free port that the operating
+  system picks. A port set with `test.api.port` or `--api.port` is kept. See
+  [Vitest browser mode](../configuration.md#vitest-browser-mode).
+- If the system still refuses the port, the baseline's output now names the
+  port and says to set `test.api.port`. On Windows it also gives the command
+  that lists the reserved ranges.
+
+A one-off Windows run reserved 63315 the way Hyper-V does and confirmed all
+three points: listening on it failed with `EACCES`, browser jobs still passed,
+and a project that set that port got the new message. The regular checks
+confirm that jobs no longer share one fixed port, and they simulate the
+refusal.
+
+Resolves [#366](https://github.com/Binary-Balance/seshat/issues/366),
+implemented in [#395](https://github.com/Binary-Balance/seshat/pull/395).

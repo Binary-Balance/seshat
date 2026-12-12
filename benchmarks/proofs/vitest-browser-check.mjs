@@ -13,6 +13,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -234,6 +235,8 @@ const allCases = [
   "coverage-maps",
   "node-reference",
   "custom-launch",
+  "api-port",
+  "port-refused",
   ...Object.keys(controls),
   ...Object.keys(baselineRejections),
   ...Object.keys(continuations),
@@ -260,10 +263,13 @@ const scratch = join(work, "scratch");
 // Playwright creates browser profiles under TMPDIR; a private one makes leaks visible.
 // Windows reads TEMP and TMP instead of TMPDIR.
 const tmp = join(work, "tmp");
+// Each job's Vitest browser server appends the port it listened on.
+const ports = join(work, "ports");
 const temporaryEnv = {
   TMPDIR: tmp,
   TEMP: tmp,
   TMP: tmp,
+  SESHAT_PROOF_PORTS: ports,
   ...(values.cost
     ? {
         SESHAT_COST_MODE: values.cost,
@@ -337,6 +343,8 @@ const withPlaceholders = (value) => sanitize(value, [[work, "<work>"]]);
 const save = () =>
   writeEvidence(join(work, "result.json"), withPlaceholders(results));
 
+// What the last vitestConfig call says about the ports its jobs listen on.
+let expectedPorts = {};
 function vitestConfig({
   include = ["meter.test.tsx", "gain.test.ts"],
   sources = ["meter.tsx", "gain.ts"],
@@ -353,7 +361,10 @@ function vitestConfig({
   providerOptions = "",
   connectTimeout = 20000,
   refuse,
+  port,
+  refused = false,
 } = {}) {
+  expectedPorts = { assigned: browser && setup && !port, port };
   const plugins = [
     setup &&
       "process.env.SESHAT_VITEST_BROWSER&&import(process.env.SESHAT_VITEST_BROWSER).then(m=>m.default)",
@@ -370,6 +381,11 @@ function vitestConfig({
   if(id.includes('-mutant-')&&(${refuse === "always"}||!id.endsWith('-retry')))server.httpServer.prependListener('upgrade',(request,socket)=>{
     if(request.url.includes('__vitest_browser_api__')&&(${refuse !== "later-file"}||request.url.includes('type=tester')&&++testers>1))
       socket.destroy();});}}`,
+    "{name:'ports',configureServer(server){server.httpServer?.once('listening',()=>appendFileSync(process.env.SESHAT_PROOF_PORTS,server.httpServer.address().port+'\\n'));}}",
+    // Stands in for a port Windows has reserved (#366): listening fails the way
+    // Node reports it, whichever port was chosen.
+    refused &&
+      "{name:'refused',configureServer(server){if(server.httpServer)server.httpServer.listen=function(port){queueMicrotask(()=>this.emit('error',Object.assign(Error('listen EACCES: permission denied ::1:'+port),{code:'EACCES',syscall:'listen',address:'::1',port})));return this;};}}",
   ].filter(Boolean);
   if (runnerChange)
     writeFileSync(
@@ -381,7 +397,7 @@ function vitestConfig({
   // fail with Vitest's own message before Seshat's job deadline.
   writeFileSync(
     join(project, "vitest.config.mjs"),
-    `import {writeFileSync} from 'node:fs';
+    `import {appendFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {playwright} from '@vitest/browser-playwright';
 ${values.cost ? "import {begin} from './cost-reporter.mjs';begin();" : ""}
@@ -393,7 +409,7 @@ ${
     : ""
 }
 ${entered ? "const entered=async()=>{writeFileSync(process.env.SESHAT_CONSOLE_READY,'entered');};" : ""}
-export default {cacheDir:'.vite',plugins:[${plugins}],test:{${runner ? "runner:process.env.SESHAT_VITEST_RUNNER," : ""}include:${JSON.stringify(include)},
+export default {cacheDir:'.vite',plugins:[${plugins}],test:{${runner ? "runner:process.env.SESHAT_VITEST_RUNNER," : ""}${port ? `api:{port:${port}},` : ""}include:${JSON.stringify(include)},
   ${runnerChange ? "setupFiles:['./user-setup.ts']," : ""}${isolate ? "" : "isolate:false,"}
   ${
     browser
@@ -581,6 +597,7 @@ async function assertCleanedUp(name) {
 
 async function check(name, config, flags = []) {
   if (values.cost) temporaryEnv.SESHAT_COST_CASE = name;
+  writeFileSync(ports, "");
   writeFileSync(join(project, "seshat.json"), JSON.stringify(config));
   const run = await runProcess(
     cli,
@@ -611,6 +628,20 @@ async function check(name, config, flags = []) {
   };
   save();
   assert.equal(run.status, result.complete ? 0 : 2, run.stderr);
+  const listened = readFileSync(ports, "utf8").split("\n").filter(Boolean);
+  if (expectedPorts.port)
+    assert.deepEqual(
+      [...new Set(listened)],
+      [String(expectedPorts.port)],
+      `${name}: jobs must keep the configured port`,
+    );
+  // Seshat gives each job a free port in place of Vitest's fixed default
+  // (#366), so jobs do not all share one. The default itself can come up.
+  else if (expectedPorts.assigned && listened.length > 1)
+    assert.ok(
+      new Set(listened).size > 1,
+      `${name}: every job listened on port ${listened[0]}`,
+    );
   await assertCleanedUp(name);
   for (const file of fixtureFiles)
     assert.equal(
@@ -929,6 +960,43 @@ if (cases.includes("custom-launch")) {
     { defaultLaunch, supported },
     { defaultLaunch: false, supported: false },
   );
+}
+if (cases.includes("api-port")) {
+  // A port the project sets is kept, for every job.
+  const port = await new Promise((resolve) => {
+    const probe = createServer().listen(0, "localhost", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+  const config = controlConfig("api-port", controls.assertion[0]);
+  vitestConfig({ include: ["control.test.ts"], sources: ["control.ts"], port });
+  const result = await check("api-port", config);
+  assert.equal(result.complete, true);
+  assert.equal(result.mutation.outcomes[0].verdict, "killed");
+}
+if (cases.includes("port-refused")) {
+  // The baseline fails, and its output says why and what to set.
+  const config = controlConfig("port-refused", controls.assertion[0]);
+  vitestConfig({
+    include: ["control.test.ts"],
+    sources: ["control.ts"],
+    refused: true,
+  });
+  const result = await check("port-refused", config);
+  const { state, diagnostic } = result.setups[0].baseline;
+  assert.notEqual(state, "passed");
+  assert.match(
+    diagnostic,
+    /Seshat: Vitest could not listen on port \d+: the operating system refused it \(EACCES\)\./,
+  );
+  assert.match(diagnostic, /Set `test\.api\.port` in the Vitest config/);
+  assert.equal(
+    diagnostic.includes("netsh int ipv6 show excludedportrange protocol=tcp"),
+    windows,
+  );
+  assert.equal(result.complete, false);
+  assert.equal(result.mutation.score, null);
 }
 if (cases.includes("node-reference")) {
   // The same control in Vitest's Node mode isolates the browser launch cost. It

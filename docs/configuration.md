@@ -318,6 +318,14 @@ it does nothing outside Seshat. Existing setup files still run. Browser mode
 ignores `test.runner`, so setting only `SESHAT_VITEST_RUNNER` is insufficient.
 Capture the config, sources, tests and installed dependencies as above.
 
+The plugin also gives each job's Vitest browser server a free port that the
+operating system picks, in place of Vitest's fixed default, 63315. Windows
+reserves port ranges that differ between machines and refuses to open a port
+inside one, which stops Vitest before any test runs. To use a port of your
+own, set `test.api.port` in the Vitest config or pass `--api.port`; Seshat
+keeps it. If the system refuses the port, the baseline fails and its output
+names the port and says what to set.
+
 Use one browser instance, default isolation and source replacement. Browser
 mutants run the full test command. See the
 [supported combinations and limits](runner-compatibility.md#vitest-browser-mode),

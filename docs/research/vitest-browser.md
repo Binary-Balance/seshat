@@ -469,6 +469,35 @@ Each job starts its own Vitest server. In a manual check, two concurrent runs
 took the next free API port (63315, then 63316). `workers` saw two jobs
 running at the same time, with identical verdicts.
 
+That fixed default failed on a Windows runner
+([#366](https://github.com/Binary-Balance/seshat/issues/366)): Windows had
+reserved a range holding 63315 and refused it with `EACCES`. Vite 8 moves to
+the next port only for `EADDRINUSE`, so Vitest stopped at startup. Vitest 5
+reads the port from `test.api.port` (`test.browser.api` is deprecated and
+ignored) and replaces port 0 with its default. So the plugin's `config` hook
+asks the operating system for a free port and sets `test.api.port`, unless the
+config or command line already sets one. Vitest merges its command-line
+options before that hook runs. The plugin also listens for a failed `listen`
+with `EACCES` and prints what it means, because Seshat keeps only the first
+1,000 characters of each output stream. Two browser instances share the one
+server and port. The proof records the port each job listened on: jobs must
+not all share one, a configured port must be kept, and a simulated refusal
+must produce the message.
+
+A one-off run on `windows-2022`
+([48946335079](https://github.com/Binary-Balance/seshat/actions/runs/48946335079))
+reserved ports 63315 to 63334 with `CreatePersistentTcpPortReservation`, the
+API behind Hyper-V's and WinNAT's reservations. Listening on 63315 then failed
+with `EACCES` on `::1`, `127.0.0.1` and the wildcard address, and both
+`netsh int ipv4` and `netsh int ipv6 show excludedportrange protocol=tcp`
+listed the range. With the port reserved, the `assertion` and `workers` cases
+passed. With `test.api.port` set to 63315, the baseline was an
+`execution-error` whose output held the plugin's message and the `netsh`
+command. A range excluded with `netsh int ipv4 add excludedportrange` did not
+reproduce the failure: it only stops Windows handing those ports out, and a
+program can still listen on one
+([48945858214](https://github.com/Binary-Balance/seshat/actions/runs/48945858214)).
+
 Vitest captures a screenshot of each failed test by default in headless mode,
 writing PNG files into the job's copy. Killed mutants pay that cost. It was
 not measured.
