@@ -63,8 +63,8 @@ export default {
     if (browser) trackDetachedProcesses();
     // Vitest has already merged its command-line options into this config.
     const api = config.test?.api;
-    const chosen =
-      typeof api === "number" || (typeof api === "object" && api?.port);
+    // Vitest replaces a port of 0 with its default, so 0 is not a choice.
+    const chosen = typeof api === "number" ? api : api?.port;
     const port =
       browser && !chosen ? await freePort(api?.host ?? "localhost") : undefined;
     return {
