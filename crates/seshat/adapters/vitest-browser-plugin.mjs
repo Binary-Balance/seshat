@@ -3,6 +3,7 @@
 // job identity travels through `provide`.
 import { fileURLToPath } from "node:url";
 import childProcess from "node:child_process";
+import { errorMonitor } from "node:events";
 import { writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { createServer } from "node:net";
@@ -39,7 +40,7 @@ function trackDetachedProcesses() {
 
 // Vitest's browser server has a fixed default port, 63315, and Vite only moves
 // on from a port that is in use. Windows reserves port ranges that differ from
-// machine to machine and refuses them with EACCES, which stops the run (#366).
+// machine to machine and refuses them with EACCES, the likely cause of #366.
 // So ask the operating system for a free port. Port 0 would not do: Vitest
 // replaces it with its default.
 // shortcut: another process can take the port before Vitest binds it, and Vite
@@ -78,9 +79,10 @@ export default {
     };
   },
   // Vitest prints only "listen EACCES" and the address, in output Seshat cuts
-  // short, so say what it means here.
+  // short, so say what it means here. The monitor only watches: an ordinary
+  // listener would also swallow every later server error.
   configureServer(server) {
-    server.httpServer?.on("error", (error) => {
+    server.httpServer?.on(errorMonitor, (error) => {
       if (error.code !== "EACCES" || error.syscall !== "listen") return;
       const family = String(error.address).includes(":") ? "ipv6" : "ipv4";
       console.error(

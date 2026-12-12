@@ -39,11 +39,12 @@ implemented in [#393](https://github.com/Binary-Balance/seshat/pull/393).
   port and says to set `test.api.port`. On Windows it also gives the command
   that lists the reserved ranges.
 
-A one-off Windows run reserved 63315 the way Hyper-V does and confirmed all
-three points: listening on it failed with `EACCES`, browser jobs still passed,
-and a project that set that port got the new message. The regular checks
-confirm that jobs no longer share one fixed port, and they simulate the
-refusal.
+A one-off Windows run reserved 63315 through the Windows port reservation API
+and confirmed three points: listening on it failed with `EACCES`, browser
+jobs still passed, and a project that set that port got the new message. The
+original failure's cause was inferred from its error and not recorded. The
+regular checks confirm that jobs no longer share one fixed port, and they
+simulate the refusal.
 
 Resolves [#366](https://github.com/Binary-Balance/seshat/issues/366),
 implemented in [#395](https://github.com/Binary-Balance/seshat/pull/395).

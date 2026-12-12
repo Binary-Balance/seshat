@@ -470,8 +470,9 @@ took the next free API port (63315, then 63316). `workers` saw two jobs
 running at the same time, with identical verdicts.
 
 That fixed default failed on a Windows runner
-([#366](https://github.com/Binary-Balance/seshat/issues/366)): Windows had
-reserved a range holding 63315 and refused it with `EACCES`. Vite 8 moves to
+([#366](https://github.com/Binary-Balance/seshat/issues/366)) with `listen
+EACCES` on 63315. The runner's reserved ranges were not recorded, so a
+reservation is the likely cause and not a shown one. Vite 8 moves to
 the next port only for `EADDRINUSE`, so Vitest stopped at startup. Vitest 5
 reads the port from `test.api.port` (`test.browser.api` is deprecated and
 ignored) and replaces port 0 with its default. So the plugin's `config` hook
@@ -486,8 +487,8 @@ must produce the message.
 
 A one-off run on `windows-2022`
 ([48946335079](https://github.com/Binary-Balance/seshat/actions/runs/48946335079))
-reserved ports 63315 to 63334 with `CreatePersistentTcpPortReservation`, the
-API behind Hyper-V's and WinNAT's reservations. Listening on 63315 then failed
+reserved ports 63315 to 63334 with the Windows API
+`CreatePersistentTcpPortReservation`. Listening on 63315 then failed
 with `EACCES` on `::1`, `127.0.0.1` and the wildcard address, and both
 `netsh int ipv4` and `netsh int ipv6 show excludedportrange protocol=tcp`
 listed the range. With the port reserved, the `assertion` and `workers` cases
