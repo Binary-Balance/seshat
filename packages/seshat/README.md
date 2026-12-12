@@ -20,6 +20,8 @@ insufficiently tested code.
 - Selects whole test files for verified Vitest, Jest/Expo and Node setups, with full-run fallbacks and an opt-out.
 - Honours Istanbul coverage hints and lets projects declare equivalent
   mutants with a reason, keeping each exclusion visible in reports.
+- Counts explicit `any`, type assertions and TypeScript suppression comments,
+  and reports expressions the compiler infers as `any`.
 
 ## Install
 
@@ -27,9 +29,9 @@ insufficiently tested code.
 npm install --save-dev @binary-balance/seshat
 ```
 
-Seshat needs Node `>=24.20.0 <25`. From version 0.19.0, the package targets
-Linux x64/ARM64 with glibc or musl, macOS x64/ARM64 and Windows x64.
-npm selects a prebuilt native binary, so consuming projects do not need Rust.
+Seshat needs Node `>=24.20.0 <25`. npm selects a prebuilt native binary for
+Linux x64/ARM64 with glibc or musl, macOS x64/ARM64 and Windows x64, so
+consuming projects do not need Rust.
 
 The verified musl environment is Alpine 3.24.2 x64/ARM64 using Node 24.20.0
 from Node's experimental unofficial-builds project. Older Alpine branches
@@ -51,9 +53,8 @@ including TypeScript, its test runner and a coverage tool.
 Seshat checks the runner version on every run and stops if it is not
 supported. See the [runner compatibility guide](https://github.com/Binary-Balance/seshat/blob/main/docs/runner-compatibility.md).
 
-Version 0.18.0 adds Vitest browser mode with Playwright and headless Chromium
-or Firefox on the five existing hosts. Browser mode on Alpine is unverified.
-See the
+Vitest browser mode is supported with Playwright and headless Chromium or
+Firefox on every host above except Alpine, where it is unverified. See the
 [browser setup and limits](https://github.com/Binary-Balance/seshat/blob/main/docs/configuration.md#vitest-browser-mode).
 
 ## Configure
@@ -99,15 +100,11 @@ plain Jest and Jest/Expo projects. The [configuration guide](https://github.com/
 every field, including `workers` for parallel mutation runs.
 
 Comparison, logical, arithmetic, boolean, statement and optional mutants are
-enabled by default. Set
-`"mutationOperators": ["comparison"]` to retain the operator scope of 0.4.0.
-Use `["comparison", "logical", "arithmetic"]` to retain the scope of 0.5.0 and
-0.6.0. The `boolean` family flips runtime `true`/`false` literals and removes
-prefix `!`, including its boolean conversion. The `optional` family removes one
-`?.`
-segment or changes `??` to `||`. Omit `optional` from `mutationOperators` to
-retain the 0.8.x scope. See the [exact forms and limits](https://github.com/Binary-Balance/seshat/blob/main/docs/research/optional-mutations.md).
-The broader default can add test executions and change mutation scores.
+enabled by default. Set `mutationOperators` to run fewer families, for
+example `["comparison", "logical"]`. More families mean more test runs and can
+change the mutation score. See the
+[mutation operators](https://github.com/Binary-Balance/seshat/blob/main/docs/configuration.md#mutation-operators) for
+the exact changes each family makes.
 
 ## Use
 
@@ -147,9 +144,15 @@ but its branch coverage is 50%. Both measurements appear in the report.
 
 The mutation score is the percentage of mutants that made a test fail. A mutant
 makes one deliberate code change, such as `>` to `>=` or `true` to `false`.
-If tests catch two
-of three mutants, the score is `66.67%`. A timeout or execution error leaves the run
-incomplete and withholds the score. Neither score proves correctness.
+If tests catch two of three mutants, the score is `66.67%`. By default a
+timeout or execution error leaves the run incomplete and withholds the score.
+Set `"countTimeoutsAsKilled": true` to count clean timeouts as detected; see
+the [timeout policy](https://github.com/Binary-Balance/seshat/blob/main/docs/configuration.md#count-timeouts-as-detected).
+Neither score proves correctness.
+
+Seshat assumes deterministic tests. It does not repeat runs to detect flaky
+tests, so an intermittent failure can kill a mutant by chance and make scores
+vary between identical runs.
 
 Some mutants cannot be killed because the change behaves like the original for
 every value that can reach it. Declare one with a block comment before its

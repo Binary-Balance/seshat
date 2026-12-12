@@ -18,6 +18,10 @@ insufficiently tested code.
 - Produces readable terminal output and versioned JSON, with optional CI thresholds.
 - Supports explicit source selection, multiple test setups and parallel mutation workers.
 - Selects whole test files for verified Vitest, Jest/Expo and Node setups, with full-run fallbacks and an opt-out.
+- Honours Istanbul coverage hints and lets projects declare equivalent
+  mutants with a reason, keeping each exclusion visible in reports.
+- Counts explicit `any`, type assertions and TypeScript suppression comments,
+  and reports expressions the compiler infers as `any`.
 
 ## Install
 
@@ -25,13 +29,13 @@ insufficiently tested code.
 npm install --save-dev @binary-balance/seshat
 ```
 
-Seshat needs Node `>=24.20.0 <25`. The published 0.20.2 release installs a
-prebuilt binary for Linux x64/ARM64 (glibc or musl), macOS x64/ARM64 or Windows
-x64, so Rust is not required.
+Seshat needs Node `>=24.20.0 <25`. npm selects a prebuilt native binary for
+Linux x64/ARM64 with glibc or musl, macOS x64/ARM64 and Windows x64, so
+consuming projects do not need Rust.
 
 Alpine support is verified on Alpine 3.24.2 x64/ARM64 with experimental Node
-musl builds. See the [release notes](docs/releases/0.20.2.md) and
-[platform support matrix](docs/platform-support.md) for the verified limits.
+musl builds. See the [platform support matrix](docs/platform-support.md) for
+the verified limits, and the [release notes](docs/releases) for each version.
 
 The project being assessed must already have its own dependencies installed,
 including TypeScript, its test runner and a coverage tool.
@@ -48,9 +52,8 @@ including TypeScript, its test runner and a coverage tool.
 Seshat checks the runner version on every run and stops if it is not
 supported. See the [runner compatibility guide](docs/runner-compatibility.md).
 
-Version 0.18.0 adds Vitest browser mode with Playwright and headless Chromium
-or Firefox on the five existing hosts. Browser mode on Alpine is unverified.
-See the
+Vitest browser mode is supported with Playwright and headless Chromium or
+Firefox on every host above except Alpine, where it is unverified. See the
 [browser setup and limits](docs/configuration.md#vitest-browser-mode).
 
 ## Configure
@@ -94,6 +97,13 @@ runner:
 The [examples](examples/README.md) include complete Node, npm workspace, Vitest,
 plain Jest and Jest/Expo projects. The [configuration guide](docs/configuration.md) covers
 every field, including `workers` for parallel mutation runs.
+
+Comparison, logical, arithmetic, boolean, statement and optional mutants are
+enabled by default. Set `mutationOperators` to run fewer families, for
+example `["comparison", "logical"]`. More families mean more test runs and can
+change the mutation score. See the
+[mutation operators](docs/configuration.md#mutation-operators) for the exact
+changes each family makes.
 
 ## Use
 
@@ -158,6 +168,13 @@ Neither score proves correctness.
 Seshat assumes deterministic tests. It does not repeat baselines to detect flaky
 tests or rerun killed mutants to confirm their failures. An intermittent failure
 can kill a mutant by chance and make scores vary between identical runs.
+
+Some mutants cannot be killed because the change behaves like the original for
+every value that can reach it. Declare one with a block comment before its
+token, such as `/* seshat-equivalent ?? -> ||: value is 1-5 or null */ ??`.
+If the tests still pass, it is reported `equivalent` and left out of the score;
+if they kill it, the declaration is reported stale. See
+[equivalent mutant declarations](docs/configuration.md#equivalent-mutant-declarations).
 
 By default only the original source is typechecked, so a mutant TypeScript
 would reject can still count as killed or survived. Set
