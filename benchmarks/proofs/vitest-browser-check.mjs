@@ -431,6 +431,13 @@ export default {cacheDir:'.vite',plugins:[${plugins}],test:{${runner ? "runner:p
 `,
   );
 }
+const freePort = () =>
+  new Promise((resolve) => {
+    const probe = createServer().listen(0, "localhost", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
 const vitest = [
   nodeCommand,
   "node_modules/vitest/vitest.mjs",
@@ -866,7 +873,14 @@ if (cases.includes("coverage-maps")) {
   );
   const maps = {};
   for (const browser of [false, true]) {
-    vitestConfig({ include: ["maps.test.ts"], setup: false, browser });
+    // This run has no Seshat plugin to give it a free port, and Windows can
+    // refuse Vitest's default one (#404).
+    vitestConfig({
+      include: ["maps.test.ts"],
+      setup: false,
+      browser,
+      port: browser ? await freePort() : undefined,
+    });
     rmSync(join(project, "coverage"), { recursive: true, force: true });
     const run = await runProcess(
       nodeCommand,
@@ -969,12 +983,7 @@ if (cases.includes("custom-launch")) {
 }
 if (cases.includes("api-port")) {
   // A port the project sets is kept, for every job.
-  const port = await new Promise((resolve) => {
-    const probe = createServer().listen(0, "localhost", () => {
-      const { port } = probe.address();
-      probe.close(() => resolve(port));
-    });
-  });
+  const port = await freePort();
   const config = controlConfig("api-port", controls.assertion[0]);
   vitestConfig({ include: ["control.test.ts"], sources: ["control.ts"], port });
   const result = await check("api-port", config);
@@ -1031,6 +1040,9 @@ for (const [name, options] of Object.entries(baselineRejections)) {
   vitestConfig({
     include: ["control.test.ts"],
     sources: ["control.ts"],
+    // Without Seshat's plugin the job would listen on Vitest's default port
+    // (#404). A set port also makes check() require that the server started.
+    ...(options.setup === false && { port: await freePort() }),
     ...options,
   });
   const result = await check(name, config);
