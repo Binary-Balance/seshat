@@ -28,8 +28,15 @@ for (const platform of ["win32", "linux", "darwin"]) {
         const name = basename(args[0], ".mjs");
         calls.push(name);
         // A healthy Windows run passed 19/20 cancellation checks before its 600 s cutoff.
+        // A slow Intel macOS run had matched 17 of 18 selection cases at 30 minutes (#400).
+        const macSelection =
+          platform === "darwin" && name === "jest-node-selection";
         const elapsedMs =
-          platform === "win32" && name === "parallel" ? 610_000 : 1_000;
+          platform === "win32" && name === "parallel"
+            ? 610_000
+            : macSelection
+              ? 2_040_000
+              : 1_000;
         if (options.timeout < elapsedMs) {
           return {
             status: null,
@@ -43,12 +50,14 @@ for (const platform of ["win32", "linux", "darwin"]) {
         if (name !== "parallel" || platform !== "win32") {
           assert.equal(
             options.timeout,
-            ["jest-expo-check", "jest-node-selection"].includes(name)
-              ? 1_800_000
-              : 600_000,
+            macSelection
+              ? 2_700_000
+              : ["jest-expo-check", "jest-node-selection"].includes(name)
+                ? 1_800_000
+                : 600_000,
           );
         }
-        assert.ok(options.timeout <= 1_800_000, "suite remains bounded");
+        assert.ok(options.timeout <= 2_700_000, "suite remains bounded");
         return { status: 0, stdout: "", stderr: "" };
       },
     });
