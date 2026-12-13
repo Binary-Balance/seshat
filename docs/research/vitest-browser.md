@@ -329,6 +329,11 @@ its deadline counts. With these cases the full proof (all but `cancellation`)
 passed with Chromium and Firefox on Linux x64 on 2026-11-17, and no `workers`
 job needed a retry.
 
+A browser that never connects also runs a hanging mutant's job to its deadline,
+so the `deadline` and `blocked-page` cases could pass without the page running
+anything (#403). They now assert that the mutant's browser connected, and set
+the mutant limit 20 s above Vitest's wait so that it has time to.
+
 Before the retry, the proof sampled processes once a second on Windows and
 accepted up to two stalled jobs in Windows `workers`. Sixteen repeated
 Windows `workers` rounds with these settings
