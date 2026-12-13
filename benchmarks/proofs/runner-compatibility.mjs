@@ -62,7 +62,10 @@ export function runSuites({
     const longSuite =
       ["jest-expo-check", "jest-node-selection"].includes(name) ||
       (name === "parallel" && platform === "win32");
-    const timeoutMs = longSuite ? 1_800_000 : 600_000;
+    let timeoutMs = longSuite ? 1_800_000 : 600_000;
+    // A slow Intel macOS runner had one selection case left at 30 minutes (#400).
+    if (name === "jest-node-selection" && platform === "darwin")
+      timeoutMs = 2_700_000;
     const child = run(
       process.execPath,
       [join(repo, "benchmarks/proofs", `${name}.mjs`), ...args],

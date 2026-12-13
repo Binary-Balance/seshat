@@ -252,8 +252,9 @@ jobs:
   # the same commit with the pinned toolchain; the evidence records the hashes.
   latest-node:
     runs-on: macos-15-intel
-    # Includes the expanded Jest compatibility suite on slower Intel hosts.
-    timeout-minutes: 90
+    # Includes the expanded Jest compatibility suite on slower Intel hosts. A slow
+    # run reached its last suite after 42 minutes, and that suite may take 45 (#400).
+    timeout-minutes: 120
     steps:
       - name: Check out source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
