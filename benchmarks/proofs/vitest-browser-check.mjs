@@ -1040,6 +1040,9 @@ for (const [name, options] of Object.entries(baselineRejections)) {
   vitestConfig({
     include: ["control.test.ts"],
     sources: ["control.ts"],
+    // Without Seshat's plugin the job would listen on Vitest's default port
+    // (#404). A set port also makes check() require that the server started.
+    ...(options.setup === false && { port: await freePort() }),
     ...options,
   });
   const result = await check(name, config);
