@@ -1286,7 +1286,9 @@ if (cases.includes("cancellation")) {
   );
   try {
     if (!windows) {
-      const deadline = performance.now() + 120000;
+      // The baseline, coverage and mutant jobs each start a browser first, and
+      // a slow Intel macOS start can take each close to a minute (#399).
+      const deadline = performance.now() + 240000;
       while (!existsSync(ready)) {
         assert.equal(exit, undefined, `cancellation ended early: ${stderr}`);
         assert.ok(performance.now() < deadline, "mutant test did not start");
