@@ -29,6 +29,14 @@ import {
 } from "./proof-support.mjs";
 
 const windows = process.platform === "win32";
+// How long Vitest waits for a browser to connect. Shorter than its 60 s
+// default, so that a stalled connection (vitest-dev/vitest#10166) fails with
+// Vitest's own message before Seshat's 60 s job deadline. The Intel macOS
+// runner can take over 20 s to start a browser (#399). Its longer wait can
+// outlast the 30 s mutant limit that follows a fast baseline; such a job is
+// timed-out, not an execution-error, and is retried all the same.
+const connectWaitMs =
+  process.platform === "darwin" && process.arch === "x64" ? 40000 : 20000;
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = join(here, "fixtures/vitest-browser");
 const { values } = parseArgs({
@@ -359,7 +367,7 @@ function vitestConfig({
   instances = 1,
   isolate = true,
   providerOptions = "",
-  connectTimeout = 20000,
+  connectTimeout = connectWaitMs,
   refuse,
   port,
   refused = false,
@@ -393,8 +401,6 @@ function vitestConfig({
       `import {TestRunner} from 'vitest';\nconst browser = (window as any).__vitest_browser_runner__;\n${runnerChange}\n`,
     );
   const commands = [crash && "crashPage", entered && "entered"].filter(Boolean);
-  // A short connectTimeout makes a stalled connection (vitest-dev/vitest#10166)
-  // fail with Vitest's own message before Seshat's job deadline.
   writeFileSync(
     join(project, "vitest.config.mjs"),
     `import {appendFileSync,writeFileSync} from 'node:fs';
@@ -1130,6 +1136,12 @@ function countedConfig(name, body) {
 }
 if (cases.includes("connect-retry")) {
   const config = controlConfig("connect-retry", controls.assertion[0]);
+  // The refused attempt must end with Vitest's message, so the mutant limit
+  // has to outlast Vitest's wait on every host.
+  Object.assign(config.setups[0], {
+    timeoutMs: 120000,
+    mutantTimeoutMinMs: 120000,
+  });
   vitestConfig({
     include: ["control.test.ts"],
     sources: ["control.ts"],

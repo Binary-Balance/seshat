@@ -312,8 +312,9 @@ that hangs there looks like a stall: it is retried and never counted, which
 can miss a kill but not invent one. A job that leaves the file is marked
 `browserConnected: false`; Seshat runs it again, keeps the first attempt under
 `browserRetry` and counts both in `jobsAttempted`. Its deadline never counts
-as a kill. A lower `browser.connectTimeout` (the proof uses 20 s) only makes
-such a job fail sooner. The retry goes once Vitest fixes the bug (#299).
+as a kill. A lower `browser.connectTimeout` only makes such a job fail sooner.
+The proof uses 20 s, and 40 s on Intel macOS, where the runner can take over
+20 s to start a browser (#399). The retry goes once Vitest fixes the bug (#299).
 
 The proof stands in for the bug with a plugin that refuses Vitest's browser
 websocket, which gives the same "Failed to connect to the browser session"
