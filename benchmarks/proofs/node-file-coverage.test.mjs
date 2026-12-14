@@ -245,6 +245,38 @@ test("assertion failures retain identities while hook failures remain errors", (
   assert.equal(hook.testEvidence, undefined);
 });
 
+test("failed subtests count their parent tests but not suite summaries", () => {
+  const code = `import {describe,test} from 'node:test';
+describe('suite',()=>test('parent',async t=>{
+  await t.test('child',async t=>{
+    await t.test('leaf',()=>{throw Error('failed');});
+  });
+}));`;
+  const selected = run(code, { coverage: false }).result;
+  const full = run(code, { selection: "0", coverage: false }).result;
+  for (const result of [selected, full])
+    assert.deepEqual([result.passed, result.failed, result.errors], [0, 3, 0]);
+  assert.deepEqual(selected.testEvidence.files[0].tests, [
+    '["suite","parent","child","leaf"]',
+    '["suite","parent","child"]',
+    '["suite","parent"]',
+  ]);
+});
+
+test("a cancelled subtest still makes the job an execution error", () => {
+  const { result } = run(
+    prelude +
+      `test('parent',async t=>{
+      const controller=new AbortController();
+      const child=t.test('unfinished',{signal:controller.signal},()=>new Promise(resolve=>setTimeout(resolve,50)));
+      controller.abort();
+      await child;
+    });`,
+  );
+  assert.ok(result.errors > 0);
+  assert.equal(result.testEvidence, undefined);
+});
+
 test("runner timeout errors keep the existing verdict and disable identities", () => {
   const { result, child } = run(
     prelude +

@@ -333,12 +333,13 @@ export default async function* reporter(events) {
     }
     if (event.type === "test:fail" && !event.data.skip && !event.data.todo) {
       const error = event.data.details.error;
-      // A failed describe() repeats its children's failures; it is not a crashed setup.
-      if (
-        event.data.details.type === "suite" &&
-        error.failureType === "subtestsFailed"
-      )
+      // Node counts a parent test in both its totals and the executed
+      // identities. A describe() wrapper only summarises its children.
+      if (error.failureType === "subtestsFailed") {
+        if (event.data.details.type === "test") failed++;
+        else if (event.data.details.type !== "suite") errors++;
         continue;
+      }
       // Node uses testCodeFailure for a crashed file too; its exitCode is process evidence.
       if (
         error.failureType === "testCodeFailure" &&
