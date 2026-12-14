@@ -484,7 +484,7 @@ function assess(name, operators, switching = false, workers = 1, status = 0) {
     assert.equal(result.killed, planned - result.survived);
     assert.equal(
       result.score,
-      planned === 0 ? null : (result.killed / planned) * 100,
+      planned === 0 ? null : (result.killed * 100) / planned,
     );
   } else {
     assert.equal(result.unresolved, 1);

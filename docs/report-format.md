@@ -461,7 +461,7 @@ command text or free-form diagnostic nested under them remains evidence.
 | `compileErrors` | Outcomes with the `compile-error` verdict. Always zero unless a setup sets [`typecheckMutants`](configuration.md#typecheck-mutants). |
 | `staleDeclarations` | Declared equivalent mutants that were killed. They stay in `killed`. |
 | `countedTimeouts` | Number of `timed-out` outcomes counted as detected by the opt-in policy. They are excluded from `killed`. Defaults to zero. |
-| `score` | `(killed + countedTimeouts) / (killed + countedTimeouts + survived) × 100` for a complete plan with at least one scored mutant; otherwise `null`. Equivalent and `compile-error` mutants are not scored. The value is a percentage from `0` to `100`. |
+| `score` | `(killed + countedTimeouts) × 100 / (killed + countedTimeouts + survived)` for a complete plan with at least one scored mutant; otherwise `null`. Equivalent and `compile-error` mutants are not scored. The value is a percentage from `0` to `100`. |
 | `outcomes` | One row per planned mutant, in source and operator order. |
 | `completed` | Planned mutants with a returned attempt or a proved zero-coverage decision. Attempts include failed, timed-out and cancelled jobs. It does not mean successfully assessed. |
 | `notRun` | Planned mutants with no returned attempt. It is not the count of `not-run` verdicts. |

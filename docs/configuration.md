@@ -850,7 +850,7 @@ The same policy applies to extreme mutants. A qualifying extreme timeout marks
 a covered function as checked rather than pseudo-tested. Counted timeouts do
 not themselves make the run incomplete or return exit `2`, and a complete score
 can pass `minMutationScore`. The operator score is
-`(killed + countedTimeouts) / (killed + countedTimeouts + survived) × 100`.
+`(killed + countedTimeouts) × 100 / (killed + countedTimeouts + survived)`.
 
 Reports retain `timed-out` verdicts, raw timeout counts and `testTimedOut`
 evidence. `countedTimeouts` reports detected timeouts separately from `killed`,

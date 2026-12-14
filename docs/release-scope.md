@@ -131,10 +131,12 @@ because a report is empty or omits a non-empty function.
 Unresolved timeouts and execution errors make the run incomplete. A generic
 non-zero process exit is insufficient evidence of a kill.
 
-For a complete run, report `killed / (killed + survived) * 100` alongside raw
-counts. With no mutants, report not applicable rather than 100%. For an incomplete
-run, report the counts and unresolved executions without a final mutation
-percentage.
+The default score is `killed * 100 / (killed + survived)`. Multiply before
+dividing so an exact percentage such as 29 out of 50 reaches its threshold.
+The [report format](report-format.md#mutation-assessment) also covers opt-in
+timeout scoring. Report the raw counts alongside the score. With no scored
+mutants, the score is inapplicable. For an incomplete run, report the counts
+and unresolved executions without a final percentage.
 
 ## Mutation execution
 
