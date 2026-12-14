@@ -406,6 +406,24 @@ test('descendant',async()=>{
   assert.equal(result.testEvidence.fileCoverage.complete, false);
 });
 
+test("a fork and its worker can both invalidate attribution", () => {
+  write(
+    "threaded.mjs",
+    `import './body.mjs';
+import {Worker} from 'node:worker_threads';
+new Worker(new URL('./body.mjs',import.meta.url));`,
+  );
+  const { child, result } =
+    run(`import {test} from 'node:test';import {fork} from 'node:child_process';
+import {once} from 'node:events';import assert from 'node:assert/strict';
+test('threads',async()=>{
+  const [code]=await once(fork('./threaded.mjs'),'exit');
+  assert.equal(code,0);
+});`);
+  assert.equal(child.status, 0, child.stdout + child.stderr);
+  assert.equal(result.testEvidence.fileCoverage.complete, false);
+});
+
 test("baseline jobs record identities without coverage data, disabled jobs nothing", () => {
   const code = prelude + "test('baseline',()=>value());";
   assert.deepEqual(run(code, { coverage: false }).result.testEvidence, {

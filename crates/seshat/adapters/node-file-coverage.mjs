@@ -1,6 +1,6 @@
 import { tracingChannel } from "node:diagnostics_channel";
 import { readFileSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import * as nodeModule from "node:module";
 import { isAbsolute, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { observeCoverage } from "./coverage-observer.cjs";
@@ -43,14 +43,19 @@ if (
     let invalidated = false;
     const invalidate = () => {
       if (invalidated) return;
-      writeFileSync(`${stem}.invalid`, executionId, { flag: "wx" });
+      try {
+        writeFileSync(`${stem}.invalid`, executionId, { flag: "wx" });
+      } catch (error) {
+        // Worker threads share a PID. One marker rules out the whole process.
+        if (error.code !== "EEXIST") throw error;
+      }
       invalidated = true;
     };
     if (parent.pid !== process.ppid) {
       // Descendants have no test-file receipt. Resolve before the collector
       // can short-circuit loading, even if the child never runs exit hooks.
       const paths = new Set(sources.map(normalize));
-      registerHooks({
+      nodeModule.registerHooks({
         resolve(specifier, context, next) {
           const result = next(specifier, context);
           if (

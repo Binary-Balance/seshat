@@ -41,7 +41,7 @@ const aliases = {
   "encoded-query": "%74arget.ts?variant",
   "module-query": "target.ts?variant",
 };
-const nodeCases = ["ignored", "ignored-cold", "fork", ...Object.keys(aliases)];
+const nodeCases = ["fork", ...Object.keys(aliases)];
 const valid = [
   "normal",
   "module",
@@ -62,6 +62,8 @@ const valid = [
   "artifact-cleanup",
   "process-error",
   "large",
+  "ignored",
+  "ignored-cold",
   ...nodeCases,
 ];
 // The large case: more test names and loaded sources than fit in 16 KiB,
@@ -265,7 +267,7 @@ for (const runner of runners) {
         first,
         name === "ignored-cold"
           ? unrelated
-          : imports + "test('neighbour',()=>assert.equal(equivalent(2),2));",
+          : imports + `test('neighbour',()=>{${check("equivalent(2)===2")}});`,
       );
       if (name === "fork") {
         config.capture.push("consumer.mjs");
@@ -281,7 +283,10 @@ test('fork',async()=>{const [code]=await once(fork('./consumer.mjs'),'exit');ass
         );
       } else {
         write("target.ts", "/* istanbul ignore next */\n" + source);
-        write(second, imports + "test('ignored',()=>assert(decision(2)));");
+        write(
+          second,
+          imports + `test('ignored',()=>{${check("decision(2)")}});`,
+        );
       }
     }
     if (Object.hasOwn(aliases, name)) {
