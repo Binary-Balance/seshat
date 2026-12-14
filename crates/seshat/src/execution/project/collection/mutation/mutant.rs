@@ -99,11 +99,18 @@ impl CapturedProject {
                 && scope.body.start as usize <= offset
                 && offset < scope.body.end as usize
         });
+        // A wholly ignored function has no entry counter. Other functions in
+        // the file can still support selection, even a verified zero.
+        let suppressed = !analysis.coverage_suppressions.is_empty()
+            && analysis
+                .owner(offset as u32)
+                .is_some_and(|index| analysis.scopes[index].coverage_suppressed);
         let declared = mutant.declared();
         let selections: Vec<_> = self
             .test_selection
             .iter()
             .map(|evidence| match evidence {
+                Ok(_) if suppressed => selection::Selection::Full("coverage-suppressed".into()),
                 Ok(evidence) => match evidence.select(&self.directory.0, source_index, runtime) {
                     // A declaration claims no test can detect this mutant. Skipping
                     // uncovered code would accept that claim without any evidence.

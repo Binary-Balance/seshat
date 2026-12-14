@@ -383,6 +383,29 @@ if(r.status!==0||r.stdout!=='plain only\\n')throw Error(r.stdout+r.stderr);});`)
   assert.equal(nested.testEvidence.fileCoverage.complete, true);
 });
 
+test("a descendant loading assessed code invalidates attribution before exit", () => {
+  write(
+    "consumer.mjs",
+    "import {value} from './body.mjs';process.on('message',()=>{});process.send({value:value()});",
+  );
+  const { result } =
+    run(`import {test} from 'node:test';import {fork} from 'node:child_process';
+import {once} from 'node:events';import assert from 'node:assert/strict';
+test('descendant',async()=>{
+  const child=fork('./consumer.mjs');
+  const exited=once(child,'exit');
+  try {
+    const [message]=await Promise.race([once(child,'message'),exited]);
+    assert.deepEqual(message,{value:1});
+  } finally {
+    child.kill();
+    await exited;
+  }
+});`);
+  assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
+  assert.equal(result.testEvidence.fileCoverage.complete, false);
+});
+
 test("baseline jobs record identities without coverage data, disabled jobs nothing", () => {
   const code = prelude + "test('baseline',()=>value());";
   assert.deepEqual(run(code, { coverage: false }).result.testEvidence, {

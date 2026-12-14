@@ -41,6 +41,7 @@ const aliases = {
   "encoded-query": "%74arget.ts?variant",
   "module-query": "target.ts?variant",
 };
+const nodeCases = ["ignored", "ignored-cold", "fork", ...Object.keys(aliases)];
 const valid = [
   "normal",
   "module",
@@ -61,7 +62,7 @@ const valid = [
   "artifact-cleanup",
   "process-error",
   "large",
-  ...Object.keys(aliases),
+  ...nodeCases,
 ];
 // The large case: more test names and loaded sources than fit in 16 KiB,
 // the size at which the adapters used to drop test evidence (#388).
@@ -243,7 +244,7 @@ for (const runner of runners) {
     return report;
   }
   for (const name of cases) {
-    if (jest && Object.hasOwn(aliases, name)) continue; // Node URL identities are separate from Jest resolution.
+    if (jest && nodeCases.includes(name)) continue;
     write("target.ts", source);
     write(
       "uncovered.ts",
@@ -257,6 +258,32 @@ for (const runner of runners) {
         `module.exports={preset:'jest-expo',rootDir:__dirname,testMatch:['<rootDir>/*.test.tsx'],maxWorkers:1};\n`,
       );
     const config = structuredClone(base);
+    if (["ignored", "ignored-cold", "fork"].includes(name)) {
+      // Only the second file can kill a decision mutant. The first either
+      // exercises a neighbour or leaves all visible counters at zero.
+      write(
+        first,
+        name === "ignored-cold"
+          ? unrelated
+          : imports + "test('neighbour',()=>assert.equal(equivalent(2),2));",
+      );
+      if (name === "fork") {
+        config.capture.push("consumer.mjs");
+        write(
+          "consumer.mjs",
+          "import {decision} from './target.ts';process.exitCode=decision(2)?0:1;",
+        );
+        write(
+          second,
+          `import {test} from 'node:test';import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';import {once} from 'node:events';
+test('fork',async()=>{const [code]=await once(fork('./consumer.mjs'),'exit');assert.equal(code,0);});`,
+        );
+      } else {
+        write("target.ts", "/* istanbul ignore next */\n" + source);
+        write(second, imports + "test('ignored',()=>assert(decision(2)));");
+      }
+    }
     if (Object.hasOwn(aliases, name)) {
       write(
         first,
@@ -455,10 +482,27 @@ for (const runner of runners) {
         .flatMap((row) => row.setups.map((setup) => setup.selection))
         .filter(Boolean);
       const fallback =
-        ["missing", "reset", "late-delete", "filter"].includes(name) ||
+        ["missing", "reset", "late-delete", "filter", "fork"].includes(name) ||
         Object.hasOwn(aliases, name) ||
         (jest && name === "concurrent");
-      if (fallback)
+      if (name === "ignored" || name === "ignored-cold") {
+        assert.equal(selected.complete, true);
+        const target = selected.result.mutation.outcomes.filter(
+          (row) => row.path === "target.ts",
+        );
+        assert.ok(target.some((row) => row.verdict === "killed"));
+        for (const row of target) {
+          const choice = row.setups[0].selection;
+          if (row.kind === "comparison")
+            assert.deepEqual(choice, {
+              mode: "full",
+              reason: "coverage-suppressed",
+            });
+          else if (name === "ignored-cold")
+            assert.equal(choice.mode, "no-coverage");
+          else assert.deepEqual(choice.files, [first]);
+        }
+      } else if (fallback)
         assert.ok(
           choices.length && choices.every((choice) => choice.mode === "full"),
           `${runner}/${name}: unsafe selection`,
@@ -530,6 +574,23 @@ for (const runner of runners) {
               false,
               "a confirmed job must not repeat the tests it ran",
             );
+      }
+      if (name === "fork") {
+        assert.equal(selected.complete, true);
+        assert.deepEqual(selected.result.setups[0].selection, {
+          state: "unavailable",
+          reason: "attribution-unavailable",
+        });
+        assert.ok(
+          selected.result.pseudoTesting.outcomes.some(
+            (row) => row.name === "decision" && row.verdict === "killed",
+          ),
+        );
+        assert.ok(
+          selected.result.mutation.outcomes.some(
+            (row) => row.kind === "comparison" && row.verdict === "killed",
+          ),
+        );
       }
       if (Object.hasOwn(aliases, name)) {
         assert.deepEqual(selected.result.setups[0].selection, {

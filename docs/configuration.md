@@ -714,7 +714,10 @@ Selection supports these verified routes:
   The collector must preserve Seshat's managed `NODE_OPTIONS` imports and set
   `SESHAT_NODE_ISTANBUL=1` on its test processes, as the supplied recipe does. Concurrent
   files and test bodies are supported; skipped/todo workloads and changes to
-  the observed process exit boundary retain full commands.
+  the observed process exit boundary retain full commands. If a test launches
+  another Node process that resolves an assessed source, Seshat uses the full
+  command because the subprocess has no test-file attribution. Keep the managed
+  environment and preloads in those processes or disable test selection.
 
 It selects every test file that executes any code in the mutated source file,
 including file hooks. This is a conservative superset of the files covering
@@ -764,6 +767,9 @@ unaffected.
 Selection requires matching baseline and coverage test identities, complete
 file attribution and supported command arguments. Module-level mutants and
 sources whose functions execute during module loading use full commands.
+A mutant in a wholly ignored function also uses the full command
+(`coverage-suppressed`). The missing entry counter cannot prove which tests
+called it. Other functions in the same source remain eligible for selection.
 Missing or ambiguous attribution also uses full commands. After a selected job,
 Seshat verifies the executed test identities against the baseline. If a completed
 test run executed a different workload, it reruns the full command and retains
