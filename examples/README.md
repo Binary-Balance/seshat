@@ -247,9 +247,9 @@ zero, half and full statement coverage produce `110`, `22.5` and `10`. Missing
 or unreliable coverage is `unknown`, not zero; an empty function is
 `not-applicable`, and class field or static block rows are `complexity-only`.
 For three mutants with two killed and one survived, the score is
-`2 / (2 + 1) * 100 = 66.666...`. Timeouts and execution errors are unresolved,
-and a complete run with no mutants has `score: null` because mutation is not
-applicable.
+`2 * 100 / (2 + 1) = 66.666...`. By default, timeouts and execution errors
+are unresolved. A complete run with no mutants has `score: null` because
+mutation is not applicable.
 
 Exit 0 means complete execution with no failed applicable threshold. Exit 1
 means complete execution with an unmet threshold. Exit 2 means invalid input,

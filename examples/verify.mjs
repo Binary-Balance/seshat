@@ -655,7 +655,7 @@ const expected = {
       killed: 5,
       survived: 1,
       unresolved: 0,
-      score: (5 / 6) * 100,
+      score: (5 * 100) / 6,
     },
   },
   workspaces: {

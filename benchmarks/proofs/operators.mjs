@@ -359,7 +359,7 @@ function assess(name, operators, switching = false, workers = 1) {
   );
   assert.equal(
     result.score,
-    planned === 0 ? null : ((planned - equivalent.length) / planned) * 100,
+    planned === 0 ? null : ((planned - equivalent.length) * 100) / planned,
   );
   for (const key of ["planned", "completed", "jobsAttempted"]) {
     assert.equal(

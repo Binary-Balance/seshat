@@ -211,7 +211,7 @@ pub fn mutation(
         && killed + survived + counted_timeouts + equivalent + compile_errors == expected_mutants;
     let scored = killed + counted_timeouts + survived;
     let score = if complete && scored > 0 {
-        Some((killed + counted_timeouts) as f64 / scored as f64 * 100.0)
+        Some((killed + counted_timeouts) as f64 * 100.0 / scored as f64)
     } else {
         None
     };
@@ -262,6 +262,15 @@ mod tests {
     }
 
     #[test]
+    fn exact_percentages_reach_their_mutation_threshold() {
+        let mut states = vec![vec![Failed]; 50];
+        states[29..].fill(vec![Passed]);
+        assert_eq!(mutation(&[Passed], 50, &states, &[]).score, Some(58.0));
+        states[0] = vec![CountedTimeout];
+        assert_eq!(mutation(&[Passed], 50, &states, &[]).score, Some(58.0));
+    }
+
+    #[test]
     fn declared_equivalents_resolve_without_entering_the_score() {
         let states = [
             vec![Failed],
@@ -297,7 +306,7 @@ mod tests {
         assert_eq!(partial.score, None);
         let mixed = mutation(&[Passed], 4, &states[..4], &declared);
         assert!(mixed.complete);
-        assert_eq!(mixed.score, Some(2.0 / 3.0 * 100.0));
+        assert_eq!(mixed.score, Some(200.0 / 3.0));
         let all = mutation(&[Passed], 2, &[vec![Passed], vec![Passed]], &[true, true]);
         assert!(all.complete);
         assert_eq!((all.equivalent, all.survived), (2, 0));
@@ -414,7 +423,7 @@ mod tests {
             (result.killed, result.counted_timeouts, result.survived),
             (1, 1, 1)
         );
-        assert_eq!(result.score, Some(2.0 / 3.0 * 100.0));
+        assert_eq!(result.score, Some(200.0 / 3.0));
         assert_eq!(Verdict::CountedTimeout.label(), "timed-out");
         let partial = mutation(&[Passed], 2, &[vec![CountedTimeout]], &[]);
         assert_eq!(partial.outcomes, [Verdict::CountedTimeout, Verdict::NotRun]);

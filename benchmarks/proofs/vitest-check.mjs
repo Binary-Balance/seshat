@@ -441,7 +441,7 @@ for (const name of ["stack", "stack-repeat"]) {
   assert.equal(result.mutation.planned, 6);
   assert.equal(result.mutation.killed, 5);
   assert.equal(result.mutation.survived, 1);
-  assert.equal(result.mutation.score, (5 / 6) * 100);
+  assert.equal(result.mutation.score, (5 * 100) / 6);
   assert.deepEqual(
     result.mutation.outcomes
       .filter((row) => row.kind === "comparison")

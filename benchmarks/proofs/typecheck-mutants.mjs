@@ -124,7 +124,7 @@ for (const typecheckMutants of [false, true]) {
     );
   }
   assert.equal(mutation.compileErrors, typecheckMutants ? 4 : 0);
-  assert.equal(mutation.score, typecheckMutants ? 100 : (5 / 6) * 100);
+  assert.equal(mutation.score, typecheckMutants ? 100 : (5 * 100) / 6);
   const extreme = report.result.pseudoTesting.outcomes;
   assert.ok(
     extreme.length > 0 &&
