@@ -475,7 +475,7 @@ dependencies = [
 
 [[package]]
 name = "seshat"
-version = "0.20.3"
+version = "0.20.4"
 dependencies = [
  "glob",
  "libc",

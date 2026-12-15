@@ -1,0 +1,2126 @@
+{
+  "schemaVersion": 1,
+  "kind": "seshat-release-notice-audit",
+  "issue": 396,
+  "status": "native-audit-complete-pending-local-matrix-and-publication",
+  "capturedAt": "2026-12-12",
+  "candidate": {
+    "packageVersion": "0.20.3",
+    "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+    "sourceTrees": {
+      "crates": "4cff9000dbd5992ac5de997352978e627821648b",
+      "packages": "7306f035fa773f479834acccfb0a5134d127f168",
+      "packaging": "40accb73f517f74dfb78bbfbc943ea8d753ac7d9"
+    },
+    "sourceRef": "refs/pull/397/merge",
+    "sourceCommitUrl": "https://github.com/Binary-Balance/seshat/commit/4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+    "directHead": "7feb9937937e2109fe4f439acc63e5d9ad7865c2",
+    "directHeadUrl": "https://github.com/Binary-Balance/seshat/commit/7feb9937937e2109fe4f439acc63e5d9ad7865c2",
+    "pullRequestUrl": "https://github.com/Binary-Balance/seshat/pull/397",
+    "rust": {
+      "version": "1.98.1",
+      "commit": "48a229ceaefd4985c50990b14116b6d856af0985"
+    },
+    "node": "24.20.0"
+  },
+  "coordinates": [
+    {
+      "id": "native-linux-x64",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-linux-x64",
+      "version": "0.20.3",
+      "target": "linux-x64",
+      "targetTriple": "x86_64-unknown-linux-gnu",
+      "runId": 48962123466,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123466",
+      "jobId": 150593501416,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123466/job/150593501416",
+      "artifactId": 16613818169,
+      "artifactName": "linux-x64-package-proof",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123466/artifacts/16613818169",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16613818169",
+      "artifactSizeBytes": 4107715,
+      "artifactDigest": "sha256:4353002052fd5c4ca84b9d046c8aaeda8f6a0d15260b1272ce1f00223ff7d104",
+      "createdAt": "2026-12-12T11:29:50Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-linux-x64-release.tgz",
+      "archiveFile": "seshat-linux-x64-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1267819,
+      "archiveSha256": "39d8e53568175afc7ffbc5cbae13b48f4df5b84c201c15c13f62db7df056dd57",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "Linux x64 package proof",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-x64-package.yml@refs/pull/397/merge",
+        "job": "package",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 9971,
+          "sha256": "7d592f482f84465ced3f7f50391c816645d156f50cef68f344f50686ffd01981",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 498,
+          "sha256": "bc50df0cf19afc2bde479564ea0728014cc062dbe027acb9cdfe32128d271aab",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat",
+          "bytes": 2788992,
+          "sha256": "1a84274ef2089b1559ec48932baa85a005bc976986c347b26ecef20768a7d9b7",
+          "mode": "0755"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775"
+      }
+    },
+    {
+      "id": "native-linux-arm64",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-linux-arm64",
+      "version": "0.20.3",
+      "target": "linux-arm64",
+      "targetTriple": "aarch64-unknown-linux-gnu",
+      "runId": 48962123448,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123448",
+      "jobId": 150593501123,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123448/job/150593501123",
+      "artifactId": 16612104359,
+      "artifactName": "linux-arm64-package-proof",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123448/artifacts/16612104359",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16612104359",
+      "artifactSizeBytes": 3807870,
+      "artifactDigest": "sha256:44a1e37a82bf62a85e9a8c320577e816bea7b1417206d9b4ba79507678f96d7a",
+      "createdAt": "2026-12-12T10:42:13Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-linux-arm64-release.tgz",
+      "archiveFile": "seshat-linux-arm64-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1194912,
+      "archiveSha256": "a1b1b7dc48a28050adac661b91e81185a72ecac5c14aad3522fbf9bacb920882",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "Linux ARM64 package proof",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-arm64-package.yml@refs/pull/397/merge",
+        "job": "package",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 9446,
+          "sha256": "52d769382e9127b6fa7e53c6c75ee576442684761727fde870cf1700304a5df5",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 504,
+          "sha256": "226b10882cecbb9a9ec340f0ab66a37a6630295b9dcd85b8f35589f5c653576d",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat",
+          "bytes": 2478880,
+          "sha256": "70d0566d7a714adeae4d245547bfc535e6adccccc5ee4d20414f22808aa7dbb1",
+          "mode": "0755"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775"
+      }
+    },
+    {
+      "id": "native-darwin-x64",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-darwin-x64",
+      "version": "0.20.3",
+      "target": "darwin-x64",
+      "targetTriple": "x86_64-apple-darwin",
+      "runId": 48962123387,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123387",
+      "jobId": 150593500840,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123387/job/150593500840",
+      "artifactId": 16616325725,
+      "artifactName": "macos-x64-package-proof",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123387/artifacts/16616325725",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16616325725",
+      "artifactSizeBytes": 3824582,
+      "artifactDigest": "sha256:81e7600af07d964e10e609eb3ef27f19ad9da6e91314cba809717b1a1018b1cd",
+      "createdAt": "2026-12-12T12:06:49Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-darwin-x64-release.tgz",
+      "archiveFile": "seshat-darwin-x64-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1198763,
+      "archiveSha256": "72e7446bac3a4bcce39de21cc89ddf842f19c643d335838fef39ee46cfb49e1c",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "macOS package proof",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/macos-package.yml@refs/pull/397/merge",
+        "job": "package",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 9386,
+          "sha256": "0dbadfe4e7ca6df9b7571a7867bc4bc7230bc4aae94281e35905c3ce78d35c4d",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 472,
+          "sha256": "87292fa7dca9a344d814fe3aff36620a576b23523d9ab3952c12eaee11f19f7b",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat",
+          "bytes": 2582824,
+          "sha256": "2116762cecd908a04ca6c84767b522c86040b7cf5fb91daadc5787f9d18bc0d5",
+          "mode": "0755"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775"
+      }
+    },
+    {
+      "id": "native-darwin-arm64",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-darwin-arm64",
+      "version": "0.20.3",
+      "target": "darwin-arm64",
+      "targetTriple": "aarch64-apple-darwin",
+      "runId": 48962123387,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123387",
+      "jobId": 150593501245,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123387/job/150593501245",
+      "artifactId": 16612818865,
+      "artifactName": "macos-arm64-package-proof",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123387/artifacts/16612818865",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16612818865",
+      "artifactSizeBytes": 3871397,
+      "artifactDigest": "sha256:8e0276c571418da0e607550e954c28f1c28e99d79270d314ecbc68b8fbd62261",
+      "createdAt": "2026-12-12T11:05:34Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-darwin-arm64-release.tgz",
+      "archiveFile": "seshat-darwin-arm64-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1164105,
+      "archiveSha256": "8c7a41d2bef9df44afa0dd822ac8eb6849d9f19cdadc36aacdf33d0285edf8ee",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "macOS package proof",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/macos-package.yml@refs/pull/397/merge",
+        "job": "package",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 9390,
+          "sha256": "36c04b76a6bf4cbe4cd1106a017dee3847dcfeb808ff5d763529c02f88273111",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 478,
+          "sha256": "b1c41169d95f6ef8d7bb267091667535419311bd995f4fca9dfc0ba8ae637276",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat",
+          "bytes": 2478784,
+          "sha256": "925c63fc413ca87512129c55425967bfeda4fe4a78b0854e74567c49bf7752ad",
+          "mode": "0755"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775"
+      }
+    },
+    {
+      "id": "native-win32-x64",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-win32-x64",
+      "version": "0.20.3",
+      "target": "win32-x64",
+      "targetTriple": "x86_64-pc-windows-msvc",
+      "runId": 48962123388,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123388",
+      "jobId": 150593501344,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123388/job/150593501344",
+      "artifactId": 16613581889,
+      "artifactName": "windows-x64-package-proof",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123388/artifacts/16613581889",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16613581889",
+      "artifactSizeBytes": 5119488,
+      "artifactDigest": "sha256:c1489cc3b92f0f03c07f15957581e9079b4e7cd2d6abae1fd210cff3c34bdcbb",
+      "createdAt": "2026-12-12T11:06:03Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-win32-x64-release.tgz",
+      "archiveFile": "seshat-win32-x64-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1232479,
+      "archiveSha256": "ea8641933c89ba1a2bcb082826b11ae03f6a750c7a8aafc54902c83885ca7618",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "Windows x64 package proof",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/windows-package.yml@refs/pull/397/merge",
+        "job": "package",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 10281,
+          "sha256": "d2431d7263176e6e8391cc7f5375bc028dfacdbc5789f9e3e07a0a50d4699e74",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 473,
+          "sha256": "262acb6873849c33b353df3120b437526121231326ea86a9afa235666b2709c3",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat.exe",
+          "bytes": 2932224,
+          "sha256": "fa1d9677558ecbedfa2493f4790189407e8b213302b08c8aaa160733081e5318",
+          "mode": "0644"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775"
+      }
+    },
+    {
+      "id": "native-linux-x64-musl",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-linux-x64-musl",
+      "version": "0.20.3",
+      "target": "linux-x64-musl",
+      "targetTriple": "x86_64-unknown-linux-musl",
+      "runId": 48962123494,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123494",
+      "jobId": 150593501424,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123494/job/150593501424",
+      "artifactId": 16612632903,
+      "artifactName": "alpine-prerequisites-x64",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123494/artifacts/16612632903",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16612632903",
+      "artifactSizeBytes": 6312436,
+      "artifactDigest": "sha256:ba5677ae9a53e63b461d86bc97fe6e17b305568b9bd5b8ae092ba4522abff1ab",
+      "createdAt": "2026-12-12T10:53:25Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-linux-x64-musl-release.tgz",
+      "archiveFile": "seshat-linux-x64-musl-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1323829,
+      "archiveSha256": "e0853c9faebad5bb199e6f67a98f154e1c6ca901f19221e557dd6af0765ba5b6",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "Alpine prerequisites",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/alpine-prerequisites.yml@refs/pull/397/merge",
+        "job": "native",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 14517,
+          "sha256": "710c64c8553edb4a687a95d5f9d1438c1bfb233b0cd535b5b4ad73a37c120f6a",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 507,
+          "sha256": "f427bf2bc0f1a8da9913686e422bc0c59dfab2abc3777dd83972954f3ab4da22",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat",
+          "bytes": 2859768,
+          "sha256": "1b30e703d5134c82342ef499dec02ee0473e2dd23e349a2fcec4d3da6f0c83b6",
+          "mode": "0755"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2103056,
+          "sha256": "373c8856fe0eae13376534724d43b9743d1a45b51c0aa5f14b4ba4498a7cad7a",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "linkage": {
+          "kind": "static-musl",
+          "elf": {
+            "interpreter": null,
+            "needed": []
+          },
+          "muslVersion": "1.2.5",
+          "notices": {
+            "assets": [
+              {
+                "path": "musl-COPYRIGHT",
+                "bytes": 6204,
+                "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+              },
+              {
+                "path": "musl-notices/src/math/cbrt.c.txt",
+                "bytes": 467,
+                "sha256": "55710724ca76db36b4f757772736b326e7a958a6d33ce61086fa06427464d334"
+              },
+              {
+                "path": "musl-notices/src/math/exp.c.txt",
+                "bytes": 111,
+                "sha256": "7e52a70e5de1143e4fdb710116f76b27eced3e41be7ab70310138928a3b34e5e"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.c.txt",
+                "bytes": 119,
+                "sha256": "f6b5b71ae6dc49255b8982a8de10bb97d66035b0b6ad91843da71fcde64cf45f"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log.c.txt",
+                "bytes": 114,
+                "sha256": "7d44f8a20ce2b9ab074ce883201b78815c98e669108b1dbdf3a699098444c326"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.c.txt",
+                "bytes": 94,
+                "sha256": "d22e34751c18a13e5cb7e974c1b94c2cc89caad9d2b4f2ef1c85994d32292805"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log2.c.txt",
+                "bytes": 115,
+                "sha256": "c359dfaf15768892478461e9cb40da11d380123e47c50f29b3ede8207c04486d"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.c.txt",
+                "bytes": 95,
+                "sha256": "74ae9464d17802e1e8394431844a842eb25efad729748a359a518d26685beedf"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/stdlib/qsort.c.txt",
+                "bytes": 1190,
+                "sha256": "f68450975471015bd117322b899bbf0b731dc3b98a93e7dda96627c09d9a36f3"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memcpy.S.txt",
+                "bytes": 111,
+                "sha256": "6eca170c32acaced38b3e559fda9908b2f16717fc7b4cde36ced5fb407f4f114"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memset.S.txt",
+                "bytes": 127,
+                "sha256": "b538ed96d0c4574442e0e3d9be99ca108335ab88db8ef8ca96a08bc9e8d74fa8"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__set_thread_area.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__unmapself.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "libunwind-LICENSE.TXT",
+                "bytes": 16706,
+                "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+              },
+              {
+                "path": "compiler-rt-LICENSE.TXT",
+                "bytes": 16708,
+                "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+              },
+              {
+                "path": "compiler-rt-CREDITS.TXT",
+                "bytes": 1049,
+                "sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+              },
+              {
+                "path": "libunwind-dwarf2-notice.txt",
+                "bytes": 554,
+                "sha256": "8b928e7573033c97fb66cf2496bdfe1e55fea2e1febb863abcd6410b7480dc16"
+              }
+            ],
+            "provenanceSha256": "ac22c21c0f16c0451e6d99e505a892e3a87da0d7e03a32eab6c728523d481251"
+          },
+          "runtimeInputs": [
+            {
+              "path": "self-contained/crtbeginS.o",
+              "bytes": 3536,
+              "sha256": "297960e338581a38bbfcbee45169a847bcdc5527ccaf68abe95b72b3b0856bed"
+            },
+            {
+              "path": "self-contained/crtendS.o",
+              "bytes": 1048,
+              "sha256": "0d11009c048ae289cdf184d726b767debc2972321e143838d28d7b6802b69c7c"
+            },
+            {
+              "path": "self-contained/crti.o",
+              "bytes": 2656,
+              "sha256": "5343749d306ea3578a4ae5c796be362100273f3314cec283be621bbe4a8ec720"
+            },
+            {
+              "path": "self-contained/crtn.o",
+              "bytes": 2600,
+              "sha256": "794abd4b28db5de5f993b1445460d90fa3191cc9556a8b8881d5d34a5e8dfa87"
+            },
+            {
+              "path": "self-contained/libc.a",
+              "bytes": 6406314,
+              "sha256": "e699c64b0c6b427d89ad5bf767bf78beb30c19930c5dedff635951636e8f9f70"
+            },
+            {
+              "path": "self-contained/libunwind.a",
+              "bytes": 201418,
+              "sha256": "eb16569e611a5d6cdda2e7604fd6402a3ad810817dd8d63ed50baa2ce8070aaa"
+            },
+            {
+              "path": "self-contained/rcrt1.o",
+              "bytes": 5224,
+              "sha256": "7998a49f23b463b1bf59aecd8fde59df5d0f0bf819d1272d92c6f00ae81fc429"
+            }
+          ],
+          "mapSha256": "f1401ea633fc7bfabe8d33c69c0af5822e408d32d6604375f3a9581e9ffc47ce"
+        }
+      }
+    },
+    {
+      "id": "native-linux-arm64-musl",
+      "role": "native-release",
+      "canonical": true,
+      "package": "@binary-balance/seshat-linux-arm64-musl",
+      "version": "0.20.3",
+      "target": "linux-arm64-musl",
+      "targetTriple": "aarch64-unknown-linux-musl",
+      "runId": 48962123494,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123494",
+      "jobId": 150593501143,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123494/job/150593501143",
+      "artifactId": 16612891865,
+      "artifactName": "alpine-prerequisites-arm64",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123494/artifacts/16612891865",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16612891865",
+      "artifactSizeBytes": 5954371,
+      "artifactDigest": "sha256:a42fcaa528a74731e7259fd93973a43f275663696e3cf79c23a4c73371ede490",
+      "createdAt": "2026-12-12T10:49:34Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-linux-arm64-musl-release.tgz",
+      "archiveFile": "seshat-linux-arm64-musl-release.tgz",
+      "archiveClass": "native-release",
+      "archiveBytes": 1247414,
+      "archiveSha256": "7e01bfc3a4f6330bafd238df66bfbccfa3850a5b6e0345ad501a4302b9a32514",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "Alpine prerequisites",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/alpine-prerequisites.yml@refs/pull/397/merge",
+        "job": "native",
+        "buildRecord": {
+          "path": "package/BUILD.json",
+          "bytes": 14519,
+          "sha256": "1776bffeab844af54dc22f25aee613f54362ed5c4764492dfd42d4767d5b33ee",
+          "mode": "0644"
+        },
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 513,
+          "sha256": "a9143de66006849116f447c82371c1a2aaf93ba84863a5c9faf8994deadfd6fb",
+          "mode": "0644"
+        },
+        "binary": {
+          "path": "package/bin/seshat",
+          "bytes": 2560216,
+          "sha256": "bdc685aee67cf65565463c1d55b01119e054406e53429be30ca65d851781ee0b",
+          "mode": "0755"
+        },
+        "notice": {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2103056,
+          "sha256": "373c8856fe0eae13376534724d43b9743d1a45b51c0aa5f14b4ba4498a7cad7a",
+          "mode": "0644"
+        },
+        "dependencyInventory": {
+          "count": 65,
+          "sha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679"
+        },
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "linkage": {
+          "kind": "static-musl",
+          "elf": {
+            "interpreter": null,
+            "needed": []
+          },
+          "muslVersion": "1.2.5",
+          "notices": {
+            "assets": [
+              {
+                "path": "musl-COPYRIGHT",
+                "bytes": 6204,
+                "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+              },
+              {
+                "path": "musl-notices/src/math/cbrt.c.txt",
+                "bytes": 467,
+                "sha256": "55710724ca76db36b4f757772736b326e7a958a6d33ce61086fa06427464d334"
+              },
+              {
+                "path": "musl-notices/src/math/exp.c.txt",
+                "bytes": 111,
+                "sha256": "7e52a70e5de1143e4fdb710116f76b27eced3e41be7ab70310138928a3b34e5e"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.c.txt",
+                "bytes": 119,
+                "sha256": "f6b5b71ae6dc49255b8982a8de10bb97d66035b0b6ad91843da71fcde64cf45f"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log.c.txt",
+                "bytes": 114,
+                "sha256": "7d44f8a20ce2b9ab074ce883201b78815c98e669108b1dbdf3a699098444c326"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.c.txt",
+                "bytes": 94,
+                "sha256": "d22e34751c18a13e5cb7e974c1b94c2cc89caad9d2b4f2ef1c85994d32292805"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log2.c.txt",
+                "bytes": 115,
+                "sha256": "c359dfaf15768892478461e9cb40da11d380123e47c50f29b3ede8207c04486d"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.c.txt",
+                "bytes": 95,
+                "sha256": "74ae9464d17802e1e8394431844a842eb25efad729748a359a518d26685beedf"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/stdlib/qsort.c.txt",
+                "bytes": 1190,
+                "sha256": "f68450975471015bd117322b899bbf0b731dc3b98a93e7dda96627c09d9a36f3"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memcpy.S.txt",
+                "bytes": 111,
+                "sha256": "6eca170c32acaced38b3e559fda9908b2f16717fc7b4cde36ced5fb407f4f114"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memset.S.txt",
+                "bytes": 127,
+                "sha256": "b538ed96d0c4574442e0e3d9be99ca108335ab88db8ef8ca96a08bc9e8d74fa8"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__set_thread_area.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__unmapself.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "libunwind-LICENSE.TXT",
+                "bytes": 16706,
+                "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+              },
+              {
+                "path": "compiler-rt-LICENSE.TXT",
+                "bytes": 16708,
+                "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+              },
+              {
+                "path": "compiler-rt-CREDITS.TXT",
+                "bytes": 1049,
+                "sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+              },
+              {
+                "path": "libunwind-dwarf2-notice.txt",
+                "bytes": 554,
+                "sha256": "8b928e7573033c97fb66cf2496bdfe1e55fea2e1febb863abcd6410b7480dc16"
+              }
+            ],
+            "provenanceSha256": "ac22c21c0f16c0451e6d99e505a892e3a87da0d7e03a32eab6c728523d481251"
+          },
+          "runtimeInputs": [
+            {
+              "path": "self-contained/crt1.o",
+              "bytes": 4000,
+              "sha256": "2c8595cff75b182ad59c0278d5f81bed2cf1e51b5bf9324db52142c89dd6479f"
+            },
+            {
+              "path": "self-contained/crtbegin.o",
+              "bytes": 4056,
+              "sha256": "522c4ac7628b80df407f1873be18b6b9b398db5be7f9f5586835cdfd189f6a9e"
+            },
+            {
+              "path": "self-contained/crtend.o",
+              "bytes": 1088,
+              "sha256": "9fd9518f8a0ba537a77c5d5c638ec30efa388a9458c21ad84f5607c535547adb"
+            },
+            {
+              "path": "self-contained/crti.o",
+              "bytes": 2712,
+              "sha256": "b49a67e2e36eed4836023fc26ff9da617e2020a2317aadfeb7971e4cbe612bf7"
+            },
+            {
+              "path": "self-contained/crtn.o",
+              "bytes": 2656,
+              "sha256": "b2f52a98df83f38814f34f7477aeb629d5e1fb1c1379ef2739cad91ab9ab8734"
+            },
+            {
+              "path": "self-contained/libc.a",
+              "bytes": 6455370,
+              "sha256": "b03473b6f1efb72f700f561b4407a88885b37e0edb5cdb2a64de0df5499e813f"
+            },
+            {
+              "path": "self-contained/libunwind.a",
+              "bytes": 196542,
+              "sha256": "06977ce3e033cf2c06fcbac9b25b7c9213c7b4aa09f2a4d4b4427fb809b9f203"
+            }
+          ],
+          "mapSha256": "03549fb7aa0e97b3b2443ee945d617d14cfaff14ee77d74ccaa78b59f3a07880"
+        }
+      }
+    },
+    {
+      "id": "entry-unix-canonical",
+      "role": "entry",
+      "canonical": true,
+      "package": "@binary-balance/seshat",
+      "version": "0.20.3",
+      "target": "universal",
+      "targetTriple": null,
+      "runId": 48962123466,
+      "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123466",
+      "jobId": 150593501416,
+      "jobUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123466/job/150593501416",
+      "artifactId": 16613818169,
+      "artifactName": "linux-x64-package-proof",
+      "artifactUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123466/artifacts/16613818169",
+      "artifactApiUrl": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/16613818169",
+      "artifactSizeBytes": 4107715,
+      "artifactDigest": "sha256:4353002052fd5c4ca84b9d046c8aaeda8f6a0d15260b1272ce1f00223ff7d104",
+      "createdAt": "2026-12-12T11:29:50Z",
+      "expiresAt": "2027-03-12T10:15:24Z",
+      "expired": false,
+      "archivePath": "seshat-entry.tgz",
+      "archiveFile": "seshat-entry.tgz",
+      "archiveClass": "canonical-entry",
+      "archiveBytes": 6952,
+      "archiveSha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+      "buildProvenance": {
+        "sourceCommit": "4fabb0bdbcb6cd962db7952c54c51f538dfbd0bc",
+        "sourceRef": "refs/pull/397/merge",
+        "workflow": "Linux x64 package proof",
+        "workflowRef": "Binary-Balance/seshat/.github/workflows/linux-x64-package.yml@refs/pull/397/merge",
+        "job": "package",
+        "packageManifest": {
+          "path": "package/package.json",
+          "bytes": 870,
+          "sha256": "24dd36f2a0da07397a1da674faf908dfa3a44b172c0a8a93ea3ad121f3984bc6",
+          "mode": "0644"
+        },
+        "launcher": {
+          "path": "package/bin/seshat.mjs",
+          "bytes": 6197,
+          "sha256": "b6e6f5545362990278794679e57718c52dcf0ca9b258691540d49f4d5bf00df8",
+          "mode": "0755"
+        },
+        "readme": {
+          "path": "package/README.md",
+          "bytes": 9621,
+          "sha256": "90582406983b88d13de9cc2b3c7ddc1d245b84a2e989091c72a7c0a298725436",
+          "mode": "0644"
+        },
+        "license": {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        }
+      }
+    }
+  ],
+  "entry": {
+    "archive": {
+      "file": "seshat-entry.tgz",
+      "canonicalSourceTarget": "linux-x64",
+      "bytes": 6952,
+      "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1"
+    },
+    "members": [
+      {
+        "path": "package/bin/seshat.mjs",
+        "bytes": 6197,
+        "sha256": "b6e6f5545362990278794679e57718c52dcf0ca9b258691540d49f4d5bf00df8",
+        "mode": "0755"
+      },
+      {
+        "path": "package/LICENSE",
+        "bytes": 1074,
+        "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+        "mode": "0644"
+      },
+      {
+        "path": "package/package.json",
+        "bytes": 870,
+        "sha256": "24dd36f2a0da07397a1da674faf908dfa3a44b172c0a8a93ea3ad121f3984bc6",
+        "mode": "0644"
+      },
+      {
+        "path": "package/README.md",
+        "bytes": 9621,
+        "sha256": "90582406983b88d13de9cc2b3c7ddc1d245b84a2e989091c72a7c0a298725436",
+        "mode": "0644"
+      }
+    ],
+    "packageMetadata": {
+      "name": "@binary-balance/seshat",
+      "version": "0.20.3",
+      "description": "A native CLI for TypeScript and TSX complexity analysis and mutation testing.",
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Binary-Balance/seshat.git"
+      },
+      "type": "module",
+      "engines": {
+        "node": ">=24.20.0 <25"
+      },
+      "bin": {
+        "seshat": "bin/seshat.mjs"
+      },
+      "files": [
+        "bin/seshat.mjs",
+        "README.md",
+        "LICENSE"
+      ],
+      "optionalDependencies": {
+        "@binary-balance/seshat-linux-x64-musl": "0.20.3",
+        "@binary-balance/seshat-linux-arm64-musl": "0.20.3",
+        "@binary-balance/seshat-linux-x64": "0.20.3",
+        "@binary-balance/seshat-linux-arm64": "0.20.3",
+        "@binary-balance/seshat-darwin-x64": "0.20.3",
+        "@binary-balance/seshat-darwin-arm64": "0.20.3",
+        "@binary-balance/seshat-win32-x64": "0.20.3"
+      }
+    },
+    "hostVariants": [
+      {
+        "host": "linux-x64",
+        "runId": 48962123466,
+        "artifactName": "linux-x64-package-proof",
+        "bytes": 6952,
+        "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+        "launcherMode": "0755"
+      },
+      {
+        "host": "linux-arm64",
+        "runId": 48962123448,
+        "artifactName": "linux-arm64-package-proof",
+        "bytes": 6952,
+        "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+        "launcherMode": "0755"
+      },
+      {
+        "host": "darwin-x64",
+        "runId": 48962123387,
+        "artifactName": "macos-x64-package-proof",
+        "bytes": 6952,
+        "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+        "launcherMode": "0755"
+      },
+      {
+        "host": "darwin-arm64",
+        "runId": 48962123387,
+        "artifactName": "macos-arm64-package-proof",
+        "bytes": 6952,
+        "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+        "launcherMode": "0755"
+      },
+      {
+        "host": "win32-x64",
+        "runId": 48962123388,
+        "artifactName": "windows-x64-package-proof",
+        "bytes": 6954,
+        "sha256": "9c81072c7839f5e579b4c5bb6a417916179b71767e047d2f8ffb4e8dbef2f770",
+        "launcherMode": "0755"
+      },
+      {
+        "host": "linux-x64-musl",
+        "runId": 48962123494,
+        "artifactName": "alpine-prerequisites-x64",
+        "bytes": 6952,
+        "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+        "launcherMode": "0755"
+      },
+      {
+        "host": "linux-arm64-musl",
+        "runId": 48962123494,
+        "artifactName": "alpine-prerequisites-arm64",
+        "bytes": 6952,
+        "sha256": "e5c894882836b1ca893c6d7a8d73854af10866656061c4d0a48de8170a300fb1",
+        "launcherMode": "0755"
+      }
+    ]
+  },
+  "targets": [
+    {
+      "target": "linux-x64",
+      "package": "@binary-balance/seshat-linux-x64",
+      "version": "0.20.3",
+      "targetTriple": "x86_64-unknown-linux-gnu",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-linux-x64",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for linux-x64",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "libc": [
+          "glibc"
+        ],
+        "files": [
+          "bin/seshat",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-linux-x64-release.tgz",
+        "bytes": 1267819,
+        "sha256": "39d8e53568175afc7ffbc5cbae13b48f4df5b84c201c15c13f62db7df056dd57"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat",
+          "bytes": 2788992,
+          "sha256": "1a84274ef2089b1559ec48932baa85a005bc976986c347b26ecef20768a7d9b7",
+          "mode": "0755"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 9971,
+          "sha256": "7d592f482f84465ced3f7f50391c816645d156f50cef68f344f50686ffd01981",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 498,
+          "sha256": "bc50df0cf19afc2bde479564ea0728014cc062dbe027acb9cdfe32128d271aab",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 144,
+          "sha256": "209e4fd0564a09c6cbb0c67a93d32f72cd1e5c87a8129a05dc579b21861f96ed",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [
+          "libgcc_s.so.1",
+          "libpthread.so.0",
+          "libm.so.6",
+          "libdl.so.2",
+          "libc.so.6",
+          "ld-linux-x86-64.so.2"
+        ]
+      },
+      "proof": {
+        "kind": "seshat-linux-x64-package-proof",
+        "runner": "ubuntu-22.04",
+        "node": "24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/linux-x64/summary.json",
+        "summarySha256": "7f65baadb93de6dd6a83fc3ea9b772082c153bd95ea2cf70bd5e92e9770ba62c"
+      }
+    },
+    {
+      "target": "linux-arm64",
+      "package": "@binary-balance/seshat-linux-arm64",
+      "version": "0.20.3",
+      "targetTriple": "aarch64-unknown-linux-gnu",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-linux-arm64",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for linux-arm64",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "libc": [
+          "glibc"
+        ],
+        "files": [
+          "bin/seshat",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-linux-arm64-release.tgz",
+        "bytes": 1194912,
+        "sha256": "a1b1b7dc48a28050adac661b91e81185a72ecac5c14aad3522fbf9bacb920882"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat",
+          "bytes": 2478880,
+          "sha256": "70d0566d7a714adeae4d245547bfc535e6adccccc5ee4d20414f22808aa7dbb1",
+          "mode": "0755"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 9446,
+          "sha256": "52d769382e9127b6fa7e53c6c75ee576442684761727fde870cf1700304a5df5",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 504,
+          "sha256": "226b10882cecbb9a9ec340f0ab66a37a6630295b9dcd85b8f35589f5c653576d",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 146,
+          "sha256": "cd3609cef8f447be21219d27fc540694cf4d27583baae56e5ce9bfe6e9c28af8",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [
+          "libgcc_s.so.1",
+          "libm.so.6",
+          "libc.so.6"
+        ]
+      },
+      "proof": {
+        "kind": "seshat-linux-arm64-package-proof",
+        "runner": "ubuntu-22.04-arm",
+        "node": "24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/linux-arm64/summary.json",
+        "summarySha256": "c43b6e909ed6b8bbd9b2ca5514ecf348a52af0bcb0b3b496aef407ec2422f1c4"
+      }
+    },
+    {
+      "target": "darwin-x64",
+      "package": "@binary-balance/seshat-darwin-x64",
+      "version": "0.20.3",
+      "targetTriple": "x86_64-apple-darwin",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-darwin-x64",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for darwin-x64",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "darwin"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "files": [
+          "bin/seshat",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-darwin-x64-release.tgz",
+        "bytes": 1198763,
+        "sha256": "72e7446bac3a4bcce39de21cc89ddf842f19c643d335838fef39ee46cfb49e1c"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat",
+          "bytes": 2582824,
+          "sha256": "2116762cecd908a04ca6c84767b522c86040b7cf5fb91daadc5787f9d18bc0d5",
+          "mode": "0755"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 9386,
+          "sha256": "0dbadfe4e7ca6df9b7571a7867bc4bc7230bc4aae94281e35905c3ce78d35c4d",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 472,
+          "sha256": "87292fa7dca9a344d814fe3aff36620a576b23523d9ab3952c12eaee11f19f7b",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 145,
+          "sha256": "aaad95b6b8374aa9b330b2f5d165bc1909719d4df04961fa1dc5cc5f91dd15d8",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [
+          "/usr/lib/libiconv.2.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "proof": {
+        "kind": "seshat-macos-x64-package-proof",
+        "runner": "macos-15-intel",
+        "node": "24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/darwin-x64/summary.json",
+        "summarySha256": "03cca1899f35167f151d4b64f42dd17e19a985d9f708aa9d87d7e7fab15f869b"
+      }
+    },
+    {
+      "target": "darwin-arm64",
+      "package": "@binary-balance/seshat-darwin-arm64",
+      "version": "0.20.3",
+      "targetTriple": "aarch64-apple-darwin",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-darwin-arm64",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for darwin-arm64",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "darwin"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "files": [
+          "bin/seshat",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-darwin-arm64-release.tgz",
+        "bytes": 1164105,
+        "sha256": "8c7a41d2bef9df44afa0dd822ac8eb6849d9f19cdadc36aacdf33d0285edf8ee"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat",
+          "bytes": 2478784,
+          "sha256": "925c63fc413ca87512129c55425967bfeda4fe4a78b0854e74567c49bf7752ad",
+          "mode": "0755"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 9390,
+          "sha256": "36c04b76a6bf4cbe4cd1106a017dee3847dcfeb808ff5d763529c02f88273111",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 478,
+          "sha256": "b1c41169d95f6ef8d7bb267091667535419311bd995f4fca9dfc0ba8ae637276",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 147,
+          "sha256": "b88e82affa32d7107dcbafc759ea56b307fe2183793781e25c8ff63f6f61e0e0",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [
+          "/usr/lib/libiconv.2.dylib",
+          "/usr/lib/libSystem.B.dylib"
+        ]
+      },
+      "proof": {
+        "kind": "seshat-macos-arm64-package-proof",
+        "runner": "macos-15",
+        "node": "24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/darwin-arm64/summary.json",
+        "summarySha256": "0d4c1350fdf421ca2a49aa57161c9c81de4ed59ce48f0bfcee45688c356eb5e2"
+      }
+    },
+    {
+      "target": "win32-x64",
+      "package": "@binary-balance/seshat-win32-x64",
+      "version": "0.20.3",
+      "targetTriple": "x86_64-pc-windows-msvc",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-win32-x64",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for win32-x64",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "win32"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "files": [
+          "bin/seshat.exe",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-win32-x64-release.tgz",
+        "bytes": 1232479,
+        "sha256": "ea8641933c89ba1a2bcb082826b11ae03f6a750c7a8aafc54902c83885ca7618"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat.exe",
+          "bytes": 2932224,
+          "sha256": "fa1d9677558ecbedfa2493f4790189407e8b213302b08c8aaa160733081e5318",
+          "mode": "0644"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 10281,
+          "sha256": "d2431d7263176e6e8391cc7f5375bc028dfacdbc5789f9e3e07a0a50d4699e74",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 473,
+          "sha256": "262acb6873849c33b353df3120b437526121231326ea86a9afa235666b2709c3",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 144,
+          "sha256": "de83b9d3175643138b5cb0e73e7832d2d8696d93706646745696c7196feb773b",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [
+          "KERNEL32.dll",
+          "api-ms-win-core-synch-l1-2-0.dll",
+          "bcryptprimitives.dll",
+          "kernel32.dll",
+          "ntdll.dll"
+        ]
+      },
+      "proof": {
+        "kind": "seshat-windows-x64-package-proof",
+        "runner": "windows-2022",
+        "node": "24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/win32-x64/summary.json",
+        "summarySha256": "0cd1b830d61074a3534be3f598b1819814e7c98518a8420dd722743c3356f0c6"
+      }
+    },
+    {
+      "target": "linux-x64-musl",
+      "package": "@binary-balance/seshat-linux-x64-musl",
+      "version": "0.20.3",
+      "targetTriple": "x86_64-unknown-linux-musl",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-linux-x64-musl",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for linux-x64-musl",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "x64"
+        ],
+        "libc": [
+          "musl"
+        ],
+        "files": [
+          "bin/seshat",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-linux-x64-musl-release.tgz",
+        "bytes": 1323829,
+        "sha256": "e0853c9faebad5bb199e6f67a98f154e1c6ca901f19221e557dd6af0765ba5b6"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat",
+          "bytes": 2859768,
+          "sha256": "1b30e703d5134c82342ef499dec02ee0473e2dd23e349a2fcec4d3da6f0c83b6",
+          "mode": "0755"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 14517,
+          "sha256": "710c64c8553edb4a687a95d5f9d1438c1bfb233b0cd535b5b4ad73a37c120f6a",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 507,
+          "sha256": "f427bf2bc0f1a8da9913686e422bc0c59dfab2abc3777dd83972954f3ab4da22",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 149,
+          "sha256": "dbfb80846c7d3126c44267964555604a9db43acce6d322491b915a97c72d578f",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2103056,
+          "sha256": "373c8856fe0eae13376534724d43b9743d1a45b51c0aa5f14b4ba4498a7cad7a",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [],
+        "linkage": {
+          "kind": "static-musl",
+          "elf": {
+            "interpreter": null,
+            "needed": []
+          },
+          "muslVersion": "1.2.5",
+          "notices": {
+            "assets": [
+              {
+                "path": "musl-COPYRIGHT",
+                "bytes": 6204,
+                "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+              },
+              {
+                "path": "musl-notices/src/math/cbrt.c.txt",
+                "bytes": 467,
+                "sha256": "55710724ca76db36b4f757772736b326e7a958a6d33ce61086fa06427464d334"
+              },
+              {
+                "path": "musl-notices/src/math/exp.c.txt",
+                "bytes": 111,
+                "sha256": "7e52a70e5de1143e4fdb710116f76b27eced3e41be7ab70310138928a3b34e5e"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.c.txt",
+                "bytes": 119,
+                "sha256": "f6b5b71ae6dc49255b8982a8de10bb97d66035b0b6ad91843da71fcde64cf45f"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log.c.txt",
+                "bytes": 114,
+                "sha256": "7d44f8a20ce2b9ab074ce883201b78815c98e669108b1dbdf3a699098444c326"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.c.txt",
+                "bytes": 94,
+                "sha256": "d22e34751c18a13e5cb7e974c1b94c2cc89caad9d2b4f2ef1c85994d32292805"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log2.c.txt",
+                "bytes": 115,
+                "sha256": "c359dfaf15768892478461e9cb40da11d380123e47c50f29b3ede8207c04486d"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.c.txt",
+                "bytes": 95,
+                "sha256": "74ae9464d17802e1e8394431844a842eb25efad729748a359a518d26685beedf"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/stdlib/qsort.c.txt",
+                "bytes": 1190,
+                "sha256": "f68450975471015bd117322b899bbf0b731dc3b98a93e7dda96627c09d9a36f3"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memcpy.S.txt",
+                "bytes": 111,
+                "sha256": "6eca170c32acaced38b3e559fda9908b2f16717fc7b4cde36ced5fb407f4f114"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memset.S.txt",
+                "bytes": 127,
+                "sha256": "b538ed96d0c4574442e0e3d9be99ca108335ab88db8ef8ca96a08bc9e8d74fa8"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__set_thread_area.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__unmapself.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "libunwind-LICENSE.TXT",
+                "bytes": 16706,
+                "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+              },
+              {
+                "path": "compiler-rt-LICENSE.TXT",
+                "bytes": 16708,
+                "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+              },
+              {
+                "path": "compiler-rt-CREDITS.TXT",
+                "bytes": 1049,
+                "sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+              },
+              {
+                "path": "libunwind-dwarf2-notice.txt",
+                "bytes": 554,
+                "sha256": "8b928e7573033c97fb66cf2496bdfe1e55fea2e1febb863abcd6410b7480dc16"
+              }
+            ],
+            "provenanceSha256": "ac22c21c0f16c0451e6d99e505a892e3a87da0d7e03a32eab6c728523d481251"
+          },
+          "runtimeInputs": [
+            {
+              "path": "self-contained/crtbeginS.o",
+              "bytes": 3536,
+              "sha256": "297960e338581a38bbfcbee45169a847bcdc5527ccaf68abe95b72b3b0856bed"
+            },
+            {
+              "path": "self-contained/crtendS.o",
+              "bytes": 1048,
+              "sha256": "0d11009c048ae289cdf184d726b767debc2972321e143838d28d7b6802b69c7c"
+            },
+            {
+              "path": "self-contained/crti.o",
+              "bytes": 2656,
+              "sha256": "5343749d306ea3578a4ae5c796be362100273f3314cec283be621bbe4a8ec720"
+            },
+            {
+              "path": "self-contained/crtn.o",
+              "bytes": 2600,
+              "sha256": "794abd4b28db5de5f993b1445460d90fa3191cc9556a8b8881d5d34a5e8dfa87"
+            },
+            {
+              "path": "self-contained/libc.a",
+              "bytes": 6406314,
+              "sha256": "e699c64b0c6b427d89ad5bf767bf78beb30c19930c5dedff635951636e8f9f70"
+            },
+            {
+              "path": "self-contained/libunwind.a",
+              "bytes": 201418,
+              "sha256": "eb16569e611a5d6cdda2e7604fd6402a3ad810817dd8d63ed50baa2ce8070aaa"
+            },
+            {
+              "path": "self-contained/rcrt1.o",
+              "bytes": 5224,
+              "sha256": "7998a49f23b463b1bf59aecd8fde59df5d0f0bf819d1272d92c6f00ae81fc429"
+            }
+          ],
+          "mapSha256": "f1401ea633fc7bfabe8d33c69c0af5822e408d32d6604375f3a9581e9ffc47ce"
+        }
+      },
+      "proof": {
+        "kind": "seshat-linux-x64-musl-package-proof",
+        "runner": null,
+        "node": "v24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/linux-x64-musl/summary.json",
+        "summarySha256": "0ab5f80f20a34c1b031e1ec2ef8fb75dc6153d7c5706d2ee5ec781f3cb9090fc"
+      }
+    },
+    {
+      "target": "linux-arm64-musl",
+      "package": "@binary-balance/seshat-linux-arm64-musl",
+      "version": "0.20.3",
+      "targetTriple": "aarch64-unknown-linux-musl",
+      "packageMetadata": {
+        "name": "@binary-balance/seshat-linux-arm64-musl",
+        "version": "0.20.3",
+        "description": "Native Seshat payload for linux-arm64-musl",
+        "license": "MIT",
+        "repository": {
+          "type": "git",
+          "url": "git+https://github.com/Binary-Balance/seshat.git"
+        },
+        "engines": {
+          "node": ">=24.20.0 <25"
+        },
+        "os": [
+          "linux"
+        ],
+        "cpu": [
+          "arm64"
+        ],
+        "libc": [
+          "musl"
+        ],
+        "files": [
+          "bin/seshat",
+          "README.md",
+          "LICENSE",
+          "BUILD.json",
+          "THIRD_PARTY_NOTICES.txt"
+        ]
+      },
+      "archive": {
+        "file": "seshat-linux-arm64-musl-release.tgz",
+        "bytes": 1247414,
+        "sha256": "7e01bfc3a4f6330bafd238df66bfbccfa3850a5b6e0345ad501a4302b9a32514"
+      },
+      "members": [
+        {
+          "path": "package/bin/seshat",
+          "bytes": 2560216,
+          "sha256": "bdc685aee67cf65565463c1d55b01119e054406e53429be30ca65d851781ee0b",
+          "mode": "0755"
+        },
+        {
+          "path": "package/BUILD.json",
+          "bytes": 14519,
+          "sha256": "1776bffeab844af54dc22f25aee613f54362ed5c4764492dfd42d4767d5b33ee",
+          "mode": "0644"
+        },
+        {
+          "path": "package/LICENSE",
+          "bytes": 1074,
+          "sha256": "d2895ef18f0ba19d7c3e0b8c08a087554bddfb2f3cacb22343b412f3b32cbd91",
+          "mode": "0644"
+        },
+        {
+          "path": "package/package.json",
+          "bytes": 513,
+          "sha256": "a9143de66006849116f447c82371c1a2aaf93ba84863a5c9faf8994deadfd6fb",
+          "mode": "0644"
+        },
+        {
+          "path": "package/README.md",
+          "bytes": 151,
+          "sha256": "d500afe7a1448e6e1fecd1102f20fdd4f7dae26a28d1fdff756b4d019da35d14",
+          "mode": "0644"
+        },
+        {
+          "path": "package/THIRD_PARTY_NOTICES.txt",
+          "bytes": 2103056,
+          "sha256": "373c8856fe0eae13376534724d43b9743d1a45b51c0aa5f14b4ba4498a7cad7a",
+          "mode": "0644"
+        }
+      ],
+      "build": {
+        "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "rustCommit": "48a229ceaefd4985c50990b14116b6d856af0985",
+        "cargoLockSha256": "bc5f6eda349cc5106891db28b0abcbe89a4d7a1545318aceed15f1cf528f1775",
+        "dependencyCount": 65,
+        "nativeLibraries": [],
+        "linkage": {
+          "kind": "static-musl",
+          "elf": {
+            "interpreter": null,
+            "needed": []
+          },
+          "muslVersion": "1.2.5",
+          "notices": {
+            "assets": [
+              {
+                "path": "musl-COPYRIGHT",
+                "bytes": 6204,
+                "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+              },
+              {
+                "path": "musl-notices/src/math/cbrt.c.txt",
+                "bytes": 467,
+                "sha256": "55710724ca76db36b4f757772736b326e7a958a6d33ce61086fa06427464d334"
+              },
+              {
+                "path": "musl-notices/src/math/exp.c.txt",
+                "bytes": 111,
+                "sha256": "7e52a70e5de1143e4fdb710116f76b27eced3e41be7ab70310138928a3b34e5e"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.c.txt",
+                "bytes": 119,
+                "sha256": "f6b5b71ae6dc49255b8982a8de10bb97d66035b0b6ad91843da71fcde64cf45f"
+              },
+              {
+                "path": "musl-notices/src/math/exp_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log.c.txt",
+                "bytes": 114,
+                "sha256": "7d44f8a20ce2b9ab074ce883201b78815c98e669108b1dbdf3a699098444c326"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.c.txt",
+                "bytes": 94,
+                "sha256": "d22e34751c18a13e5cb7e974c1b94c2cc89caad9d2b4f2ef1c85994d32292805"
+              },
+              {
+                "path": "musl-notices/src/math/log_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/math/log2.c.txt",
+                "bytes": 115,
+                "sha256": "c359dfaf15768892478461e9cb40da11d380123e47c50f29b3ede8207c04486d"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.c.txt",
+                "bytes": 95,
+                "sha256": "74ae9464d17802e1e8394431844a842eb25efad729748a359a518d26685beedf"
+              },
+              {
+                "path": "musl-notices/src/math/log2_data.h.txt",
+                "bytes": 74,
+                "sha256": "6ac2dcacfaa533da778dce54dac87709a1285f08d070d9d95790b50199f71486"
+              },
+              {
+                "path": "musl-notices/src/stdlib/qsort.c.txt",
+                "bytes": 1190,
+                "sha256": "f68450975471015bd117322b899bbf0b731dc3b98a93e7dda96627c09d9a36f3"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memcpy.S.txt",
+                "bytes": 111,
+                "sha256": "6eca170c32acaced38b3e559fda9908b2f16717fc7b4cde36ced5fb407f4f114"
+              },
+              {
+                "path": "musl-notices/src/string/aarch64/memset.S.txt",
+                "bytes": 127,
+                "sha256": "b538ed96d0c4574442e0e3d9be99ca108335ab88db8ef8ca96a08bc9e8d74fa8"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__set_thread_area.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "musl-notices/src/thread/x86_64/__unmapself.s.txt",
+                "bytes": 79,
+                "sha256": "cad216cb970cbc03411b7d25513a189a2721f067e1259347baeb94f87ba822b7"
+              },
+              {
+                "path": "libunwind-LICENSE.TXT",
+                "bytes": 16706,
+                "sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+              },
+              {
+                "path": "compiler-rt-LICENSE.TXT",
+                "bytes": 16708,
+                "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+              },
+              {
+                "path": "compiler-rt-CREDITS.TXT",
+                "bytes": 1049,
+                "sha256": "a9901f47a089da41e4690682d00ce4cedaa2baf41fedbe79beee366d43ac2461"
+              },
+              {
+                "path": "libunwind-dwarf2-notice.txt",
+                "bytes": 554,
+                "sha256": "8b928e7573033c97fb66cf2496bdfe1e55fea2e1febb863abcd6410b7480dc16"
+              }
+            ],
+            "provenanceSha256": "ac22c21c0f16c0451e6d99e505a892e3a87da0d7e03a32eab6c728523d481251"
+          },
+          "runtimeInputs": [
+            {
+              "path": "self-contained/crt1.o",
+              "bytes": 4000,
+              "sha256": "2c8595cff75b182ad59c0278d5f81bed2cf1e51b5bf9324db52142c89dd6479f"
+            },
+            {
+              "path": "self-contained/crtbegin.o",
+              "bytes": 4056,
+              "sha256": "522c4ac7628b80df407f1873be18b6b9b398db5be7f9f5586835cdfd189f6a9e"
+            },
+            {
+              "path": "self-contained/crtend.o",
+              "bytes": 1088,
+              "sha256": "9fd9518f8a0ba537a77c5d5c638ec30efa388a9458c21ad84f5607c535547adb"
+            },
+            {
+              "path": "self-contained/crti.o",
+              "bytes": 2712,
+              "sha256": "b49a67e2e36eed4836023fc26ff9da617e2020a2317aadfeb7971e4cbe612bf7"
+            },
+            {
+              "path": "self-contained/crtn.o",
+              "bytes": 2656,
+              "sha256": "b2f52a98df83f38814f34f7477aeb629d5e1fb1c1379ef2739cad91ab9ab8734"
+            },
+            {
+              "path": "self-contained/libc.a",
+              "bytes": 6455370,
+              "sha256": "b03473b6f1efb72f700f561b4407a88885b37e0edb5cdb2a64de0df5499e813f"
+            },
+            {
+              "path": "self-contained/libunwind.a",
+              "bytes": 196542,
+              "sha256": "06977ce3e033cf2c06fcbac9b25b7c9213c7b4aa09f2a4d4b4427fb809b9f203"
+            }
+          ],
+          "mapSha256": "03549fb7aa0e97b3b2443ee945d617d14cfaff14ee77d74ccaa78b59f3a07880"
+        }
+      },
+      "proof": {
+        "kind": "seshat-linux-arm64-musl-package-proof",
+        "runner": null,
+        "node": "v24.20.0",
+        "validationPassed": true,
+        "summaryFile": "native-evidence/linux-arm64-musl/summary.json",
+        "summarySha256": "4f2fcd33913c242253ba356cdacfc971cffe3dad1ea722617f69c6b34a59f99b"
+      }
+    }
+  ],
+  "dependencyReview": {
+    "baseline": "0.20.2",
+    "baselineAudit": "docs/releases/0.20.2-audit.json",
+    "baselineArchive": "work/release-0.20.2/publishing/archives/linux-x64.tgz",
+    "lockedDependencyCount": 65,
+    "dependenciesMatchBaseline": true,
+    "runtimeNoticeAssetsMatchBaseline": true,
+    "rustToolchainMatchesBaseline": true,
+    "notice": {
+      "bytes": 2057917,
+      "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da",
+      "identicalOnAllTargets": false,
+      "changeFromBaseline": "Notice bytes and SHA-256 match the previous release."
+    },
+    "differences": {
+      "dependencies": {
+        "previousSha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679",
+        "currentSha256": "4a345320315c8f1ef46753201edeb2d4bd06bc1e5a8715f72f9cba0d7794d679",
+        "currentCanonicalSha256": "acf42422951b5bf534dc8345e7cf9926dd283fd81ba746499169f83c5bd622c2",
+        "entries": {
+          "added": [],
+          "removed": [],
+          "changed": []
+        }
+      },
+      "runtimeNoticeAssets": {
+        "added": [],
+        "removed": [],
+        "changed": []
+      },
+      "rust": {
+        "previous": "rustc 1.98.1 (48a229cea 2026-09-01)",
+        "current": "rustc 1.98.1 (48a229cea 2026-09-01)"
+      },
+      "notice": {
+        "previous": {
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da"
+        },
+        "current": {
+          "bytes": 2057917,
+          "sha256": "d6ea5f36f930e68b2ac705ef6559723e52d779790a202167a5d7d04eb96040da"
+        }
+      }
+    }
+  },
+  "windowsRuntime": {
+    "runId": 48962123413,
+    "runUrl": "https://github.com/Binary-Balance/seshat/actions/runs/48962123413",
+    "artifacts": [
+      {
+        "id": 16612580782,
+        "name": "windows-shared-fixture-evidence",
+        "sizeBytes": 130898,
+        "digest": "sha256:d6692aeea536412d070017cf4eb583a58c9caa8d1af808f6769dd4324d62df7f",
+        "expiresAt": "2027-03-12T10:15:24Z"
+      },
+      {
+        "id": 16612018263,
+        "name": "windows-runtime-cli-evidence",
+        "sizeBytes": 4861,
+        "digest": "sha256:6220e6b1e563f6307fe78c7448110a0fcfaf27a6cafa1b965f3bc927dbe17618",
+        "expiresAt": "2027-03-12T10:15:24Z"
+      },
+      {
+        "id": 16611478424,
+        "name": "windows-runtime-preflight",
+        "sizeBytes": 1031,
+        "digest": "sha256:0c6cd57b34f796f68ac814e7609ec3a8595a2fc7d65e8d59c895b7a14a16c36a",
+        "expiresAt": "2027-03-12T10:15:24Z"
+      }
+    ],
+    "binary": {
+      "bytes": 2823168,
+      "sha256": "551ecd68e4e0d92f2bf210fe42cbe5572d5ffeb63492ff30e1c43e6e66b5571d"
+    },
+    "scenarios": [
+      "baseline",
+      "timeout",
+      "overflow",
+      "leaderExit",
+      "leaderExitRepeat",
+      "consoleCancellation"
+    ],
+    "validationPassed": true,
+    "evidenceSha256": "2a40227deb2b30dfe91df4b9796aa9dd002ca547d15039ef10515fbbcfba650b"
+  },
+  "remainingChecks": [
+    "Run the release local install workflow on all 7 targets.",
+    "Run the read-only publisher dry run against the 8 staged archives and the reviewed revision.",
+    "After publication, verify the 8 registry versions, tarball bytes and provenance against this audit.",
+    "Create the GitHub release with the 8 audited archives."
+  ],
+  "historicalEvidence": [
+    {
+      "record": "docs/releases/0.20.2-audit.json",
+      "use": "Previous 0.20.2 release audit."
+    },
+    {
+      "record": "docs/releases/0.20.1-audit.json",
+      "use": "Previous 0.20.1 release audit."
+    },
+    {
+      "record": "docs/releases/0.20.0-audit.json",
+      "use": "Previous 0.20.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.19.0-audit.json",
+      "use": "Previous 0.19.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.18.0-audit.json",
+      "use": "Previous 0.18.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.17.0-audit.json",
+      "use": "Previous 0.17.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.16.0-audit.json",
+      "use": "Previous 0.16.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.15.0-audit.json",
+      "use": "Previous 0.15.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.14.0-audit.json",
+      "use": "Previous 0.14.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.13.0-audit.json",
+      "use": "Previous 0.13.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.12.1-audit.json",
+      "use": "Previous 0.12.1 release audit."
+    },
+    {
+      "record": "docs/releases/0.12.0-audit.json",
+      "use": "Previous 0.12.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.11.0-audit.json",
+      "use": "Previous 0.11.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.10.0-audit.json",
+      "use": "Previous 0.10.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.9.0-audit.json",
+      "use": "Previous 0.9.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.8.1-audit.json",
+      "use": "Previous 0.8.1 release audit."
+    },
+    {
+      "record": "docs/releases/0.8.0-audit.json",
+      "use": "Previous 0.8.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.7.0-audit.json",
+      "use": "Previous 0.7.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.6.0-audit.json",
+      "use": "Previous 0.6.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.5.1-audit.json",
+      "use": "Previous 0.5.1 release audit."
+    },
+    {
+      "record": "docs/releases/0.5.0-audit.json",
+      "use": "Previous 0.5.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.4.0-audit.json",
+      "use": "Previous 0.4.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.3.1-audit.json",
+      "use": "Previous 0.3.1 release audit."
+    },
+    {
+      "record": "docs/releases/0.3.0-audit.json",
+      "use": "Previous 0.3.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.2.0-audit.json",
+      "use": "Previous 0.2.0 release audit."
+    },
+    {
+      "record": "docs/releases/0.1.0-audit.json",
+      "markdown": "docs/releases/0.1.0-audit.md",
+      "use": "Published 0.1.0 archives and the full Rust runtime notice review."
+    },
+    {
+      "record": "docs/releases/0.1.0-rc.1-audit.json",
+      "markdown": "docs/releases/0.1.0-rc.1-audit.md",
+      "use": "Archived 0.1.0-rc.1 candidate."
+    }
+  ]
+}
