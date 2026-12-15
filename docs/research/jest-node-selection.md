@@ -62,9 +62,12 @@ marker. The root reporter reads markers after workers finish. A missing Jest
 coverage map is accepted only when it agrees with empty observer evidence for
 that file; malformed or conflicting maps remain unavailable.
 
-Node installs its helper only in actual test children, with a matching parent
-PID, execution ID and entry file. It imports no `node:test` hooks. The helper
-observes the diagnostic first-body boundary and finalizes after synchronous
+Node records file coverage only in direct test children with a matching parent
+PID, execution ID and entry file. In their descendants, the preload invalidates
+attribution when Node resolves an assessed source. This happens before
+instrumentation so even a child killed before exit leaves evidence. Helpers
+that resolve no assessed source stay outside the test harness. The file observer
+uses the diagnostic first-body boundary and finalizes after synchronous
 exit listeners, including later application cleanup. Changes to that exit
 boundary disable attribution. Child observations use bounded exclusive files
 in the existing job-artifact namespace; root receipts validate ownership,

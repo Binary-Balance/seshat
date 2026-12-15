@@ -546,6 +546,10 @@ Raw coverage IDs outside the assessed source identities, including query-suffixe
 imports, also force full commands because their remapping is unverified.
 The selected set covers any executed code in the source file, rather than only
 the exact mutant. Module-level and module-load coverage use full commands.
+A mutant inside a wholly ignored function uses the full command with reason
+`coverage-suppressed` when selection is otherwise available. If a Node test
+descendant resolves an assessed source, the setup reports
+`attribution-unavailable` and uses full commands.
 
 Setup `jobsAttempted` counts actual mutant job attempts, including a full rerun
 after an unconfirmed selection and any mutant typecheck. A setup with proved
