@@ -456,7 +456,7 @@ export function createAudit({
       `${target}: preflight failed`,
     );
     assert.equal(
-      summary.validation?.passed ?? summary.preflight.validation.passed,
+      summary.validation?.passed,
       true,
       `${target}: validation failed`,
     );

@@ -173,6 +173,11 @@ test("requires the complete audit archive set and matching staging evidence", ()
     planWith(value, { stagingEvidence: evidence }).archives.length,
     8,
   );
+  evidence.sourceEquivalence.checkoutCommit = sourceCommit;
+  assert.throws(
+    () => planWith(value, { stagingEvidence: evidence }),
+    /does not cover the reviewed revision/,
+  );
   unlinkSync(join(value.archiveDir, "linux-x64.tgz"));
   assert.throws(
     () => planWith(value),
@@ -608,7 +613,7 @@ test("CLI defaults to a read-only dry run for the full eight-package plan", () =
       })),
     }),
   );
-  const result = JSON.parse(
+  const run = (...staging) =>
     execFileSync(
       process.execPath,
       [
@@ -617,16 +622,16 @@ test("CLI defaults to a read-only dry run for the full eight-package plan", () =
         manifestPath,
         "--archives",
         value.archiveDir,
-        "--staging-evidence",
-        evidencePath,
         "--revision",
         checkout,
         "--version",
         version,
+        ...staging,
       ],
-      { encoding: "utf8" },
-    ),
-  );
+      { encoding: "utf8", stdio: "pipe" },
+    );
+  const dryRun = () => run("--staging-evidence", evidencePath);
+  const result = JSON.parse(dryRun());
   assert.equal(result.mode, "dry-run");
   assert.equal(result.validation.passed, true);
   assert.equal(result.packages.length, 8);
@@ -635,6 +640,14 @@ test("CLI defaults to a read-only dry run for the full eight-package plan", () =
       (row) => row.action === "planned" && row.argv.at(-1) === "--dry-run",
     ),
   );
+
+  assert.throws(() => run(), /--staging-evidence is required/);
+  for (const invalid of [null, false, 0, "", [], {}]) {
+    writeFileSync(evidencePath, JSON.stringify(invalid));
+    assert.throws(dryRun, /archive staging evidence/);
+  }
+  writeFileSync(evidencePath, "{");
+  assert.throws(dryRun, /JSON/);
 });
 
 function stageWith(value) {

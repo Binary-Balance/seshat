@@ -124,7 +124,7 @@ export function validateManifest(manifest, version) {
 
 function validateStagingEvidence(evidence, candidate, coordinates, revision) {
   assert.equal(
-    evidence.kind,
+    evidence?.kind,
     "seshat-release-local-archive-staging",
     "archive staging evidence kind is invalid",
   );
@@ -256,7 +256,7 @@ export function buildPublicationPlan(
     archiveDir,
     revision,
     version = manifest.candidate?.packageVersion,
-    stagingEvidence = null,
+    stagingEvidence,
   } = {},
 ) {
   assert.ok(archiveDir, "archive directory is required");
@@ -267,7 +267,7 @@ export function buildPublicationPlan(
   );
   const { candidate, coordinates } = validateManifest(manifest, version);
   assertVersion(version);
-  if (stagingEvidence)
+  if (stagingEvidence !== undefined)
     validateStagingEvidence(stagingEvidence, candidate, coordinates, revision);
   const archives = readArchives(resolve(archiveDir), coordinates, version);
   return {

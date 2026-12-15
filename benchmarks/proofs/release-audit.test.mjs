@@ -624,6 +624,21 @@ test("rejects independent mismatches rather than trusting passed proof flags", (
       },
       /preflight failed/,
     ],
+    ...[
+      undefined,
+      null,
+      {},
+      { passed: null },
+      { passed: false },
+      { passed: "true" },
+    ].map((validation) => [
+      `final validation ${JSON.stringify(validation)}`,
+      (options) => {
+        const path = join(options.evidence, "linux-x64/summary.json");
+        writeJson(path, { ...json(path), validation });
+      },
+      /linux-x64: validation failed/,
+    ]),
     [
       "entry bytes",
       (options) => {
