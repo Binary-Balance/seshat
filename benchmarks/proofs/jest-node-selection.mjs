@@ -508,6 +508,15 @@ for (const runner of runners) {
             full.result.mutation.jobsAttempted,
           "zero coverage must save jobs",
         );
+      if (!jest && name === "concurrent") {
+        assert.equal(selected.complete, true);
+        const kills = rows(selected).filter((row) => row.verdict === "killed");
+        assert.ok(kills.length > 0);
+        for (const row of kills) {
+          assert.equal(row.setups[0].selection.mode, "selected");
+          assert.equal(row.setups[0].jobsAttempted, 1);
+        }
+      }
       if (name === "large") {
         const setup = selected.result.setups[0];
         assert.deepEqual(setup.selection, { state: "available" });
