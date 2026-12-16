@@ -28,13 +28,13 @@ import {
 } from "./release-consumer-summary.mjs";
 import { sha256, writeEvidence } from "./proof-support.mjs";
 
-// A host may pass its own cliScenarios or statuses in place of these.
-const cliScenarios = (value) =>
+export const cliScenarios = (value) =>
   Number(
     value?.checks?.["installed-cli-regression"]?.stdout?.match(
       /CLI passed: (\d+) scenarios/,
     )?.[1] ?? NaN,
   ) || null;
+// A host may pass its own statuses in place of this.
 const statuses = (value) =>
   Object.fromEntries(
     Object.entries(value?.checks ?? {}).map(([name, check]) => [
@@ -172,7 +172,7 @@ export function checkNpm(
     fail(`npm proof did not retain ${host.legacyNpmChecks} checks`);
   if (npm.checks?.["installed-cli-regression"]?.status !== 0)
     fail("npm installed CLI check failed");
-  if ((host.cliScenarios ?? cliScenarios)(npm) !== cliScenarioCount)
+  if (cliScenarios(npm) !== cliScenarioCount)
     fail(`npm proof did not retain ${cliScenarioCount} CLI scenarios`);
   if (packed && npm.build?.binarySha256 !== packed.binary)
     fail("npm binary hash differs from package metadata");
@@ -364,7 +364,7 @@ function writeSummary(host, directory) {
       ? {
           build: npm.build,
           tarballSha256: artifacts.tarball?.sha256 ?? null,
-          cliScenarios: (host.cliScenarios ?? cliScenarios)(npm),
+          cliScenarios: cliScenarios(npm),
           checks: (host.statuses ?? statuses)(npm),
           entryArchive: npm.entryArchive,
           nativeArchive: npm.nativeArchive,

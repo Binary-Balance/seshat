@@ -6,6 +6,7 @@ import {
   checkRepeatPack,
   checkRunners,
   checkStandalone,
+  cliScenarios,
   lifecycleCleanup,
   runSummary,
 } from "./unix-package-summary.mjs";
@@ -16,11 +17,7 @@ import {
 import { nodeVersion, rustVersion } from "../../packaging/toolchain.mjs";
 
 // The Debian proof records its CLI scenarios as one entry each, with no `checks` wrapper.
-const cliScenarios = (value) => {
-  const summary = value?.checks?.["installed-cli-regression"]?.stdout?.match(
-    /CLI passed: (\d+) scenarios/,
-  );
-  if (summary) return Number(summary[1]);
+const debianCliScenarios = (value) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   return Object.keys(value).length;
 };
@@ -82,7 +79,7 @@ function checkDebian({ preflight, debian, artifacts }, fail) {
     if (debian.checks?.[name]?.status !== 0)
       fail(`Debian ${name} check failed`);
   }
-  if (cliScenarios(debian.cliChecks) !== cliScenarioCount)
+  if (debianCliScenarios(debian.cliChecks) !== cliScenarioCount)
     fail(`Debian npm proof did not retain ${cliScenarioCount} CLI scenarios`);
   if (
     Object.keys(debian.parallelChecks ?? {}).length !== parallelControlCount
@@ -159,7 +156,6 @@ runSummary({
     "installed-parallel",
   ],
   checkStandaloneArchive: checkStandaloneMatchesArtifact,
-  cliScenarios,
   statuses,
   summary: ({ preflight, packed, debian, lifecycle }, parts) => ({
     schemaVersion: 1,
@@ -197,7 +193,7 @@ runSummary({
           npm: debian.npm,
           rustAvailable: debian.rustAvailable,
           network: debian.network,
-          npmCliScenarios: cliScenarios(debian.cliChecks),
+          npmCliScenarios: debianCliScenarios(debian.cliChecks),
           npmParallelControls: Object.keys(debian.parallelChecks ?? {}).length,
           standaloneCliScenarios: debian.standaloneCliScenarios,
           standaloneParallelControls: Object.keys(
@@ -369,8 +365,18 @@ runSummary({
         /Debian standalone archive hash differs from retained archive/,
       ],
     ],
-    also: ({ debian }) => {
-      assert.equal(cliScenarios(debian.cliChecks), cliScenarioCount);
+    also: ({ debian, npm }) => {
+      // A release npm report has no installed CLI result, so nothing was measured.
+      assert.equal(cliScenarios(npm), null);
+      assert.equal(
+        cliScenarios({
+          checks: {
+            "installed-cli-regression": { stdout: "CLI passed: 7 scenarios" },
+          },
+        }),
+        7,
+      );
+      assert.equal(debianCliScenarios(debian.cliChecks), cliScenarioCount);
       assert.equal(
         Object.keys(statuses(debian.cliChecks)).length,
         cliScenarioCount,
