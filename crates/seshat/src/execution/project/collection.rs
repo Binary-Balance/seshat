@@ -553,11 +553,19 @@ impl CapturedProject {
         let mut extreme_planned = 0;
         for (source, fact) in sources.iter_mut().zip(facts) {
             if let (Ok(analysis), Ok(measured)) = (fact, &mut source.result) {
+                let evidence_complete = measured.complete;
                 for (function, scope) in measured.functions.iter_mut().zip(&analysis.scopes) {
                     let reason = scope
                         .extreme_skip
                         .or_else(|| {
-                            (function.status() == coverage::CoverageStatus::Suppressed)
+                            let status = function.status();
+                            // A partial suppression can ignore every statement,
+                            // leaving no coverage to prove execution. Incomplete
+                            // evidence has no statements either, so it stays unknown.
+                            (status == coverage::CoverageStatus::Suppressed
+                                || status == coverage::CoverageStatus::PartiallySuppressed
+                                    && evidence_complete
+                                    && function.total == 0)
                                 .then_some("coverage-suppressed")
                         })
                         .or_else(|| {

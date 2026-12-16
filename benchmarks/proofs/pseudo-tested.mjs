@@ -38,10 +38,11 @@ export class Model {
   set value(value: number) { count += value; }
   method() { return 1; }
 }
+export function ready() { /* istanbul ignore next */ return true; }
 `;
 const tests = `import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {checked, unchecked, side, empty, outer, asyncValue, concise, shadowedParameter, shadowedOuter, generator, Model} from './subject.ts';
+import {checked, unchecked, side, empty, outer, asyncValue, concise, shadowedParameter, shadowedOuter, generator, Model, ready} from './subject.ts';
 test('functions', async () => {
   assert.equal(checked(2), 3); unchecked(2); side(); empty(); outer();
   assert.equal(await asyncValue(), 2); assert.deepEqual(concise(), {value:2});
@@ -49,6 +50,7 @@ test('functions', async () => {
   assert.deepEqual([...generator()], [1]);
   const model = new Model(); assert.equal(model.value, 1); model.value = 1;
   assert.equal(model.method(), 1);
+  assert.equal(ready(), true);
 });
 `;
 for (const [path, contents] of Object.entries({
@@ -138,6 +140,9 @@ assert.equal(
 );
 assert.equal(named("absent").pseudoTestReason, "zero-coverage");
 assert.equal(named("empty").pseudoTestReason, "empty");
+// Every statement is ignored, so no coverage can show the body ran.
+assert.equal(named("ready").status, "partially-suppressed");
+assert.equal(named("ready").pseudoTestReason, "coverage-suppressed");
 assert.equal(named("generator").pseudoTestReason, "generator");
 assert.equal(
   rows.filter((row) => row.pseudoTestReason === "constructor").length,
@@ -258,12 +263,14 @@ assert.ok(
     (row) => row.verdict === "survived",
   ),
 );
-assert.equal(
-  unknown.result.sources[0].result.functions.find(
-    (row) => row.name === "absent",
-  ).pseudoTestReason,
-  null,
-);
+// Unusable coverage justifies neither the zero-coverage nor the suppression skip.
+for (const name of ["absent", "ready"]) {
+  assert.equal(
+    unknown.result.sources[0].result.functions.find((row) => row.name === name)
+      .pseudoTestReason,
+    null,
+  );
+}
 
 if (process.platform !== "win32") {
   const marker = join(work, "extreme-ready"),
