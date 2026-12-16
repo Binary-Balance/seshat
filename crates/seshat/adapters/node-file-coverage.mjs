@@ -1,8 +1,9 @@
-import { tracingChannel } from "node:diagnostics_channel";
+import { subscribe, tracingChannel } from "node:diagnostics_channel";
 import { readFileSync, writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { isAbsolute, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainThread } from "node:worker_threads";
 import { observeCoverage } from "./coverage-observer.cjs";
 
 const supported =
@@ -66,7 +67,8 @@ if (
           return result;
         },
       });
-    } else if (typeof file === "string" && isAbsolute(file)) {
+    } else if (isMainThread && typeof file === "string" && isAbsolute(file)) {
+      // A worker thread has its test's PID, so it must not write the receipt.
       observeTest(sources, stem, invalidate);
     }
   }
@@ -74,8 +76,19 @@ if (
 
 function observeTest(sources, stem, invalidate) {
   let started = false,
-    finished = false;
+    finished = false,
+    worker = false;
   const observer = observeCoverage(globalThis, sources, invalidate);
+  // A worker thread's counters can be lost: one that is terminated writes
+  // none, and the collector may name its file by this PID. The main thread
+  // sees every start, even of a worker without Seshat's environment.
+  subscribe("worker_threads", (message) => {
+    // Node's thread for module.register() hooks runs no test code. Its class
+    // name is internal, so a change fails closed: any other thread is refused.
+    if (message.worker.constructor.name === "InternalWorker") return;
+    worker = true;
+    invalidate();
+  });
   tracingChannel("node.test").start.subscribe((context) => {
     if (
       !started &&
@@ -93,6 +106,17 @@ function observeTest(sources, stem, invalidate) {
   const emit = process.emit;
   const observeExit = function (event, ...args) {
     if (event !== "exit") return Reflect.apply(emit, this, [event, ...args]);
+    if (worker) {
+      Reflect.apply(emit, this, [event, ...args]);
+      // Failing here, after the tests, reports the file and not one test.
+      throw new Error(
+        "Seshat worker-coverage-unsupported: this test file started a " +
+          "worker thread. Coverage of code that runs in worker threads is " +
+          'not supported. Setting "testSelection": false avoids this ' +
+          "error but does not collect that coverage: code that only a " +
+          "worker runs can be reported as uncovered.",
+      );
+    }
     try {
       return Reflect.apply(emit, this, [event, ...args]);
     } finally {

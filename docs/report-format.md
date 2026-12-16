@@ -553,7 +553,11 @@ the exact mutant. Module-level and module-load coverage use full commands.
 A mutant inside a wholly ignored function uses the full command with reason
 `coverage-suppressed` when selection is otherwise available. If a Node test
 descendant resolves an assessed source, the setup reports
-`attribution-unavailable` and uses full commands.
+`attribution-unavailable` and uses full commands. If a Node test file starts a
+worker thread while selection is on, the setup's coverage job is an
+`execution-error` and no mutant runs. Its `diagnostic` in the JSON report
+contains `Seshat worker-coverage-unsupported`; see
+[mutation execution](configuration.md#mutation-execution).
 
 Setup `jobsAttempted` counts actual mutant job attempts, including a full rerun
 after an unconfirmed selection and any mutant typecheck. A setup with proved

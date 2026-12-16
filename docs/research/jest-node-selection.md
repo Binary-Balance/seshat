@@ -23,6 +23,8 @@ options use the full command. Jest concurrent bodies, skipped/todo workloads,
 custom environments/transforms, worker threads, global lifecycle hooks and V8
 coverage do not establish selection evidence. Node skip/todo workloads and
 replacement of the observed process exit boundary also use full commands.
+A Node test file that starts a worker thread fails the coverage job; see
+[worker threads](#worker-threads).
 Helper-declared Node tests retain their entry-file ownership; when the first
 body boundary cannot be established, coverage attribution remains unavailable.
 
@@ -91,6 +93,64 @@ failures, including an assertion plus that hook failure, can kill a mutant;
 suite cleanup errors cannot. Node preserves its existing timeout and combined
 assertion/hook behaviour. Selection is checked against each runner's full-command
 control rather than assigning a new cross-runner policy.
+
+## Worker threads
+
+[#429](https://github.com/Binary-Balance/seshat/issues/429): a worker thread
+has its test's PID. The preload ran in the worker as if it were the test, so
+both wrote the same exclusive file receipt and the second write failed with
+`EEXIST`. The collector recipe names counter files by PID and writes them at
+exit, so the test's own write also replaces the worker's counters. With
+selection on this always happens, because the observer gives the test's main
+thread a coverage root.
+
+Measured on Linux x64 with Node 24.24.0 and the supplied recipe. The worker
+calls a function that nothing else calls; "reads 0" means the merged report
+shows that function as never called.
+
+| Worker                               | Selection on, before          | Selection off | Thread-unique counter files |
+| ------------------------------------ | ----------------------------- | ------------- | --------------------------- |
+| Exits; the test loads the source too | job fails, `EEXIST`           | reads 0       | correct                     |
+| Exits; the test loads no source      | job fails, `EEXIST`           | correct       | correct                     |
+| Terminated by the test               | attribution complete, reads 0 | reads 0       | reads 0                     |
+| Still running when the tests end     | attribution complete, reads 0 | reads 0       | reads 0                     |
+| Started with `execArgv: []`          | job fails, `EEXIST`           | reads 0       | reads 0                     |
+| Started with `env: {}`               | attribution complete, reads 0 | correct       | correct                     |
+| Loads no assessed code               | job fails, `EEXIST`           | no effect     | no effect                   |
+
+Through the CLI, the `env: {}` case kept selection available, dropped the only
+test file that kills the mutant and scored 0% against 20% with selection off.
+
+The last column is a trial copy of the recipe that added the thread ID to the
+file name. It fixes workers that exit normally. A terminated or still-running
+worker runs no exit listener and writes nothing. A worker started without the
+recipe's preload is not instrumented. So thread-unique files alone cannot make
+worker coverage reliable; the recipe would also need to fail when a worker
+leaves no counters. The recipes are unchanged here.
+
+Marking attribution unavailable was tried first. Operator verdicts then matched
+the full-command run, but the worker's function still read as uncovered and was
+not pseudo-tested, so lost counters were still accepted.
+
+Decision: worker-thread coverage is unsupported on the Node route. With
+selection on, the test's main thread notes every worker start through Node's
+`worker_threads` diagnostics channel, which also sees a worker started without
+Seshat's environment. After the tests it fails the file with
+`worker-coverage-unsupported`, so the coverage job is an execution error in
+place of the `EEXIST`, a wrong selection or a zero-coverage skip. A worker that
+loads no assessed code gets the same error: from the main thread it cannot be
+told apart from one that lost its environment. A worker inside a forked process
+still shares that process's invalidation marker and uses full commands. Like
+the fork itself, it is not detected when started without Seshat's environment.
+
+The thread Node starts for `module.register()` hooks is exempt, so those setups
+keep selection. It is recognised by Node's internal class name
+`InternalWorker`. A change to that name fails closed: the thread gets the
+error. The exemption passed on Node 24.20.0 and 24.24.0.
+
+With selection off the preload is inactive and nothing detects the loss. Code
+that only a worker runs can be reported as uncovered and is then not
+pseudo-tested; its operator mutants still run.
 
 ## Architecture decision
 

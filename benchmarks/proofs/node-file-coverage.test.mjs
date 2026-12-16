@@ -456,6 +456,65 @@ test('threads',async()=>{
   assert.equal(result.testEvidence.fileCoverage.complete, false);
 });
 
+{
+  const post =
+    "import {parentPort} from 'node:worker_threads';parentPort.postMessage(1);";
+  // Only the worker calls the assessed code.
+  write("worker.mjs", "import {value} from './body.mjs';value();" + post);
+  write("idle.mjs", "import './worker.mjs';setInterval(()=>{},1000);");
+  write("quiet.mjs", post);
+  const code = (
+    worker,
+    options = "",
+    end = "assert.deepEqual(await exited,[0]);",
+  ) => `import {test} from 'node:test';import assert from 'node:assert/strict';
+import {once} from 'node:events';import {Worker} from 'node:worker_threads';
+test('worker',async()=>{
+  const worker=new Worker(new URL('./${worker}',import.meta.url)${options});
+  const exited=once(worker,'exit');
+  assert.deepEqual(await once(worker,'message'),[1]);
+  ${end}
+});`;
+  for (const [name, body] of [
+    ["exits", code("worker.mjs")],
+    ["is terminated", code("idle.mjs", "", "await worker.terminate();")],
+    ["outlives the tests", code("idle.mjs", "", "worker.unref();")],
+    ["lacks the environment", code("worker.mjs", ",{env:{}}")],
+    ["lacks the preloads", code("worker.mjs", ",{execArgv:[]}")],
+    // From the main thread this looks like a worker without the environment.
+    ["loads no assessed code", code("quiet.mjs")],
+  ]) {
+    test(`a worker thread that ${name} fails the coverage job by name`, () => {
+      const { child, result } = run(body);
+      assert.equal(child.status, 1);
+      assert.match(child.stdout, /Seshat worker-coverage-unsupported: /);
+      assert.doesNotMatch(child.stdout + child.stderr, /EEXIST/);
+      assert.deepEqual(
+        [result.passed, result.failed, result.errors],
+        [1, 0, 1],
+      );
+      assert.notEqual(result.testEvidence?.fileCoverage?.complete, true);
+    });
+  }
+  test("a worker thread is left alone without test selection", () => {
+    const { child, result } = run(code("worker.mjs"), { selection: "0" });
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+    assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
+  });
+}
+
+test("Node's thread for module.register() hooks keeps attribution", () => {
+  const { child, result } = run(
+    prelude +
+      "import {register} from 'node:module';test('loader',()=>{register('data:text/javascript,');value();});",
+  );
+  assert.equal(child.status, 0, child.stdout + child.stderr);
+  assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
+  assert.deepEqual(result.testEvidence.fileCoverage.files[0].sources, [
+    { path: sources[0], hit: true, static: false },
+  ]);
+});
+
 test("baseline jobs record identities without coverage data, disabled jobs nothing", () => {
   const code = prelude + "test('baseline',()=>value());";
   assert.deepEqual(run(code, { coverage: false }).result.testEvidence, {

@@ -41,7 +41,10 @@ const aliases = {
   "encoded-query": "%74arget.ts?variant",
   "module-query": "target.ts?variant",
 };
-const nodeCases = ["fork", ...Object.keys(aliases)];
+// A test whose assessed code runs only in a worker thread, with and without
+// Seshat's environment. Coverage of worker threads is unsupported (#429).
+const workers = ["worker", "worker-env"];
+const nodeCases = ["fork", ...workers, ...Object.keys(aliases)];
 const valid = [
   "normal",
   "module",
@@ -260,7 +263,7 @@ for (const runner of runners) {
         `module.exports={preset:'jest-expo',rootDir:__dirname,testMatch:['<rootDir>/*.test.tsx'],maxWorkers:1};\n`,
       );
     const config = structuredClone(base);
-    if (["ignored", "ignored-cold", "fork"].includes(name)) {
+    if (["ignored", "ignored-cold", "fork", ...workers].includes(name)) {
       // Only the second file can kill a decision mutant. The first either
       // exercises a neighbour or leaves all visible counters at zero.
       write(
@@ -269,7 +272,7 @@ for (const runner of runners) {
           ? unrelated
           : imports + `test('neighbour',()=>{${check("equivalent(2)===2")}});`,
       );
-      if (name === "fork") {
+      if (name === "fork" || workers.includes(name)) {
         config.capture.push("consumer.mjs");
         write(
           "consumer.mjs",
@@ -279,7 +282,12 @@ for (const runner of runners) {
           second,
           `import {test} from 'node:test';import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';import {once} from 'node:events';
-test('fork',async()=>{const [code]=await once(fork('./consumer.mjs'),'exit');assert.equal(code,0);});`,
+import {Worker} from 'node:worker_threads';
+test('consumer',async()=>{const [code]=await once(${
+            name === "fork"
+              ? "fork('./consumer.mjs')"
+              : `new Worker(new URL('./consumer.mjs',import.meta.url)${name === "worker-env" ? ",{env:{}}" : ""})`
+          },'exit');assert.equal(code,0);});`,
         );
       } else {
         write("target.ts", "/* istanbul ignore next */\n" + source);
@@ -453,6 +461,28 @@ test('fork',async()=>{const [code]=await once(fork('./consumer.mjs'),'exit');ass
     }
     const full = await run(`${name}-full`, { ...config, testSelection: false });
     const selected = await run(`${name}-selected`, config);
+    if (workers.includes(name)) {
+      // The coverage job must fail by name. Lost worker counters must not
+      // select tests, skip mutants or fail with an unexplained file error.
+      assert.ok(
+        full.result.mutation.outcomes.some(
+          (row) => row.kind === "comparison" && row.verdict === "killed",
+        ),
+        "only the worker's test can kill the mutant",
+      );
+      assert.equal(selected.complete, false);
+      const coverage = selected.result.setups[0].coverage;
+      assert.equal(coverage.state, "execution-error");
+      assert.match(coverage.diagnostic, /Seshat worker-coverage-unsupported: /);
+      assert.ok(
+        rows(selected).every((row) =>
+          row.setups.every((setup) => setup.state === "not-run"),
+        ),
+        "unsupported coverage must stop before mutation",
+      );
+      console.log(`${runner}/${name}: refused`);
+      continue;
+    }
     assert.deepEqual(
       verdicts(selected),
       verdicts(full),

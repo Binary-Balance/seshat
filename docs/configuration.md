@@ -718,6 +718,14 @@ Selection supports these verified routes:
   another Node process that resolves an assessed source, Seshat uses the full
   command because the subprocess has no test-file attribution. Keep the managed
   environment and preloads in those processes or disable test selection.
+  Coverage of code that runs in a worker thread is not collected, with or
+  without test selection: the recipe can lose a worker's counters, so code
+  that only a worker runs can be reported as uncovered and is then not
+  pseudo-tested. With selection on, a test file that starts a worker thread
+  fails the coverage job with `worker-coverage-unsupported`, because lost
+  counters could select the wrong tests. Setting `"testSelection": false`
+  removes the error, not the coverage limit. The thread Node starts for
+  `module.register()` hooks is exempt.
 
 It selects every test file that executes any code in the mutated source file,
 including file hooks. This is a conservative superset of the files covering
