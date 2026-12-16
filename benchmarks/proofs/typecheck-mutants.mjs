@@ -65,9 +65,9 @@ const runtime = {
   ">=": "killed",
 };
 const results = [];
-// tsc rejects the last locale (TS6048) after the parsing the compiler
+// tsc rejects the first locale (TS6048) after the parsing the compiler
 // findings helper shares with it, so the helper cannot stand in for tsc.
-const cases = [undefined, "en", "en_US.UTF-8"].flatMap((locale) =>
+const cases = ["en_US.UTF-8", undefined, "en"].flatMap((locale) =>
   [false, true].map((typecheckMutants) => ({ locale, typecheckMutants })),
 );
 for (const { locale, typecheckMutants } of cases) {

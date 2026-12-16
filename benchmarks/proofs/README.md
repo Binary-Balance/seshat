@@ -11,8 +11,10 @@ The earlier benchmark under `benchmarks/rust/` is unchanged.
 small Node fixture with `typecheckMutants` off and on, using the benchmark
 dependencies' TypeScript. With it on, the four type-invalid cases from issue
 217 are `compile-error` and leave the score; with it off they keep their
-runtime verdicts. A type-valid control is killed either way. CI runs it on
-Linux x64.
+runtime verdicts. A type-valid control is killed either way. It repeats both
+runs with a `--locale` that `tsc` accepts, and with one it rejects, where the
+failing original typecheck must stop the run before any mutant is blamed. CI
+runs it on Linux x64.
 
 `node benchmarks/proofs/job-deadlines.mjs --cli PATH` verifies that real
 `node:test` hangs under extreme mutants reach the job deadline, remain
