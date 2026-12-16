@@ -453,6 +453,19 @@ fn cognitive_recursion_requires_unambiguous_visible_bindings() {
             "function f() { f(); } function g() { eval('f = external'); }",
             vec![0, 0],
         ),
+        // Optional and comma calls are indirect: they cannot rebind local names.
+        (
+            "function f(n:number):number{return n ? f(n-1) : 1;} eval?.('0');",
+            vec![2],
+        ),
+        (
+            "function f() { f(); } function g() { eval?.('f = external'); }",
+            vec![1, 0],
+        ),
+        (
+            "function f() { f(); } function g() { (0, eval)('f = external'); }",
+            vec![1, 0],
+        ),
     ] {
         let analysis = Analysis::inspect("fixture.ts", source).unwrap();
         assert_eq!(
