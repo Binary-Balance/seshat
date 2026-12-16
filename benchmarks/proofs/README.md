@@ -1394,7 +1394,10 @@ without Expo. The bounded proof verifies the default node environment and
 explicit jsdom environment, exact function coverage and replacement/switching
 verdict parity. An npm-script case preserves wrapper execution. Eight negative
 controls check configuration/version rejection, failed baselines and missing
-evidence when a docblock bypasses the wrapper.
+evidence when a docblock bypasses the wrapper. Two timeout-policy cases check
+that a `beforeAll` exception whose message resembles Jest's timeout message
+stays an execution error with either `countTimeoutsAsKilled` value, while a
+real hook timeout in the same run still counts.
 
 ```sh
 npm ci --prefix examples/jest --ignore-scripts --no-audit --no-fund
@@ -1492,7 +1495,9 @@ failure events. Errors Jest adds without an event join a failure their test
 already owns; otherwise they, errors outside any test and retries remain
 separate evidence. Jest copies a `beforeAll` error onto each test below it;
 the sidecar counts it once, as a hook failure or timeout, so
-`before-all-timeout` stays `timed-out` and the next mutant still runs. The
+`before-all-timeout` stays `timed-out` and the next mutant still runs. Only
+the exact string Jest Circus 29.7.0 rejects with, for that hook or test's own
+limit, is a timeout; an error that resembles it is an ordinary failure. The
 reporter checks each file's counts against Jest, then the run totals. The main version-1 receipt adds `testHookErrors` without
 subtracting anything from aggregate `errors`. Rust requires equality of those
 counts before it permits a failed Jest job with errors. Other runner receipts
@@ -1651,7 +1656,9 @@ awaited work never settles. It checks omitted, false and true policies,
 replacement and switching, ordinary and extreme mutants, raw timeout evidence,
 score thresholds, multiple setups and receipt errors. A Vitest job deadline
 that `timeoutMs` cuts short stays unresolved; with a `timeoutMs` above the
-derived mutant limit, the same deadline counts.
+derived mutant limit, the same deadline counts. On Jest/Expo, a `beforeAll`
+that throws an Error or a string resembling Jest's timeout message stays an
+execution error with either policy.
 It also verifies baseline timeouts never count, source restoration, scratch
 cleanup and one attempt per mutant/setup. With the existing proof dependencies
 and Jest/Expo fixture dependencies available, run:

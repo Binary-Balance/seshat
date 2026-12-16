@@ -107,7 +107,12 @@ function config(extra = {}) {
 }
 async function run(
   name,
-  { switching = false, supported = true, setup = base } = {},
+  {
+    switching = false,
+    supported = true,
+    complete = supported,
+    setup = base,
+  } = {},
 ) {
   writeFileSync(join(project, "seshat.json"), JSON.stringify(setup));
   const args = [
@@ -130,11 +135,11 @@ async function run(
   assert.equal(child.overflow, false, `${name}: output limit`);
   assert.equal(
     child.status,
-    supported ? 0 : 2,
+    complete ? 0 : 2,
     `${name}: ${child.stdout}\n${child.stderr}`,
   );
   const report = JSON.parse(child.stdout);
-  assert.equal(report.complete, supported, name);
+  assert.equal(report.complete, complete, name);
   if (!supported) {
     assert.equal(
       report.result.mutation.killed,
@@ -256,6 +261,54 @@ assert.equal(
   wrapped.result.setups[0].baseline.report.environment.name,
   "jest-environment-node",
 );
+// A setup exception that only resembles Jest's timeout message is an execution
+// error with either timeout policy; a real hook timeout beside it still counts.
+writeFileSync(
+  join(project, "tests/rules.test.ts"),
+  `import { classify, isPositive } from '../src/rules';
+beforeAll(() => { if (classify(18) !== 'adult') throw new Error('Exceeded timeout of external API'); });
+beforeAll(() => (isPositive(1) ? undefined : new Promise(() => {})), 25);
+test('runs', () => {});
+`,
+);
+for (const enabled of [false, true]) {
+  const setup = structuredClone(base);
+  setup.countTimeoutsAsKilled = enabled;
+  const { result } = await run(`timeout-message-${enabled}`, {
+    complete: false,
+    setup,
+  });
+  assert.deepEqual(
+    result.pseudoTesting.outcomes.map(({ name, verdict }) => [name, verdict]),
+    [
+      ["classify", "execution-error"],
+      ["isPositive", "timed-out"],
+    ],
+  );
+  for (const phase of [result.pseudoTesting, result.mutation]) {
+    const verdicts = phase.outcomes.map((row) => row.verdict);
+    assert.ok(verdicts.includes("execution-error"), verdicts.join());
+    assert.ok(verdicts.includes("timed-out"), verdicts.join());
+    for (const row of phase.outcomes) {
+      const receipt = row.setups[0].report;
+      if (row.verdict === "execution-error") {
+        assert.equal(receipt.timeouts, 0);
+        assert.ok(receipt.errors > 0);
+      } else if (row.verdict === "timed-out") {
+        assert.equal(receipt.timeouts, 1);
+        assert.equal(receipt.errors, 0);
+        assert.equal(row.countedAsKilled, enabled);
+      } else assert.equal(row.verdict, "survived");
+    }
+    assert.equal(
+      phase.countedTimeouts,
+      enabled
+        ? verdicts.filter((verdict) => verdict === "timed-out").length
+        : 0,
+    );
+  }
+}
+writeFileSync(join(project, "tests/rules.test.ts"), originalTests);
 for (const [name, extra] of [
   ["v8", { coverageProvider: "v8" }],
   [

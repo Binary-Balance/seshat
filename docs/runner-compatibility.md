@@ -47,6 +47,13 @@ and per-file `@jest-environment` overrides are unverified. A file that bypasses
 Seshat's wrapper cannot provide its event sidecar and leaves the run incomplete.
 ts-jest and other Jest versions remain unsupported.
 
+Jest Circus has no timeout flag: it reports its own timeout as a fixed message.
+Seshat counts a test or hook as timed out only when the reported value is
+exactly that message for the function's own limit. An application error with a
+similar message is an ordinary failure or execution error. Code that throws
+that exact message as a bare string cannot be told apart from Jest's own
+timeout. This applies to the Expo route too.
+
 Plain Jest test-file selection is not claimed here. Its jobs record no test
 evidence, which only the Expo route writes, so each mutant runs the full
 configured command and, with selection enabled, reports `missing-test-files`.
