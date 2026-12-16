@@ -20,6 +20,18 @@ let result = {
   error: null,
 };
 
+// Options under which tsc can fail a command whose program has no errors,
+// even with noEmit: it validates the locale after parsing (TS6048), writes
+// build information for an incremental or composite project (TS5033) and
+// writes trace files.
+const tscOnlyWork = [
+  "locale",
+  "incremental",
+  "composite",
+  "tsBuildInfoFile",
+  "generateTrace",
+];
+
 function isInside(directory, filename) {
   const relative = path.relative(directory, path.resolve(filename));
   return (
@@ -224,9 +236,10 @@ function inferredAnySources({
         .join("\n"),
     );
   // tsc would repeat this check. Only stand in for it under noEmit, where tsc writes no
-  // JavaScript or declarations that tests might load. tsc validates --locale itself,
-  // after the parsing done here, and can reject a command this program accepts (TS6048).
-  if (options.noEmit === true && !options.locale) result.typecheck = "passed";
+  // JavaScript or declarations that tests might load, and without the options that
+  // make tsc do work this program never attempts.
+  if (options.noEmit === true && !tscOnlyWork.some((name) => options[name]))
+    result.typecheck = "passed";
   const checker = program.getTypeChecker();
   return context.sources.map((filename) => {
     const source = program.getSourceFile(path.resolve(context.root, filename));

@@ -65,12 +65,26 @@ const runtime = {
   ">=": "killed",
 };
 const results = [];
-// tsc rejects the first locale (TS6048) after the parsing the compiler
-// findings helper shares with it, so the helper cannot stand in for tsc.
-const cases = ["en_US.UTF-8", undefined, "en"].flatMap((locale) =>
-  [false, true].map((typecheckMutants) => ({ locale, typecheckMutants })),
+// tsc fails the first three commands outside the checks the compiler
+// findings helper shares with it: a locale it rejects, then build
+// information and a trace it cannot write below a file. The helper cannot
+// stand in for tsc there.
+const commands = [
+  { options: ["--locale", "en_US.UTF-8"], exit: 1, diagnostic: /TS6048/ },
+  {
+    options: ["--incremental", "--tsBuildInfoFile", "package.json/cache"],
+    exit: 2,
+    diagnostic: /TS5033/,
+  },
+  { options: ["--generateTrace", "package.json"], exit: 1 },
+  { options: [] },
+  { options: ["--locale", "en"] },
+];
+const cases = commands.flatMap((command) =>
+  [false, true].map((typecheckMutants) => ({ ...command, typecheckMutants })),
 );
-for (const { locale, typecheckMutants } of cases) {
+for (const { options, exit, diagnostic, typecheckMutants } of cases) {
+  const label = `tsc ${options.join(" ")} typecheckMutants=${typecheckMutants}`;
   const config = {
     source: { include: ["subject.ts"] },
     capture: Object.keys(inputs),
@@ -89,7 +103,7 @@ for (const { locale, typecheckMutants } of cases) {
           typescriptCompiler,
           "--project",
           "tsconfig.json",
-          ...(locale ? ["--locale", locale] : []),
+          ...options,
         ],
         test: [
           process.execPath,
@@ -120,17 +134,16 @@ for (const { locale, typecheckMutants } of cases) {
   const report = JSON.parse(child.stdout),
     mutation = report.result.mutation,
     typecheck = report.result.setups[0].typecheck;
-  if (locale === "en_US.UTF-8") {
+  if (exit) {
     assert.equal(child.status, 2, child.stdout + child.stderr);
-    assert.equal(typecheck.exit, 1);
-    assert.match(typecheck.diagnostic, /TS6048/);
+    assert.equal(typecheck.exit, exit);
+    if (diagnostic) assert.match(typecheck.diagnostic, diagnostic);
     assert.equal(mutation.complete, false);
     assert.equal(mutation.compileErrors, 0);
+    assert.equal(mutation.outcomes.length, 6);
     assert.ok(mutation.outcomes.every((row) => row.verdict === "unassessed"));
-    results.push({ locale, typecheckMutants, typecheck: "failed" });
-    console.log(
-      `locale=${locale} typecheckMutants=${typecheckMutants}: original typecheck failed`,
-    );
+    results.push({ options, typecheckMutants, typecheck: "failed" });
+    console.log(`${label}: original typecheck failed`);
     continue;
   }
   assert.equal(child.status, 0, child.stdout + child.stderr);
@@ -139,7 +152,7 @@ for (const { locale, typecheckMutants } of cases) {
   // mutant's rejection depends on it.
   assert.equal(
     typecheck.reusedFrom,
-    locale || typecheckMutants ? undefined : "compilerStrictness",
+    options.length || typecheckMutants ? undefined : "compilerStrictness",
   );
   assert.equal(mutation.complete, true);
   const verdicts = {};
@@ -162,7 +175,7 @@ for (const { locale, typecheckMutants } of cases) {
       extreme.every((row) => row.verdict !== "compile-error"),
   );
   results.push({
-    locale,
+    options,
     typecheckMutants,
     typecheck: typecheck.reusedFrom ?? "ran",
     verdicts,
@@ -171,9 +184,7 @@ for (const { locale, typecheckMutants } of cases) {
     mutationWallMs: mutation.mutationWallMs,
     jobsAttempted: mutation.jobsAttempted,
   });
-  console.log(
-    `locale=${locale} typecheckMutants=${typecheckMutants}: ${JSON.stringify(verdicts)}`,
-  );
+  console.log(`${label}: ${JSON.stringify(verdicts)}`);
 }
 writeEvidence(join(work, "result.json"), results);
 console.log(
