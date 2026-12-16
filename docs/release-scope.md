@@ -13,8 +13,8 @@ The published [0.20.2 release](releases/0.20.2.md) keeps test-file selection
 working on large suites.
 The published [0.20.3 release](releases/0.20.3.md) fixes two Windows failures in
 Vitest browser runs.
-The [0.20.4 candidate](releases/0.20.4.md) fixes test selection, Node subtest
-results and mutation scores at exact thresholds.
+The published [0.20.4 release](releases/0.20.4.md) fixes test selection,
+Node subtest results and mutation scores at exact thresholds.
 
 ## First release
 
