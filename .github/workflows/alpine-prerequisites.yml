@@ -12,6 +12,9 @@ on:
       - packages/seshat/**
       - crates/seshat/**
       - benchmarks/proofs/**
+      - benchmarks/package.json
+      - benchmarks/package-lock.json
+      - examples/**
   workflow_dispatch:
 
 concurrency:
