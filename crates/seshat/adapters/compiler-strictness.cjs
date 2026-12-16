@@ -224,8 +224,9 @@ function inferredAnySources({
         .join("\n"),
     );
   // tsc would repeat this check. Only stand in for it under noEmit, where tsc writes no
-  // JavaScript or declarations that tests might load.
-  if (options.noEmit === true) result.typecheck = "passed";
+  // JavaScript or declarations that tests might load. tsc validates --locale itself,
+  // after the parsing done here, and can reject a command this program accepts (TS6048).
+  if (options.noEmit === true && !options.locale) result.typecheck = "passed";
   const checker = program.getTypeChecker();
   return context.sources.map((filename) => {
     const source = program.getSourceFile(path.resolve(context.root, filename));

@@ -457,8 +457,11 @@ When `typecheck` runs `typescript/bin/tsc` or `typescript/lib/tsc.js` directly,
 with TypeScript `>=5.0 <7.0` and without `noCheck`, the compiler findings helper
 already builds and checks the same TypeScript program. If it finds no errors and
 the effective options set `noEmit`, `tsc` does not run again. Otherwise `tsc`
-always runs. The helper reads only captured files and the TypeScript package. A
-type package outside the copy makes the helper fail, so `tsc` then runs.
+always runs. It also runs when the command sets `--locale`, which only `tsc`
+validates, and when `check` or `mutate` runs a setup with
+[`typecheckMutants`](#typecheck-mutants). The helper reads only captured files
+and the TypeScript package. A type package outside the copy makes the helper
+fail, so `tsc` then runs.
 
 Tests must be deterministic. Each required baseline runs once; Seshat does not
 repeat baselines to detect test instability or rerun killed mutants to confirm
@@ -531,7 +534,8 @@ against each operator mutant before any tests.
 A non-zero exit without an execution error gives the `compile-error` verdict.
 The mutant's tests do not run, and it is left out of the score. Timeouts,
 cancellation and commands that fail to run remain unresolved, as for test jobs.
-Each additional worker first typechecks its unchanged copy, so a rejection is
+The `typecheck` command itself always runs on the original first, and each
+additional worker first typechecks its unchanged copy, so a rejection is
 attributable to the mutant. The setting requires `typecheck`, applies only to
 operator mutants and is
 rejected with `--experimental-switching`, whose prepared source holds every

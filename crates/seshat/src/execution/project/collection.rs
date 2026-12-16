@@ -319,7 +319,9 @@ impl CapturedProject {
             if !complete {
                 break;
             }
-            if helper_typechecks[index] {
+            // A mutant's rejection comes from the command itself, so only that
+            // command passing on the original shows the mutant caused it.
+            if helper_typechecks[index] && !(mutate && setup.typecheck_mutants) {
                 // The compiler findings helper already ran every check this tsc command would.
                 setups[index].typecheck = Check::Reused;
             } else if let Some(args) = &setup.typecheck {

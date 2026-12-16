@@ -1,5 +1,6 @@
 // With typecheckMutants, the real compiler rejects type-invalid operator
 // mutants as compile-error; without it they keep their runtime verdicts.
+// A typecheck command that fails on the original stops the run instead.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -64,10 +65,18 @@ const runtime = {
   ">=": "killed",
 };
 const results = [];
-for (const typecheckMutants of [false, true]) {
+// tsc rejects the last locale (TS6048) after the parsing the compiler
+// findings helper shares with it, so the helper cannot stand in for tsc.
+const cases = [undefined, "en", "en_US.UTF-8"].flatMap((locale) =>
+  [false, true].map((typecheckMutants) => ({ locale, typecheckMutants })),
+);
+for (const { locale, typecheckMutants } of cases) {
   const config = {
     source: { include: ["subject.ts"] },
     capture: Object.keys(inputs),
+    // A second worker would typecheck its own copy and hide a wrongly
+    // credited original.
+    workers: 1,
     setups: [
       {
         name: "node",
@@ -80,6 +89,7 @@ for (const typecheckMutants of [false, true]) {
           typescriptCompiler,
           "--project",
           "tsconfig.json",
+          ...(locale ? ["--locale", locale] : []),
         ],
         test: [
           process.execPath,
@@ -107,9 +117,30 @@ for (const typecheckMutants of [false, true]) {
     { encoding: "utf8", timeout: 300000 },
   );
   assert.ifError(child.error);
-  assert.equal(child.status, 0, child.stdout + child.stderr);
   const report = JSON.parse(child.stdout),
-    mutation = report.result.mutation;
+    mutation = report.result.mutation,
+    typecheck = report.result.setups[0].typecheck;
+  if (locale === "en_US.UTF-8") {
+    assert.equal(child.status, 2, child.stdout + child.stderr);
+    assert.equal(typecheck.exit, 1);
+    assert.match(typecheck.diagnostic, /TS6048/);
+    assert.equal(mutation.complete, false);
+    assert.equal(mutation.compileErrors, 0);
+    assert.ok(mutation.outcomes.every((row) => row.verdict === "unassessed"));
+    results.push({ locale, typecheckMutants, typecheck: "failed" });
+    console.log(
+      `locale=${locale} typecheckMutants=${typecheckMutants}: original typecheck failed`,
+    );
+    continue;
+  }
+  assert.equal(child.status, 0, child.stdout + child.stderr);
+  assert.equal(typecheck.state, "passed");
+  // The helper stands in only for the plain command, and only when no
+  // mutant's rejection depends on it.
+  assert.equal(
+    typecheck.reusedFrom,
+    locale || typecheckMutants ? undefined : "compilerStrictness",
+  );
   assert.equal(mutation.complete, true);
   const verdicts = {};
   for (const row of mutation.outcomes)
@@ -131,7 +162,9 @@ for (const typecheckMutants of [false, true]) {
       extreme.every((row) => row.verdict !== "compile-error"),
   );
   results.push({
+    locale,
     typecheckMutants,
+    typecheck: typecheck.reusedFrom ?? "ran",
     verdicts,
     compileErrors: mutation.compileErrors,
     score: mutation.score,
@@ -139,7 +172,7 @@ for (const typecheckMutants of [false, true]) {
     jobsAttempted: mutation.jobsAttempted,
   });
   console.log(
-    `typecheckMutants=${typecheckMutants}: ${JSON.stringify(verdicts)}`,
+    `locale=${locale} typecheckMutants=${typecheckMutants}: ${JSON.stringify(verdicts)}`,
   );
 }
 writeEvidence(join(work, "result.json"), results);
