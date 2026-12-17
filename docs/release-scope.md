@@ -15,6 +15,8 @@ The published [0.20.3 release](releases/0.20.3.md) fixes two Windows failures in
 Vitest browser runs.
 The published [0.20.4 release](releases/0.20.4.md) fixes test selection,
 Node subtest results and mutation scores at exact thresholds.
+The [0.20.5 candidate](releases/0.20.5.md) fixes results that disagreed with
+the project's own `tsc`, Jest and Node runs.
 
 ## First release
 
