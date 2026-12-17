@@ -20,17 +20,28 @@ let result = {
   error: null,
 };
 
-// Options under which tsc can fail a command whose program has no errors,
-// even with noEmit: it validates the locale after parsing (TS6048), writes
-// build information for an incremental or composite project (TS5033),
-// writes trace files, and for init writes a tsconfig.json and checks nothing.
+// The only command lines the helper stands in for: --noEmit and a project
+// argument, as written. tsc validates, writes or exits under other options
+// (a locale it rejects is TS6048), so any other argument is left to tsc,
+// including one this TypeScript does not know or parses differently.
+function plainCommandLine(args) {
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] === "--project" || args[index] === "-p") index++;
+    else if (args[index] !== "--noEmit") return false;
+  }
+  return true;
+}
+
+// Options a tsconfig can set under which tsc does work this program never
+// attempts, even with noEmit: it writes build information for an incremental
+// or composite project (TS5033), writes trace files, or watches and never
+// exits (TypeScript 5.0 accepts watch in a tsconfig).
 const tscOnlyWork = [
-  "locale",
   "incremental",
   "composite",
   "tsBuildInfoFile",
   "generateTrace",
-  "init",
+  "watch",
 ];
 // An existing file outside the captured project was kept from TypeScript.
 // tsc reads it, so its program can differ from the one checked here.
@@ -258,6 +269,7 @@ function inferredAnySources({
   // it fails on a diagnostic of any category, reads files withheld here and does
   // work of its own under some options.
   if (
+    plainCommandLine(context.args) &&
     options.noEmit === true &&
     diagnostics.length === 0 &&
     !withheldFile &&

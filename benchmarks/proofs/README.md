@@ -14,11 +14,13 @@ dependencies' TypeScript. With it on, the four type-invalid cases from issue
 runtime verdicts. A type-valid control is killed either way. It repeats both
 runs with a `--locale` that `tsc` accepts. It also runs commands that `tsc`
 fails although the compiler findings helper finds no type errors: a rejected
-`--locale`, build information or a trace that cannot be written, a separator
-after the project file, a syntax error in the configuration and a file
-outside the captured project. There the failing original typecheck must stop
-the run before any mutant is blamed. `--init` and a project directory ending
-in a separator are the passing controls. CI runs it on Linux x64.
+`--locale`, a tsconfig whose build information or trace cannot be written, a
+separator after the project file, a syntax error in the configuration and a
+file outside the captured project. There the failing original typecheck must
+stop the run before any mutant is blamed. The passing controls are
+`--pretty false`, where `tsc` must run because the command holds more than
+`--noEmit` and a project argument, and `--noEmit -p ./`, where the helper
+stands in. CI runs it on Linux x64.
 
 `node benchmarks/proofs/job-deadlines.mjs --cli PATH` verifies that real
 `node:test` hangs under extreme mutants reach the job deadline, remain
@@ -1164,9 +1166,10 @@ This Linux proof supports **Node 24.20.0**, with its built-in runner,
 57.0.6**, or **Vitest 5** with Istanbul coverage.
 Unsupported versions in receipts prevent assessment. Each setup
 runs its baseline, then coverage, sequentially in the
-copy. A configured typecheck runs before the setup's baseline, unless a direct
-`tsc` with `noEmit` was already checked by the compiler findings helper (see
-[configuration](../../docs/configuration.md)). After a failed job,
+copy. A configured typecheck runs before the setup's baseline, unless the
+compiler findings helper already stood in for a direct `tsc` command holding
+only `--noEmit` and a project argument (see
+[configuration](../../docs/configuration.md#test-setups)). After a failed job,
 later jobs remain `not-run`. Mutation execution and score thresholds are not part
 of `collect`; use the experimental `check` below for combined assessment.
 

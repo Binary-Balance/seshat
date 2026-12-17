@@ -102,13 +102,12 @@ const passed = check("complete");
 assert.equal(passed.complete, true, JSON.stringify(passed));
 assert.equal(
   passed.jobsAttempted,
-  20,
-  "two strictness helpers, four original jobs, four extreme jobs, ten comparison jobs",
+  22,
+  "two strictness helpers, six original jobs, four extreme jobs, ten comparison jobs",
 );
+// tsc runs: its command holds more than --noEmit and a project argument.
 assert.ok(
-  passed.setups.every(
-    (setup) => setup.typecheck.reusedFrom === "compilerStrictness",
-  ),
+  passed.setups.every((setup) => setup.typecheck.reusedFrom === undefined),
 );
 assert.ok(
   passed.setups.every((setup) => setup.compilerStrictness.state === "known"),

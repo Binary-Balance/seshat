@@ -177,19 +177,15 @@ assert.deepEqual(checked.result.mutation.enabledOperators, [
 assert.deepEqual(checked.scope.files, ["subject.ts"]);
 assert.equal(
   checked.result.jobsAttempted,
-  6,
-  "the compiler findings program replaces tsc",
+  7,
+  "tsc runs: its command holds more than --noEmit and a project argument",
 );
-assert.deepEqual(checked.result.setups[0].typecheck, {
-  state: "passed",
-  reusedFrom: "compilerStrictness",
-});
+assert.equal(checked.result.setups[0].typecheck.state, "passed");
+assert.equal(checked.result.setups[0].typecheck.reusedFrom, undefined);
 assert.equal(checked.result.setups[0].compilerStrictness.state, "known");
 assert.equal(checked.result.setups[0].compilerStrictness.options.strict, true);
 assert.deepEqual(checked.result.setups[0].selection, { state: "available" });
-const { typecheckMs, ...measuredPhases } = checked.result.phaseTimings;
-assert.equal(typecheckMs, null);
-for (const ms of Object.values(measuredPhases))
+for (const ms of Object.values(checked.result.phaseTimings))
   assert.ok(Number.isFinite(ms) && ms >= 0);
 for (const [phase, key] of [
   ["baseline", "baselineMs"],
@@ -214,7 +210,7 @@ for (const row of ["baseline", "coverage"]) {
   assert.equal("testEvidence" in crap.result.setups[0][row], false);
 }
 assert.equal(crap.result.mutation, undefined);
-assert.equal(crap.result.jobsAttempted, 3);
+assert.equal(crap.result.jobsAttempted, 4);
 assert.deepEqual(
   crap.result.sources,
   checked.result.sources.map((source) => ({
@@ -228,7 +224,7 @@ assert.deepEqual(
   })),
 );
 const mutated = json("mutate", "mutate");
-assert.equal(mutated.result.jobsAttempted, 6);
+assert.equal(mutated.result.jobsAttempted, 7);
 assert.equal(mutated.result.setups[0].coverage.state, "passed");
 assert.deepEqual(
   mutated.result.setups[0].selection,

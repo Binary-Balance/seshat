@@ -48,6 +48,19 @@ const inputs = {
       paths: { dep: [outside, "./dep.ts"] },
     },
   }),
+  // tsc cannot write build information or a trace below a file.
+  "incremental.json": JSON.stringify({
+    files: ["subject.ts"],
+    compilerOptions: {
+      ...compilerOptions,
+      incremental: true,
+      tsBuildInfoFile: "package.json/cache",
+    },
+  }),
+  "trace.json": JSON.stringify({
+    files: ["subject.ts"],
+    compilerOptions: { ...compilerOptions, generateTrace: "package.json" },
+  }),
   "uses-dep.ts":
     'import { dep } from "dep";\nexport const count: number = dep;\n',
   "dep.ts": "export const dep = 1;\n",
@@ -79,45 +92,54 @@ const runtime = {
   ">=": "killed",
 };
 const results = [];
-// tsc fails each command with an exit outside the checks the compiler
-// findings helper shares with it, so the helper cannot stand in for tsc
-// there: a locale it rejects, then build information and a trace it cannot
-// write below a file.
+// The helper stands in for tsc only when the command holds nothing but
+// --noEmit and a project argument and tsc could not differ from it. tsc
+// fails each command with an exit outside the checks the two share.
 const both = [false, true];
+const tsconfig = (...options) => ["--project", "tsconfig.json", ...options];
 const commands = [
-  { options: ["--locale", "en_US.UTF-8"], exit: 1, diagnostic: /TS6048/ },
+  // A locale tsc rejects after parsing its arguments.
+  { args: tsconfig("--locale", "en_US.UTF-8"), exit: 1, diagnostic: /TS6048/ },
+  { args: tsconfig(), reused: true },
+  { args: tsconfig("--locale", "en") },
+  // With mutant typechecking tsc always runs, as the commands above show,
+  // so the rest only need the mode that could leave them to the helper.
+  // Any other option runs tsc, however harmless.
+  { args: tsconfig("--pretty", "false"), modes: [false] },
+  { args: ["--noEmit", "-p", "./"], reused: true, modes: [false] },
+  // tsc alone fails these: tsconfig options that make it write, a separator
+  // after a file, a configuration syntax error and a file only it can read.
   {
-    options: ["--incremental", "--tsBuildInfoFile", "package.json/cache"],
+    args: ["--project", "incremental.json"],
     exit: 2,
     diagnostic: /TS5033/,
+    modes: [false],
   },
-  { options: ["--generateTrace", "package.json"], exit: 1 },
-  {},
-  { options: ["--locale", "en"] },
-  // With mutant typechecking tsc always runs, as the commands above show,
-  // so the rest only need the mode that could leave them to the helper. A
-  // separator after a file, a configuration syntax error and a file only
-  // tsc can read also fail tsc alone.
-  { project: "tsconfig.json/", exit: 1, diagnostic: /TS5058/, modes: [false] },
-  { project: "syntax.json", exit: 2, diagnostic: /TS1005/, modes: [false] },
-  { project: "outside.json", exit: 2, diagnostic: /TS2322/, modes: [false] },
-  // tsc --init checks nothing, so the helper's check is not the same one.
-  { options: ["--init"], modes: [false] },
-  // A directory may end in a separator.
-  { project: "./", modes: [false] },
+  { args: ["--project", "trace.json"], exit: 1, modes: [false] },
+  {
+    args: ["--project", "tsconfig.json/"],
+    exit: 1,
+    diagnostic: /TS5058/,
+    modes: [false],
+  },
+  {
+    args: ["--project", "syntax.json"],
+    exit: 2,
+    diagnostic: /TS1005/,
+    modes: [false],
+  },
+  {
+    args: ["--project", "outside.json"],
+    exit: 2,
+    diagnostic: /TS2322/,
+    modes: [false],
+  },
 ];
 const cases = commands.flatMap(({ modes = both, ...command }) =>
   modes.map((typecheckMutants) => ({ ...command, typecheckMutants })),
 );
-for (const {
-  project: configuration = "tsconfig.json",
-  options = [],
-  exit,
-  diagnostic,
-  typecheckMutants,
-} of cases) {
-  const typecheckOptions = ["--project", configuration, ...options];
-  const label = `tsc ${typecheckOptions.join(" ")} typecheckMutants=${typecheckMutants}`;
+for (const { args, exit, diagnostic, reused, typecheckMutants } of cases) {
+  const label = `tsc ${args.join(" ")} typecheckMutants=${typecheckMutants}`;
   const config = {
     source: { include: ["subject.ts"] },
     capture: Object.keys(inputs),
@@ -131,7 +153,7 @@ for (const {
         cwd: ".",
         timeoutMs: 30000,
         typecheckMutants,
-        typecheck: [process.execPath, typescriptCompiler, ...typecheckOptions],
+        typecheck: [process.execPath, typescriptCompiler, ...args],
         test: [
           process.execPath,
           "--test",
@@ -170,7 +192,7 @@ for (const {
     assert.equal(mutation.outcomes.length, 6);
     assert.ok(mutation.outcomes.every((row) => row.verdict === "unassessed"));
     results.push({
-      options: typecheckOptions,
+      args,
       typecheckMutants,
       typecheck: "failed",
     });
@@ -179,11 +201,10 @@ for (const {
   }
   assert.equal(child.status, 0, child.stdout + child.stderr);
   assert.equal(typecheck.state, "passed");
-  // The helper stands in only for a command with no other option, and only
-  // when no mutant's rejection depends on it.
+  // The helper stands in only when no mutant's rejection depends on it.
   assert.equal(
     typecheck.reusedFrom,
-    options.length || typecheckMutants ? undefined : "compilerStrictness",
+    reused && !typecheckMutants ? "compilerStrictness" : undefined,
   );
   assert.equal(mutation.complete, true);
   const verdicts = {};
@@ -206,7 +227,7 @@ for (const {
       extreme.every((row) => row.verdict !== "compile-error"),
   );
   results.push({
-    options: typecheckOptions,
+    args,
     typecheckMutants,
     typecheck: typecheck.reusedFrom ?? "ran",
     verdicts,

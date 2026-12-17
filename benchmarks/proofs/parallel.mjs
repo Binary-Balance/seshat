@@ -328,8 +328,9 @@ async function check(name, workers, mode = "normal", signal, attempt = 1) {
         const count = Math.min(workers ?? 1, 4);
         assert.equal(result.mutation.workersUsed, count);
         assert.equal(result.mutation.workerBaselineJobs, (count - 1) * 2);
-        // Two compiler helpers replace tsc, leaving two baselines and two coverage runs.
-        assert.equal(result.jobsAttempted, 8 + 2 + 6 + (count - 1) * 2);
+        // Two compiler helpers, then two tsc runs (their commands hold more than
+        // --noEmit and a project argument), two baselines and two coverage runs.
+        assert.equal(result.jobsAttempted, 8 + 2 + 8 + (count - 1) * 2);
         let active = 0,
           peak = 0;
         const activeRoots = new Set();
