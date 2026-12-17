@@ -84,9 +84,11 @@ baseline artifacts and member hashes match the candidate from the
 [previous comparison](assessment-release-verdicts.md). The
 [comparison data](second-review-release-verdicts.json) records revisions,
 changed proofs, individual differences, measurements and script hashes.
-The fixture sources and operator fixture hashes match; two example
-READMEs changed. The CLI and parallel proofs changed their expected job
-counts for the extra `tsc` job.
+The fixture sources and operator fixture hashes match; in the fixture
+directories only two example READMEs changed. Of the 16 report generators
+the comparator tracks, the CLI and parallel proofs changed, both for the
+extra `tsc` job. Other proof scripts changed too, including the Jest and
+selection proofs that added cases.
 
 The retained reports do not exercise every fix. They hold no case for
 pseudo-testing a function with no retained statements
@@ -107,19 +109,21 @@ with these changes:
 - The verifier and comparator name the new versions, builds and previous
   comparison.
 - The comparator accepts the two changed example READMEs, the nine
-  commits that changed proofs, examples or workflows, and the two changed
-  generators. Its continuity check counts the six cases the previous
-  comparison added as part of the 0.20.4 side. It records how many setups
-  reuse the typecheck in each report.
+  commits since the 0.20.4 tag that changed proofs, examples or
+  workflows, and the two changed generators. Its continuity check counts
+  the six cases the previous comparison added as part of the 0.20.4 side.
+  It records how many setups reuse the typecheck in each report.
 - The final check drops the score and subtest rules of the previous
   release. It adds rules for the `tsc` job fields, the job counts, the
-  reuse totals, the progress line and the added cases, and asserts each
-  count given in the sections above. The verifier and comparator assert
-  the artifact, file, commit and generator counts in this section. A
-  difference at a path no rule covers fails the check. The rules kept
-  from 0.20.4 for
-  diagnostic text, temporary paths and the order of the slowest
-  executions accept any replacement value at those paths.
+  reuse totals, the progress line and the added cases, and asserts the
+  main totals given above. It classifies each difference it walks in the
+  paired reports and fails on a path no rule covers. It does not check
+  every field of an added case. The rules kept from 0.20.4 for diagnostic
+  text, temporary paths and the order of the slowest executions accept
+  any replacement value at those paths.
+
+The other statements in this note are results read from the data and
+the proofs, not assertions of these scripts.
 
 These are occurrences in retained CI output. Some Alpine reports occur
 both on their own and in summaries. No fixtures were rerun for this
