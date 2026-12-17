@@ -66,10 +66,10 @@ that file; malformed or conflicting maps remain unavailable.
 
 Node records file coverage only in direct test children with a matching parent
 PID, execution ID and entry file. In their descendants, the preload invalidates
-attribution when Node resolves an assessed source. This happens before
-instrumentation so even a child killed before exit leaves evidence. Helpers
-that resolve no assessed source stay outside the test harness. The file observer
-uses the diagnostic first-body boundary and finalizes after synchronous
+attribution when Node resolves an assessed source or a worker thread starts.
+Resolution happens before instrumentation so even a child killed before exit
+leaves evidence. Helpers that do neither stay outside the test harness. The
+file observer uses the diagnostic first-body boundary and finalizes after synchronous
 exit listeners, including later application cleanup. Changes to that exit
 boundary disable attribution. Child observations use bounded exclusive files
 in the existing job-artifact namespace; root receipts validate ownership,
@@ -139,9 +139,14 @@ Seshat's environment. After the tests it fails the file with
 `worker-coverage-unsupported`, so the coverage job is an execution error in
 place of the `EEXIST`, a wrong selection or a zero-coverage skip. A worker that
 loads no assessed code gets the same error: from the main thread it cannot be
-told apart from one that lost its environment. A worker inside a forked process
-still shares that process's invalidation marker and uses full commands. Like
-the fork itself, it is not detected when started without Seshat's environment.
+told apart from one that lost its environment.
+
+A forked process has no file receipt to fail, so a worker thread started there
+marks attribution unavailable and the run uses full commands, as for #408.
+Before this, a fork's worker started with `env: {}` left attribution complete:
+the CLI dropped the only killing test file and reported the function as
+pseudo-tested. A fork started without Seshat's environment is still not
+detected.
 
 The thread Node starts for `module.register()` hooks is exempt, so those setups
 keep selection. It is recognised by Node's internal class name

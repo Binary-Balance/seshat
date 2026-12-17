@@ -44,7 +44,10 @@ const aliases = {
 // A test whose assessed code runs only in a worker thread, with and without
 // Seshat's environment. Coverage of worker threads is unsupported (#429).
 const workers = ["worker", "worker-env"];
-const nodeCases = ["fork", ...workers, ...Object.keys(aliases)];
+// A test forks a process, which may run the assessed code in a worker thread
+// started without Seshat's environment.
+const forks = ["fork", "fork-worker"];
+const nodeCases = [...forks, ...workers, ...Object.keys(aliases)];
 const valid = [
   "normal",
   "module",
@@ -263,7 +266,7 @@ for (const runner of runners) {
         `module.exports={preset:'jest-expo',rootDir:__dirname,testMatch:['<rootDir>/*.test.tsx'],maxWorkers:1};\n`,
       );
     const config = structuredClone(base);
-    if (["ignored", "ignored-cold", "fork", ...workers].includes(name)) {
+    if (["ignored", "ignored-cold", ...forks, ...workers].includes(name)) {
       // Only the second file can kill a decision mutant. The first either
       // exercises a neighbour or leaves all visible counters at zero.
       write(
@@ -272,20 +275,28 @@ for (const runner of runners) {
           ? unrelated
           : imports + `test('neighbour',()=>{${check("equivalent(2)===2")}});`,
       );
-      if (name === "fork" || workers.includes(name)) {
+      if (forks.includes(name) || workers.includes(name)) {
         config.capture.push("consumer.mjs");
         write(
           "consumer.mjs",
           "import {decision} from './target.ts';process.exitCode=decision(2)?0:1;",
         );
+        if (name === "fork-worker") {
+          config.capture.push("starter.mjs");
+          write(
+            "starter.mjs",
+            `import {Worker} from 'node:worker_threads';
+new Worker(new URL('./consumer.mjs',import.meta.url),{env:{}}).on('exit',code=>{process.exitCode=code;});`,
+          );
+        }
         write(
           second,
           `import {test} from 'node:test';import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';import {once} from 'node:events';
 import {Worker} from 'node:worker_threads';
 test('consumer',async()=>{const [code]=await once(${
-            name === "fork"
-              ? "fork('./consumer.mjs')"
+            forks.includes(name)
+              ? `fork('./${name === "fork" ? "consumer" : "starter"}.mjs')`
               : `new Worker(new URL('./consumer.mjs',import.meta.url)${name === "worker-env" ? ",{env:{}}" : ""})`
           },'exit');assert.equal(code,0);});`,
         );
@@ -517,7 +528,9 @@ test('consumer',async()=>{const [code]=await once(${
         .flatMap((row) => row.setups.map((setup) => setup.selection))
         .filter(Boolean);
       const fallback =
-        ["missing", "reset", "late-delete", "filter", "fork"].includes(name) ||
+        ["missing", "reset", "late-delete", "filter", ...forks].includes(
+          name,
+        ) ||
         Object.hasOwn(aliases, name) ||
         (jest && name === "concurrent");
       if (name === "ignored" || name === "ignored-cold") {
@@ -619,17 +632,19 @@ test('consumer',async()=>{const [code]=await once(${
               "a confirmed job must not repeat the tests it ran",
             );
       }
-      if (name === "fork") {
+      if (forks.includes(name)) {
         assert.equal(selected.complete, true);
         assert.deepEqual(selected.result.setups[0].selection, {
           state: "unavailable",
           reason: "attribution-unavailable",
         });
-        assert.ok(
-          selected.result.pseudoTesting.outcomes.some(
-            (row) => row.name === "decision" && row.verdict === "killed",
-          ),
-        );
+        // A worker's counters are not promised, so nor is its pseudo-testing.
+        if (name === "fork")
+          assert.ok(
+            selected.result.pseudoTesting.outcomes.some(
+              (row) => row.name === "decision" && row.verdict === "killed",
+            ),
+          );
         assert.ok(
           selected.result.mutation.outcomes.some(
             (row) => row.kind === "comparison" && row.verdict === "killed",

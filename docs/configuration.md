@@ -715,9 +715,10 @@ Selection supports these verified routes:
   `SESHAT_NODE_ISTANBUL=1` on its test processes, as the supplied recipe does. Concurrent
   files and test bodies are supported; skipped/todo workloads and changes to
   the observed process exit boundary retain full commands. If a test launches
-  another Node process that resolves an assessed source, Seshat uses the full
-  command because the subprocess has no test-file attribution. Keep the managed
-  environment and preloads in those processes or disable test selection.
+  another Node process that resolves an assessed source or starts a worker
+  thread, Seshat uses the full command because the subprocess has no test-file
+  attribution. Keep the managed environment and preloads in those processes or
+  disable test selection.
   Coverage of code that runs in a worker thread is not collected, with or
   without test selection: the recipe can lose a worker's counters, so code
   that only a worker runs can be reported as uncovered and is then not

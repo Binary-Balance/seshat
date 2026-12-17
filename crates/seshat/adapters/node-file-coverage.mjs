@@ -67,11 +67,21 @@ if (
           return result;
         },
       });
+      // A worker started without Seshat's environment has no such hook.
+      onWorker(invalidate);
     } else if (isMainThread && typeof file === "string" && isAbsolute(file)) {
       // A worker thread has its test's PID, so it must not write the receipt.
       observeTest(sources, stem, invalidate);
     }
   }
+}
+
+// Node's thread for module.register() hooks runs no test code. Its class name
+// is internal, so a change fails closed: any other thread counts as a worker.
+function onWorker(listener) {
+  subscribe("worker_threads", ({ worker }) => {
+    if (worker.constructor.name !== "InternalWorker") listener();
+  });
 }
 
 function observeTest(sources, stem, invalidate) {
@@ -82,10 +92,7 @@ function observeTest(sources, stem, invalidate) {
   // A worker thread's counters can be lost: one that is terminated writes
   // none, and the collector may name its file by this PID. The main thread
   // sees every start, even of a worker without Seshat's environment.
-  subscribe("worker_threads", (message) => {
-    // Node's thread for module.register() hooks runs no test code. Its class
-    // name is internal, so a change fails closed: any other thread is refused.
-    if (message.worker.constructor.name === "InternalWorker") return;
+  onWorker(() => {
     worker = true;
     invalidate();
   });

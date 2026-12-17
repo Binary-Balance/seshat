@@ -456,6 +456,25 @@ test('threads',async()=>{
   assert.equal(result.testEvidence.fileCoverage.complete, false);
 });
 
+test("a fork's worker without the environment invalidates attribution", () => {
+  write("bare.mjs", "import {value} from './body.mjs';value();");
+  write(
+    "starter.mjs",
+    `import {Worker} from 'node:worker_threads';
+new Worker(new URL('./bare.mjs',import.meta.url),{env:{}});`,
+  );
+  const { child, result } =
+    run(`import {test} from 'node:test';import {fork} from 'node:child_process';
+import {once} from 'node:events';import assert from 'node:assert/strict';
+test('threads',async()=>{
+  const [code]=await once(fork('./starter.mjs'),'exit');
+  assert.equal(code,0);
+});`);
+  assert.equal(child.status, 0, child.stdout + child.stderr);
+  assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
+  assert.equal(result.testEvidence.fileCoverage.complete, false);
+});
+
 {
   const post =
     "import {parentPort} from 'node:worker_threads';parentPort.postMessage(1);";

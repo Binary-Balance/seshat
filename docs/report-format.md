@@ -552,8 +552,8 @@ The selected set covers any executed code in the source file, rather than only
 the exact mutant. Module-level and module-load coverage use full commands.
 A mutant inside a wholly ignored function uses the full command with reason
 `coverage-suppressed` when selection is otherwise available. If a Node test
-descendant resolves an assessed source, the setup reports
-`attribution-unavailable` and uses full commands. If a Node test file starts a
+descendant resolves an assessed source or starts a worker thread, the setup
+reports `attribution-unavailable` and uses full commands. If a Node test file starts a
 worker thread while selection is on, the setup's coverage job is an
 `execution-error` and no mutant runs. Its `diagnostic` in the JSON report
 contains `Seshat worker-coverage-unsupported`; see

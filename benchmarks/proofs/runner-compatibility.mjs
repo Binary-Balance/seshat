@@ -53,7 +53,7 @@ export function runSuites({
         "--deps",
         jestDeps,
         "--cases",
-        "normal,parallel,cleanup,empty,filter,changed,reset,late-delete,query,module-query,fork,worker,worker-env",
+        "normal,parallel,cleanup,empty,filter,changed,reset,late-delete,query,module-query,fork,fork-worker,worker,worker-env",
       ],
     ],
   ]) {
