@@ -463,7 +463,21 @@ test('threads',async()=>{
   write("worker.mjs", "import {value} from './body.mjs';value();" + post);
   write("idle.mjs", "import './worker.mjs';setInterval(()=>{},1000);");
   write("quiet.mjs", post);
-  write("bare.mjs", "import {value} from './body.mjs';value();");
+  // A limit row must show that its worker ran the assessed call in that run.
+  const ran = join(work, "ran");
+  write(
+    "bare.mjs",
+    "import {value} from './body.mjs';import {writeFileSync} from 'node:fs';value();writeFileSync(new URL('./ran',import.meta.url),'');",
+  );
+  // The same from a worker's own --require script, ending before its imports.
+  write(
+    "call.cjs",
+    `if(!require('node:worker_threads').isMainThread){
+  require('./body.mjs').value();
+  require('node:fs').writeFileSync(require('node:path').join(__dirname,'ran'),'');
+  process.exit(0);
+}`,
+  );
   const head = `import {test} from 'node:test';import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';import {once} from 'node:events';
 import {register} from 'node:module';import {Worker} from 'node:worker_threads';
@@ -490,6 +504,10 @@ test('worker',async()=>{
     ["hooks", "new URL('./bare.mjs',import.meta.url)"],
     ["bare-hooks", `new URL('./bare.mjs',import.meta.url)${stripped}`],
     ["eval-hooks", evaluated],
+    [
+      "quick-hooks",
+      "new URL('./empty.cjs',import.meta.url),{execArgv:['--require','./call.cjs']}",
+    ],
   ])
     write(
       `${name}.mjs`,
@@ -499,19 +517,34 @@ export async function initialize(){
   if(code!==0)throw Error('worker failed');
 }`,
     );
+  write(
+    "stop-hooks.mjs",
+    `import {writeFileSync} from 'node:fs';import {Worker} from 'node:worker_threads';
+export async function initialize(){
+  const worker=new Worker(new URL('./bare.mjs',import.meta.url)),id=worker.threadId;
+  await worker.terminate();
+  if(id>0)writeFileSync(new URL('./ran',import.meta.url),'');
+}`,
+  );
   const hooked = (name) =>
     head + `test('loader',()=>{register('./${name}.mjs',import.meta.url);});`;
   // A fork's --require script starts a worker before Seshat's imports run.
   const bare = "require('node:path').join(__dirname,'bare.mjs')";
-  for (const [name, worker] of [
+  for (const [name, worker, rest = ""] of [
     ["early", bare],
     ["bare-early", bare + stripped],
     ["eval-early", evaluated],
+    // The worker inherits this script and ends in it.
+    [
+      "quick-early",
+      bare.replace("bare.mjs", "empty.cjs"),
+      "require('./call.cjs');",
+    ],
   ])
     write(
       `${name}.cjs`,
       `const {Worker,isMainThread}=require('node:worker_threads');
-if(isMainThread)new Worker(${worker}).on('exit',code=>{process.exitCode=code;});`,
+if(isMainThread)new Worker(${worker}).on('exit',code=>{process.exitCode=code;});${rest}`,
     );
   write("empty.cjs", "");
   write(
@@ -543,6 +576,14 @@ new Worker(new URL('./bare.mjs',import.meta.url),{env:{}});`,
       "starts in an exit listener",
       head +
         `test('worker',()=>{process.on('exit',()=>{
+  new Worker(new URL('./worker.mjs',import.meta.url),{env:{}});
+});});`,
+    ],
+    [
+      "starts behind a read-only stack formatter",
+      head +
+        `test('worker',()=>{process.on('exit',()=>{
+  Object.defineProperty(Error,'prepareStackTrace',{value:()=>'',writable:false});
   new Worker(new URL('./worker.mjs',import.meta.url),{env:{}});
 });});`,
     ],
@@ -585,20 +626,29 @@ new Worker(new URL('./bare.mjs',import.meta.url),{env:{}});`,
     });
   }
 
-  // Known limits, pinned so that a change shows. The test's main thread
-  // cannot see these threads, and none of them runs Seshat's preload.
+  // Known limits, pinned so that a change shows. Seshat watches worker starts
+  // from the test's main thread, and from a fork once its preload has loaded
+  // there. These start elsewhere and never run the preload themselves.
   for (const [name, body] of [
     ["without the environment in a loader hook", hooked("bare-hooks")],
     ["evaluated in a loader hook", hooked("eval-hooks")],
+    [
+      "that ends in its own --require script in a loader hook",
+      hooked("quick-hooks"),
+    ],
+    ["terminated at once in a loader hook", hooked("stop-hooks")],
     [
       "without the environment in a fork's --require script",
       early("bare-early"),
     ],
     ["evaluated in a fork's --require script", early("eval-early")],
+    ["that ends in a fork's --require script", early("quick-early")],
   ]) {
     test(`a worker thread ${name} goes unseen`, () => {
+      rmSync(ran, { force: true });
       const { child, result } = run(body);
       assert.equal(child.status, 0, child.stdout + child.stderr);
+      assert.equal(existsSync(ran), true, "the worker must have run");
       assert.equal(result.adapterError, undefined);
       assert.equal(result.testEvidence.fileCoverage.complete, true);
     });
@@ -621,6 +671,14 @@ new Worker(new URL('./bare.mjs',import.meta.url),{env:{}});`,
       "registered in a test",
       prelude +
         "import {register} from 'node:module';test('loader',()=>{register('data:text/javascript,');value();});",
+    ],
+    [
+      "registered behind a read-only stack formatter and no stack limit",
+      prelude +
+        `import {register} from 'node:module';test('loader',()=>{
+  Object.defineProperty(Error,'prepareStackTrace',{value:()=>'',writable:false});
+  Error.stackTraceLimit=0;register('data:text/javascript,');value();
+});`,
     ],
     ...[
       ["--import", "register.mjs"],

@@ -727,13 +727,15 @@ Selection supports these verified routes:
   counters could select the wrong tests. Seshat prints the error under the
   setup. Setting `"testSelection": false` removes the error, not the coverage
   limit. The thread Node starts for `module.register()` hooks is exempt.
-  Seshat cannot see a worker thread that a `module.register()` hook starts, or
-  one that a forked process starts from a `--require` script, when that worker
-  also runs without Seshat's preload: one started without the managed
-  environment, or a classic `eval` worker. As with a process started without
-  the managed environment, selection can then leave out a killing test, so
-  the score can read too low, never too high. Keep the managed environment
-  and preloads in such workers or disable test selection.
+  Seshat observes worker starts from the test's main thread, and from a
+  forked process, only after its own preload has loaded there. A worker
+  started inside a `module.register()` hook thread, or by a `--require`
+  script that runs before Seshat's preload, is detected only if that worker
+  itself gets as far as running Seshat's preload. One that ends first, runs
+  without the managed environment or is a classic `eval` worker does not.
+  A killing test can then be left out, so the score can read too low, never
+  too high. Set `"testSelection": false` for a project that starts workers
+  there.
 
 It selects every test file that executes any code in the mutated source file,
 including file hooks. This is a conservative superset of the files covering

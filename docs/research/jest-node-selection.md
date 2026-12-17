@@ -157,30 +157,50 @@ The thread Node starts for `module.register()` hooks is exempt, so those setups
 keep selection. A class name is not evidence: a test can name its own `Worker`
 subclass `InternalWorker`. The thread is exempt only when the call stack shows
 that Node's `node:internal/modules/esm/hooks` module constructed it. Any other
-caller, or a stack too short to tell, counts as a worker. Code that forges
-that module's file name through `node:vm` would pass; that is not guarded
-against. Registration in a
-test, by an `--import` script and by a `--require` script that a fork inherits
-all keep attribution, and the subclass is refused, on Node 24.20.0 and 24.24.0.
+caller, or a stack that cannot be read, counts as a worker. The stack is read
+with `util.getCallSites`, which code under test cannot redirect: a read-only
+`Error.prepareStackTrace` and an `Error.stackTraceLimit` of zero change
+neither the refusal nor the exemption. Code that forges that module's file
+name through `node:vm` would pass; that is not guarded against. Registration
+in a test, by an `--import` script and by a `--require` script that a fork
+inherits all keep attribution, and the subclass is refused, on Node 24.20.0
+and 24.24.0.
 
-A worker thread also reports itself from its own preload, because the main
-thread cannot see every start. This catches a worker that a
-`module.register()` hook starts in Node's loader thread, and one that a forked
-process starts from a `--require` script before Seshat's imports run. It needs
-the worker to run Seshat's `--import` preload. A worker started without
-Seshat's environment does not, and nor does a classic `eval` worker: Node runs
-no `--import` preload in one. The harness pins both kinds as unseen in both
-places, a `module.register()` hook and a fork's `--require` script.
+Seshat observes worker starts from the test's main thread, and from a forked
+process, only after its own preload has loaded there. Node runs no `--import`
+preload in its loader thread, and runs `--require` scripts before any
+`--import`. So a worker started inside a `module.register()` hook thread, or
+by a `--require` script that runs before Seshat's preload, is not observed
+where it starts. A worker thread therefore also reports itself from its own
+preload. That detects such a worker only if it gets as far as running
+Seshat's preload. It does not when it:
 
-In each, selection can leave out a killing test, so the score can read too
-low. This is the same limit as a process started without Seshat's environment.
-No small check closes them: the only signals the main thread has are that
-`module.register()` was called and that a fork has a `--require` script, which
-ordinary setups also do. A `--require` preload would see all four. On Node
-24.20.0 and 24.24.0 one from `NODE_OPTIONS` ran in the loader thread, where it
-saw a worker start without the environment, and ran before a fork's own
-`--require` script. That changes how Seshat installs its preload and is left
-for separate work.
+- ends in its own `--require` script;
+- is terminated at once by its starter;
+- is started without Seshat's environment;
+- is a classic `eval` worker, in which Node runs no `--import` preload.
+
+The harness pins seven such starts as unseen: all four in a
+`module.register()` hook, and all but immediate termination in a fork's
+`--require` script. Each row also requires a fresh signal that the worker ran
+the assessed call in that run, and each fails when its worker start is
+replaced with a no-op.
+
+The effect is that a killing test can be left out, so the score can read too
+low, never too high. The direction was checked through the CLI on Node
+24.24.0. A worker that inherited everything and made the only killing call in
+a `--require` script, started once from a fork's `--require` script and once
+from a hook registered in the test, kept selection available each time and
+scored 0% against 20% with selection off. The remedy is
+`"testSelection": false`.
+
+No small check closes this: the only signals the main thread has are that
+`module.register()` was called and that a process has a `--require` script,
+which ordinary setups also do. A `--require` preload would observe these
+starts. On Node 24.20.0 and 24.24.0 one from `NODE_OPTIONS` ran in the loader
+thread, where it saw a worker start without the environment, and ran before a
+fork's own `--require` script. That changes how Seshat installs its preload
+and is left for separate work.
 
 With selection off the preload is inactive and nothing detects the loss. Code
 that only a worker runs can be reported as uncovered and is then not

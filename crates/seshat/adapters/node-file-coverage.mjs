@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { isAbsolute, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getCallSites } from "node:util";
 import { isMainThread } from "node:worker_threads";
 import { observeCoverage } from "./coverage-observer.cjs";
 
@@ -91,26 +92,24 @@ if (
 // Node's thread for module.register() hooks runs no test code, so it is not
 // reported. Only a thread that Node's hooks module constructs is taken for it:
 // a test can name its own Worker subclass InternalWorker. Anything else, or a
-// stack too short to tell, counts as a worker.
+// stack that cannot be read, counts as a worker.
 function onWorker(listener) {
   subscribe("worker_threads", () => {
-    const prepare = Error.prepareStackTrace;
-    let files;
+    const constructor = "node:internal/worker";
+    let loader = false;
     try {
-      Error.prepareStackTrace = (_, sites) =>
-        sites.map((site) => site.getFileName());
-      files = new Error().stack;
-    } finally {
-      Error.prepareStackTrace = prepare;
+      // Unlike Error.prepareStackTrace, this cannot be replaced or frozen by
+      // the code under test.
+      const scripts = getCallSites().map((site) => site.scriptName),
+        first = scripts.indexOf(constructor);
+      loader =
+        first >= 0 &&
+        scripts.slice(first).find((script) => script !== constructor) ===
+          "node:internal/modules/esm/hooks";
+    } catch {
+      // No evidence: report the thread.
     }
-    const constructor = "node:internal/worker",
-      first = Array.isArray(files) ? files.indexOf(constructor) : -1;
-    if (
-      first < 0 ||
-      files.slice(first).find((file) => file !== constructor) !==
-        "node:internal/modules/esm/hooks"
-    )
-      listener();
+    if (!loader) listener();
   });
 }
 
