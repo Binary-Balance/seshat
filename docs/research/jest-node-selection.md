@@ -23,6 +23,8 @@ options use the full command. Jest concurrent bodies, skipped/todo workloads,
 custom environments/transforms, worker threads, global lifecycle hooks and V8
 coverage do not establish selection evidence. Node skip/todo workloads and
 replacement of the observed process exit boundary also use full commands.
+A Node test file that starts a worker thread fails the coverage job; see
+[worker threads](#worker-threads).
 Helper-declared Node tests retain their entry-file ownership; when the first
 body boundary cannot be established, coverage attribution remains unavailable.
 
@@ -64,10 +66,10 @@ that file; malformed or conflicting maps remain unavailable.
 
 Node records file coverage only in direct test children with a matching parent
 PID, execution ID and entry file. In their descendants, the preload invalidates
-attribution when Node resolves an assessed source. This happens before
-instrumentation so even a child killed before exit leaves evidence. Helpers
-that resolve no assessed source stay outside the test harness. The file observer
-uses the diagnostic first-body boundary and finalizes after synchronous
+attribution when Node resolves an assessed source or a worker thread starts.
+Resolution happens before instrumentation so even a child killed before exit
+leaves evidence. Helpers that do neither stay outside the test harness. The
+file observer uses the diagnostic first-body boundary and finalizes after synchronous
 exit listeners, including later application cleanup. Changes to that exit
 boundary disable attribution. Child observations use bounded exclusive files
 in the existing job-artifact namespace; root receipts validate ownership,
@@ -91,6 +93,121 @@ failures, including an assertion plus that hook failure, can kill a mutant;
 suite cleanup errors cannot. Node preserves its existing timeout and combined
 assertion/hook behaviour. Selection is checked against each runner's full-command
 control rather than assigning a new cross-runner policy.
+
+## Worker threads
+
+[#429](https://github.com/Binary-Balance/seshat/issues/429): a worker thread
+has its test's PID. The preload ran in the worker as if it were the test, so
+both wrote the same exclusive file receipt and the second write failed with
+`EEXIST`. The collector recipe names counter files by PID and writes them at
+exit, so the test's own write also replaces the worker's counters. With
+selection on this always happens, because the observer gives the test's main
+thread a coverage root.
+
+Measured on Linux x64 with Node 24.24.0 and the supplied recipe. The worker
+calls a function that nothing else calls; "reads 0" means the merged report
+shows that function as never called.
+
+| Worker                               | Selection on, before          | Selection off | Thread-unique counter files |
+| ------------------------------------ | ----------------------------- | ------------- | --------------------------- |
+| Exits; the test loads the source too | job fails, `EEXIST`           | reads 0       | correct                     |
+| Exits; the test loads no source      | job fails, `EEXIST`           | correct       | correct                     |
+| Terminated by the test               | attribution complete, reads 0 | reads 0       | reads 0                     |
+| Still running when the tests end     | attribution complete, reads 0 | reads 0       | reads 0                     |
+| Started with `execArgv: []`          | job fails, `EEXIST`           | reads 0       | reads 0                     |
+| Started with `env: {}`               | attribution complete, reads 0 | correct       | correct                     |
+| Loads no assessed code               | job fails, `EEXIST`           | no effect     | no effect                   |
+
+Through the CLI, the `env: {}` case kept selection available, dropped the only
+test file that kills the mutant and scored 0% against 20% with selection off.
+
+The last column is a trial copy of the recipe that added the thread ID to the
+file name. It fixes workers that exit normally. A terminated or still-running
+worker runs no exit listener and writes nothing. A worker started without the
+recipe's preload is not instrumented. So thread-unique files alone cannot make
+worker coverage reliable; the recipe would also need to fail when a worker
+leaves no counters. The recipes are unchanged here.
+
+Marking attribution unavailable was tried first. Operator verdicts then matched
+the full-command run, but the worker's function still read as uncovered and was
+not pseudo-tested, so lost counters were still accepted.
+
+Decision: worker-thread coverage is unsupported on the Node route. With
+selection on, the test's main thread notes every worker start through Node's
+`worker_threads` diagnostics channel, which also sees a worker started without
+Seshat's environment. It leaves a marker beside the file receipts, and the
+reporter turns a marker into the receipt's `adapterError`,
+`worker-coverage-unsupported`, and an error count. The coverage job is then an
+execution error in place of the `EEXIST`, a wrong selection or a zero-coverage
+skip, and Seshat prints the error under the setup as it does for the Vitest
+browser adapter. A marker does not depend on command output, which a job keeps
+only 1,000 characters of per stream, or on the exit path: a worker started in
+an `exit` listener is refused too. A worker that loads no assessed code gets
+the same error: from the main thread it cannot be told apart from one that lost
+its environment.
+
+A forked process has no file receipt to fail, so a worker thread started there
+marks attribution unavailable and the run uses full commands, as for #408.
+Before this, a fork's worker started with `env: {}` left attribution complete:
+the CLI dropped the only killing test file and reported the function as
+pseudo-tested. A fork started without Seshat's environment is still not
+detected.
+
+The thread Node starts for `module.register()` hooks is exempt, so those setups
+keep selection. A class name is not evidence: a test can name its own `Worker`
+subclass `InternalWorker`. The thread is exempt only when the call stack shows
+that Node's `node:internal/modules/esm/hooks` module constructed it. Any other
+caller, or a stack that cannot be read, counts as a worker. The stack is read
+with `util.getCallSites`, which does not go through `Error.prepareStackTrace`
+or `Error.stackTraceLimit`: a read-only formatter and a limit of zero change
+neither the refusal nor the exemption. Code that forges that module's file
+name through `node:vm`, or replaces `util.getCallSites` and calls
+`module.syncBuiltinESMExports()`, would pass; that is not guarded against.
+Registration in a test, by an `--import` script and by a `--require` script
+that a fork inherits all keep attribution, and the subclass is refused, on
+Node 24.20.0 and 24.24.0.
+
+Seshat observes worker starts from the test's main thread, and from a forked
+process, only after its own preload has loaded there. Node runs no `--import`
+preload in its loader thread, and runs `--require` scripts before any
+`--import`. So a worker started inside a `module.register()` hook thread, or
+by a `--require` script that runs before Seshat's preload, is not observed
+where it starts. A worker thread therefore also reports itself from its own
+preload. That detects such a worker only if it gets as far as running
+Seshat's preload. It does not when it:
+
+- ends in its own `--require` script;
+- is terminated by its starter before its imports run;
+- is started without Seshat's environment;
+- is a classic `eval` worker, in which Node runs no `--import` preload.
+
+The harness pins seven such starts as unseen: all four in a
+`module.register()` hook, and all but termination before imports in a fork's
+`--require` script. Each row also requires a fresh signal from that run. In
+six the worker writes it after the assessed call. The terminated worker is
+held in a `--require` script until its hook terminates it, so the hook writes
+the signal once a thread has really started. Each row fails when its worker
+start is replaced with a no-op.
+
+The effect is that a killing test can be left out, so the score can read too
+low, never too high. The direction was checked through the CLI on Node
+24.24.0. A worker that inherited everything and made the only killing call in
+a `--require` script, started once from a fork's `--require` script and once
+from a hook registered in the test, kept selection available each time and
+scored 0% against 20% with selection off. The remedy is
+`"testSelection": false`.
+
+No small check closes this: the only signals the main thread has are that
+`module.register()` was called and that a process has a `--require` script,
+which ordinary setups also do. A `--require` preload would observe these
+starts. On Node 24.20.0 and 24.24.0 one from `NODE_OPTIONS` ran in the loader
+thread, where it saw a worker start without the environment, and ran before a
+fork's own `--require` script. That changes how Seshat installs its preload
+and is left for separate work.
+
+With selection off the preload is inactive and nothing detects the loss. Code
+that only a worker runs can be reported as uncovered and is then not
+pseudo-tested; its operator mutants still run.
 
 ## Architecture decision
 
@@ -149,10 +266,16 @@ denied, 85 CLI scenarios plus legacy parity, eight shared-observer checks and
 twenty-one Node-adapter checks. Jest producer checks passed against both recorded
 Expo versions, including Node 24.20.0 controls and the unrelated-file regression.
 
-CI repeats twenty-two Node cases and eighteen Jest cases on minimum Node
-24.20.0/Linux x64. Latest-Node compatibility checks repeat ten Node cases and
-eight Jest cases across the five supported hosts. These checks validate the
-PR head rather than relying only on the retained development samples.
+When #186 merged, CI repeated twenty-two Node cases and eighteen Jest cases on
+minimum Node 24.20.0/Linux x64, and the latest-Node compatibility checks
+repeated ten Node cases and eight Jest cases across the five supported hosts.
+After #429, the Linux x64 job runs twenty-nine Node cases, twenty-one Jest
+cases and the Node adapter harness on 24.20.0. The compatibility checks run
+fourteen Node cases and eight Jest cases on the latest Node 24 on each host.
+The two direct worker cases, `worker` and `worker-env`, assert a refusal and are
+not entries in the proof's `comparisons` array, so its count omits them. These
+checks validate the PR head rather than relying only on the retained
+development samples.
 
 Independent review reproduced an unsafe omission before the URL guard: a query
 import bypassed instrumentation, so full mutation execution scored 50% while

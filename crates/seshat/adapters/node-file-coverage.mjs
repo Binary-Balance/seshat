@@ -1,8 +1,10 @@
-import { tracingChannel } from "node:diagnostics_channel";
+import { subscribe, tracingChannel } from "node:diagnostics_channel";
 import { readFileSync, writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { isAbsolute, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getCallSites } from "node:util";
+import { isMainThread } from "node:worker_threads";
 import { observeCoverage } from "./coverage-observer.cjs";
 
 const supported =
@@ -40,18 +42,27 @@ if (
     new Set(sources).size === sources.length
   ) {
     const stem = `${process.env.SESHAT_RECEIPT}.events-node-${process.pid}`;
-    let invalidated = false;
-    const invalidate = () => {
-      if (invalidated) return;
+    const mark = (kind) => {
       try {
-        writeFileSync(`${stem}.invalid`, executionId, { flag: "wx" });
+        writeFileSync(`${stem}.${kind}`, executionId, { flag: "wx" });
       } catch (error) {
         // Worker threads share a PID. One marker rules out the whole process.
         if (error.code !== "EEXIST") throw error;
       }
+    };
+    let invalidated = false;
+    const invalidate = () => {
+      if (invalidated) return;
+      mark("invalid");
       invalidated = true;
     };
+    // The reporter turns this marker into the worker-coverage-unsupported
+    // error. A marker survives any amount of test output and any exit path.
+    const refuse = () => mark("worker");
     if (parent.pid !== process.ppid) {
+      // A worker reports itself: it may have started before this process
+      // could watch, as from a --require script.
+      if (!isMainThread) invalidate();
       // Descendants have no test-file receipt. Resolve before the collector
       // can short-circuit loading, even if the child never runs exit hooks.
       const paths = new Set(sources.map(normalize));
@@ -66,16 +77,50 @@ if (
           return result;
         },
       });
+      // A worker started without Seshat's environment has no such hook.
+      onWorker(invalidate);
+    } else if (!isMainThread) {
+      // A worker thread has its test's PID, so it must not write the receipt.
+      // It reports itself: the main thread cannot see into Node's loader thread.
+      refuse();
     } else if (typeof file === "string" && isAbsolute(file)) {
-      observeTest(sources, stem, invalidate);
+      observeTest(sources, stem, invalidate, refuse);
     }
   }
 }
 
-function observeTest(sources, stem, invalidate) {
+// Node's thread for module.register() hooks runs no test code, so it is not
+// reported. Only a thread that Node's hooks module constructs is taken for it:
+// a test can name its own Worker subclass InternalWorker. Anything else, or a
+// stack that cannot be read, counts as a worker.
+function onWorker(listener) {
+  subscribe("worker_threads", () => {
+    const constructor = "node:internal/worker";
+    let loader = false;
+    try {
+      // This does not go through Error.prepareStackTrace, which the code
+      // under test can replace or freeze.
+      const scripts = getCallSites().map((site) => site.scriptName),
+        first = scripts.indexOf(constructor);
+      loader =
+        first >= 0 &&
+        scripts.slice(first).find((script) => script !== constructor) ===
+          "node:internal/modules/esm/hooks";
+    } catch {
+      // No evidence: report the thread.
+    }
+    if (!loader) listener();
+  });
+}
+
+function observeTest(sources, stem, invalidate, refuse) {
   let started = false,
     finished = false;
   const observer = observeCoverage(globalThis, sources, invalidate);
+  // A worker thread's counters can be lost: one that is terminated writes
+  // none, and the collector may name its file by this PID. The main thread
+  // sees every start, even of a worker without Seshat's environment.
+  onWorker(refuse);
   tracingChannel("node.test").start.subscribe((context) => {
     if (
       !started &&

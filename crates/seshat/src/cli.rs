@@ -763,8 +763,9 @@ fn write_setup(output: &mut String, setup: &SetupCheck) {
         let _ = writeln!(output, "  Inferred any error: {error:?}");
     }
     for (phase, check) in [("baseline", &setup.baseline), ("coverage", &setup.coverage)] {
-        // adapterError is the Vitest browser setup file's own failure. Command
-        // diagnostics are cut before Vitest prints it.
+        // adapterError is an adapter's own failure: the Vitest browser setup
+        // file's, or Node's refused worker-thread coverage. Command diagnostics
+        // are cut before the runner prints it.
         for error in [check.evidence_error(), check.adapter_error()]
             .into_iter()
             .flatten()
