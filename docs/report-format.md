@@ -313,8 +313,9 @@ for the setup; see the
 
 `typecheck.reusedFrom: "compilerStrictness"` with `state: "passed"` means the
 compiler findings program had no diagnostics and stood in for `tsc`, which did
-not run. That needs a `tsc` command holding only `--noEmit` and a project
-argument; see [test setups](configuration.md#test-setups) for the full rule.
+not run. That needs a `tsc` command with no argument other than `--noEmit` and
+a project argument; see [test setups](configuration.md#test-setups) for the
+full rule.
 That typecheck adds nothing to `jobsAttempted`, and its `timings.typecheckMs`
 stays `null`.
 

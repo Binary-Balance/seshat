@@ -1167,8 +1167,8 @@ This Linux proof supports **Node 24.20.0**, with its built-in runner,
 Unsupported versions in receipts prevent assessment. Each setup
 runs its baseline, then coverage, sequentially in the
 copy. A configured typecheck runs before the setup's baseline, unless the
-compiler findings helper already stood in for a direct `tsc` command holding
-only `--noEmit` and a project argument (see
+compiler findings helper already stood in for a direct `tsc` command with no
+argument other than `--noEmit` and a project argument (see
 [configuration](../../docs/configuration.md#test-setups)). After a failed job,
 later jobs remain `not-run`. Mutation execution and score thresholds are not part
 of `collect`; use the experimental `check` below for combined assessment.

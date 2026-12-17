@@ -458,10 +458,10 @@ with TypeScript `>=5.0 <7.0` and without `noCheck`, the compiler findings helper
 already builds and checks the same TypeScript program. `tsc` does not run again
 when all of these hold:
 
-- After the script, the command holds only `--noEmit` and a project argument,
-  `--project <path>` or `-p <path>`, spelled exactly so. Any other argument
-  runs `tsc`, however harmless: `tsc` validates, writes or exits under some
-  options, and Seshat does not try to tell which.
+- After the script, the command holds no argument other than `--noEmit` and a
+  project argument, `--project <path>` or `-p <path>`, spelled exactly so. Any
+  other argument runs `tsc`, however harmless: `tsc` validates, writes or
+  exits under some options, and Seshat does not try to tell which.
 - The effective options set `noEmit` and none of `incremental`, `composite`,
   `tsBuildInfoFile`, `generateTrace` or `watch`. `tsc` writes build
   information for an incremental or composite project even under `noEmit`,
