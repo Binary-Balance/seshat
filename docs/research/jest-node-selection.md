@@ -177,16 +177,17 @@ preload. That detects such a worker only if it gets as far as running
 Seshat's preload. It does not when it:
 
 - ends in its own `--require` script;
-- is terminated at once by its starter;
+- is terminated by its starter before its imports run;
 - is started without Seshat's environment;
 - is a classic `eval` worker, in which Node runs no `--import` preload.
 
 The harness pins seven such starts as unseen: all four in a
-`module.register()` hook, and all but immediate termination in a fork's
+`module.register()` hook, and all but termination before imports in a fork's
 `--require` script. Each row also requires a fresh signal from that run. In
-six the worker writes it after the assessed call. The terminated worker runs
-nothing, so its hook writes it once a thread has really started. Each row
-fails when its worker start is replaced with a no-op.
+six the worker writes it after the assessed call. The terminated worker is
+held in a `--require` script until its hook terminates it, so the hook writes
+the signal once a thread has really started. Each row fails when its worker
+start is replaced with a no-op.
 
 The effect is that a killing test can be left out, so the score can read too
 low, never too high. The direction was checked through the CLI on Node

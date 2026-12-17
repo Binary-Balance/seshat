@@ -517,11 +517,17 @@ export async function initialize(){
   if(code!==0)throw Error('worker failed');
 }`,
     );
+  // Held before its imports, so that it cannot reach the preload and report
+  // itself however late the hook terminates it.
+  write(
+    "hold.cjs",
+    "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);",
+  );
   write(
     "stop-hooks.mjs",
     `import {writeFileSync} from 'node:fs';import {Worker} from 'node:worker_threads';
 export async function initialize(){
-  const worker=new Worker(new URL('./bare.mjs',import.meta.url)),id=worker.threadId;
+  const worker=new Worker(new URL('./bare.mjs',import.meta.url),{execArgv:['--require','./hold.cjs']}),id=worker.threadId;
   await worker.terminate();
   if(id>0)writeFileSync(new URL('./ran',import.meta.url),'');
 }`,
@@ -636,7 +642,7 @@ new Worker(new URL('./bare.mjs',import.meta.url),{env:{}});`,
       "that ends in its own --require script in a loader hook",
       hooked("quick-hooks"),
     ],
-    ["terminated at once in a loader hook", hooked("stop-hooks")],
+    ["terminated before its imports in a loader hook", hooked("stop-hooks")],
     [
       "without the environment in a fork's --require script",
       early("bare-early"),
