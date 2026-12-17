@@ -9,7 +9,8 @@ drivers remain under `benchmarks/proofs/`.
 ## Analysis
 
 `analysis.rs` parses captured TypeScript and TSX with Oxc. It identifies function
-scopes, calculates complexity and generates comparison, logical, arithmetic and boolean mutants. It owns source
+scopes, calculates complexity and generates mutants for the six
+[operator families](configuration.md#mutation-operators). It owns source
 coordinates and mutation edits, including the experimental switching transform.
 Nested functions have independent complexity counts. Class initialisers and
 static blocks receive complexity results but are outside CRAP scoring.
@@ -51,14 +52,22 @@ reports; Rust does not convert raw V8 coverage or process source maps.
 Missing or unreliable evidence remains unknown. It never becomes zero coverage.
 CRAP uses mapped branch outcome counters, with statement coverage as the
 fallback when a function has no recorded branches. Statement measurements stay
-in the report. Both mapping kinds must agree before setup hits are combined.
+in the report. Reports from several setups merge statement hits and branch hits
+independently: compatible statement mappings combine whatever the branch maps
+say, and a missing or incompatible branch site leaves only its owner's CRAP
+unknown. See [function measurements](report-format.md#source-rows-and-function-measurements).
 
 ## Assessment
 
 `assessment.rs` calculates CRAP and turns typed test outcomes into mutation
-verdicts. Passing baselines are required. Timeouts and infrastructure failures
-remain unresolved rather than counting as killed mutants. Incomplete mutation
-runs retain their counts and withhold the final percentage.
+verdicts. Passing baselines are required. Infrastructure failures remain
+unresolved and never count as killed mutants. Timeouts are unresolved by
+default. The opt-in
+[`countTimeoutsAsKilled`](configuration.md#count-timeouts-as-detected) setting
+counts a clean runner-reported test timeout, or a clean job deadline at the
+setup's mutant limit, as detected; timeouts stay reported separately either
+way. Incomplete mutation runs retain their counts and withhold the final
+percentage.
 A complete run with zero planned mutants has no applicable percentage. Both
 cases use `score: null`; `complete` distinguishes them in the
 [mutation report](report-format.md#mutation-assessment).
@@ -72,16 +81,20 @@ and rewrites internal workspace links.
 The `collection` module runs original checks, fresh coverage and mutation jobs;
 `job` bounds process output, deadlines and cleanup.
 
-Every mutant is assessed across all configured setups. Verified Vitest Istanbul
-attribution selects whole test files by default; other setups and ambiguous
-evidence retain full commands. Original and worker baselines remain full runs,
-and every executed job starts a fresh process. Replacement is
+Every mutant is assessed across all configured setups. Whole test files are
+selected by default on three verified routes: Vitest with Istanbul coverage,
+Node's test runner with the Istanbul collector recipe, and Jest with jest-expo
+and Babel coverage. Plain Jest runs the full command for every mutant, as do
+unverified configurations and missing or ambiguous evidence; see
+[test selection](configuration.md#mutation-execution). Original and worker
+baselines remain full runs, and every executed job starts a fresh process. Replacement is
 the CLI default. `check` and `mutate` expose experimental switching through
 `--experimental-switching`; the proof command also supports switching.
 Parallel workers have independent writable copies and receipts, with one worker
 by default. Separate processes do not isolate external ports or databases.
 
-Small Node, Vitest and Jest/Expo adapters collect runner evidence. They distinguish
+Small Node, Vitest and Jest adapters collect runner evidence, the last for plain
+Jest and Jest/Expo. They distinguish
 test failures from setup, cleanup and import failures within their tested limits.
 The public captured-project path and proof `execute` mode handle Unix
 SIGINT/SIGTERM/SIGHUP and Windows console cancellation by stopping scheduling, cleaning
