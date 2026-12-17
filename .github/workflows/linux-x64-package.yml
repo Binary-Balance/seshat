@@ -95,6 +95,10 @@ jobs:
         run: node benchmarks/proofs/job-deadlines.mjs --cli crates/seshat/target/debug/seshat
       - name: Verify typechecked mutants
         run: node benchmarks/proofs/typecheck-mutants.mjs --cli crates/seshat/target/debug/seshat
+      - name: Verify captured-project check
+        env:
+          SESHAT_PROOF_BINARY: crates/seshat/target/debug/seshat-proofs
+        run: node benchmarks/proofs/check.mjs
       - name: Fetch pinned Debian 11 proof inputs
         id: debian_inputs
         run: |

@@ -105,6 +105,8 @@ assert.equal(
   22,
   "two strictness helpers, six original jobs, four extreme jobs, ten comparison jobs",
 );
+// Without both setups the every() checks below would pass on nothing.
+assert.equal(passed.setups.length, 2);
 // tsc runs: its command holds more than --noEmit and a project argument.
 assert.ok(
   passed.setups.every((setup) => setup.typecheck.reusedFrom === undefined),

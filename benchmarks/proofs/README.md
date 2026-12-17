@@ -1270,6 +1270,8 @@ node benchmarks/proofs/switching-syntax.mjs
 crates/seshat/target/release/seshat-proofs check /path/to/project/seshat.json /path/to/existing/scratch
 ```
 
+CI runs `check.mjs` on Linux x64 with the debug `seshat-proofs` build.
+
 Add a `typecheck` command to **each** setup. For a package whose captured dependencies
 include TypeScript and whose captured `tsconfig.json` selects its production source:
 

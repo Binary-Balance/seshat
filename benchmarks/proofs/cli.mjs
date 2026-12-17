@@ -185,6 +185,8 @@ assert.equal(checked.result.setups[0].typecheck.reusedFrom, undefined);
 assert.equal(checked.result.setups[0].compilerStrictness.state, "known");
 assert.equal(checked.result.setups[0].compilerStrictness.options.strict, true);
 assert.deepEqual(checked.result.setups[0].selection, { state: "available" });
+// tsc ran, so its phase is timed; the loop alone would accept it missing.
+assert.ok(Number.isFinite(checked.result.phaseTimings.typecheckMs));
 for (const ms of Object.values(checked.result.phaseTimings))
   assert.ok(Number.isFinite(ms) && ms >= 0);
 for (const [phase, key] of [
