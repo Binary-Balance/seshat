@@ -1,5 +1,5 @@
 {
-  "comparatorSha256": "32fba591f6085d2adb63e3048cd546414426f170a9647279338639561dd342be",
+  "comparatorSha256": "6b272c72168129702b29bb40feb6b508439e3c99e57581cea0b33de09e01d151",
   "schemaVersion": 1,
   "kind": "release-verdict-comparison",
   "baseline": {
@@ -659552,10 +659552,13 @@
     "operatorProofJobTotals": 387,
     "windowsCancelledChildExits": 3,
     "versionErrorChanges": 45,
+    "missingPackageMessages": 36,
+    "payloadVersionMessages": 9,
     "binarySha256Changes": 4,
     "typecheckProgressLines": 318,
     "stderrRecordsWithTypecheckLines": 294,
     "stderrRecordsWithTwoTypecheckLines": 24,
+    "digitOnlyStderrChanges": 45,
     "sourceErrorJobCountReports": 19,
     "stderrChanges": 339
   },
@@ -659568,8 +659571,8 @@
     },
     {
       "command": "python3 -I work/release-0.20.5/verdict-comparison/compare.py",
-      "startedAt": "2026-12-17T14:46:34.956673+00:00",
-      "durationSeconds": 8.122530685039237,
+      "startedAt": "2026-12-17T14:50:19.855699+00:00",
+      "durationSeconds": 8.076544056006242,
       "exitCode": 0
     }
   ],
@@ -659583,5 +659586,5 @@
     "baseline": 975,
     "candidate": 151
   },
-  "reportGeneratorSha256": "5ea01e48612f6a7fafb7cdf59f687fecedcbd2217b8112a0596b44ec95ab57a1"
+  "reportGeneratorSha256": "bd29458c5dde2da7b6f1ef304512c4136ba0d51e68a2e955442b0c1de0a89bd2"
 }

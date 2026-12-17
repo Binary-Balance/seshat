@@ -50,8 +50,9 @@ report on both sides.
   ([#429](https://github.com/Binary-Balance/seshat/issues/429)).
 
 All other paired selection summaries matched. Across all 1,072 paired
-supplementary cases, the only differences were 45 missing-package messages
-naming the new version and four changed binary hashes.
+supplementary cases, the only differences were 45 error messages naming
+the new version and four changed binary hashes. Of those messages, 36
+report a missing native package and nine a mismatched native payload.
 
 ## Other differences
 
@@ -59,14 +60,14 @@ All 849 CLI statuses and 981 numeric process statuses matched. The
 differences in the other 45 changed stderr records were confined to
 digits.
 
-Injected source failures can race a worker starting its next job. In
-these 19 reports, 11 setup states differed between `not-run` and
-`execution-error`, and the job count rose by one to three where two
-setups lost the reuse. Three cancelled Windows child exits differed
-between `1` and `-1073741510`. Across reports, 164 receipt file numbers
-changed, 88 of them in receipt error tests. Temporary paths, diagnostic
-text and the order of the slowest executions also varied. The comparison
-retains these differences.
+Injected source failures can race a worker starting its next job. In these
+19 reports, 11 setup states differed between `not-run` and
+`execution-error`. Each report lost two reuses, and the job count rose by
+one in six reports, two in eight and three in five. Three cancelled
+Windows child exits differed between `1` and `-1073741510`. Across
+reports, 164 receipt file numbers changed, 88 of them in receipt error
+tests. Temporary paths, diagnostic text and the order of the slowest
+executions also varied. The comparison retains these differences.
 
 ## Evidence and limits
 
@@ -113,8 +114,10 @@ with these changes:
 - The final check drops the score and subtest rules of the previous
   release. It adds rules for the `tsc` job fields, the job counts, the
   reuse totals, the progress line and the added cases, and asserts each
-  figure stated in this note. A difference at a path no rule covers
-  fails the check. The rules kept from 0.20.4 for
+  count given in the sections above. The verifier and comparator assert
+  the artifact, file, commit and generator counts in this section. A
+  difference at a path no rule covers fails the check. The rules kept
+  from 0.20.4 for
   diagnostic text, temporary paths and the order of the slowest
   executions accept any replacement value at those paths.
 
