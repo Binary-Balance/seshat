@@ -213,8 +213,9 @@ impl Analysis {
         };
         // This helper proof intentionally measures transpile-only execution. Strict type checking
         // and syntax that observes transformed function text are separate compatibility checks.
+        // Unary plus, not Number(): the assessed module can declare its own Number.
         let prefix = format!(
-            "\nif (!(globalThis as any).process?.env) throw new Error('experimental switching requires globalThis.process.env');\nconst __seshat_active = Number((globalThis as any).process.env.SESHAT_MUTANT_ID ?? -1);\nconst __seshat_alternatives = {};\n",
+            "\nif (!(globalThis as any).process?.env) throw new Error('experimental switching requires globalThis.process.env');\nconst __seshat_active = +((globalThis as any).process.env.SESHAT_MUTANT_ID ?? -1);\nconst __seshat_alternatives = {};\n",
             json!(alternatives)
         );
         let helper = format!(
