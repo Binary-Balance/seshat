@@ -1187,7 +1187,9 @@ Istanbul libraries, not a distributed adapter. It instruments all original
 selected sources, including unloaded files, then merges actual test counters.
 Node strips types through the `module-typescript` load hook. This requires Node
 `>=24.20.0 <25` and erasable TypeScript ESM, with the same
-[limits as the public adapter](../../examples/node/README.md).
+[limits as the public adapter](../../examples/node/README.md). Like it, the
+collector saves counters in an early `exit` listener, so code that runs only in
+a later `exit` listener reads as uncovered.
 
 The focused regression exercises all three Node collectors through actual
 Seshat CRAP assessment:

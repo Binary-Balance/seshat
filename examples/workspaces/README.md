@@ -32,5 +32,5 @@ The workspace uses the same bounded Node Istanbul adapter as the
 [single-package example](../node/README.md). It instruments original UTF-8
 TypeScript ESM sources with Istanbul and lets Node `>=24.20.0 <25` strip types.
 Multiline branch positions and unloaded files' zero coverage are preserved.
-The same erasable-syntax and loader limits apply. TypeScript remains installed
-for typechecking.
+The same erasable-syntax, loader and exit-listener limits apply. TypeScript
+remains installed for typechecking.
