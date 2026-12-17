@@ -112,7 +112,8 @@ with these changes:
   commits since the 0.20.4 tag that changed proofs, examples or
   workflows, and the two changed generators. Its continuity check counts
   the six cases the previous comparison added as part of the 0.20.4 side.
-  It records how many setups reuse the typecheck in each report.
+  It records how many setups reuse the typecheck in each paired full
+  report.
 - The final check drops the score and subtest rules of the previous
   release. It adds rules for the `tsc` job fields, the job counts, the
   reuse totals, the progress line and the added cases, and asserts the
