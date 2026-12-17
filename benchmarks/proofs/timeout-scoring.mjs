@@ -274,6 +274,41 @@ test('await completion',async()=>{await new Promise<void>(resolve=>{if(ready)res
   assert.equal(errors.result.mutation.countedTimeouts, 0);
   assert.equal(errors.complete, false);
 
+  if (runner === "jest") {
+    // A setup exception that only resembles Jest's timeout message is an
+    // execution error with either policy; a real timeout beside it still counts.
+    fixture(
+      "export const ready = 1 === 1;\nexport const named = 2 === 2;\nexport const settles = 3 === 3;\n",
+      `import {ready,named,settles} from './subject';
+beforeAll(()=>{if(!ready)throw new Error('Exceeded timeout of external API');});
+beforeAll(()=>{if(!named)throw 'Exceeded timeout of external API';});
+beforeAll(()=>settles?undefined:new Promise(()=>{}),${testTimeout});
+test('runs',()=>{});`,
+    );
+    for (const enabled of [false, true]) {
+      const report = run(`setup-exception-${enabled}`, (value) => {
+        value.countTimeoutsAsKilled = enabled;
+        value.mutationOperators = ["comparison"];
+      });
+      const { mutation } = report.result;
+      assert.deepEqual(
+        mutation.outcomes.map((row) => [row.verdict, row.countedAsKilled]),
+        [
+          ["execution-error", false],
+          ["execution-error", false],
+          ["timed-out", enabled],
+        ],
+      );
+      for (const row of mutation.outcomes.slice(0, 2)) {
+        assert.equal(row.setups[0].report.timeouts, 0);
+        assert.ok(row.setups[0].report.errors > 0);
+      }
+      assert.equal(mutation.countedTimeouts, Number(enabled));
+      assert.equal(mutation.score, null);
+      assert.equal(report.complete, false);
+    }
+  }
+
   if (runner === "vitest") {
     fixture(
       "export const ready = 1 === 1;\n",

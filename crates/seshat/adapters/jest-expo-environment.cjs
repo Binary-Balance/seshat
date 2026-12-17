@@ -125,10 +125,17 @@ module.exports = class EvidenceEnvironment extends Base {
     }
     if (event.name === "test_retry") this.evidence.retries++;
     if (event.name === "hook_failure" || event.name === "test_fn_failure") {
-      // Jest 29 reports its own timeout as a string, rather than an Error.
-      const message =
-        typeof event.error === "string" ? event.error : event.error?.message;
-      const timeout = message?.startsWith("Exceeded timeout of");
+      // Jest Circus 29.7.0 has no timeout flag: its timer rejects with exactly this
+      // string. An application error may carry a similar message, so match the
+      // whole of it, with this function's own limit (#414).
+      const item = event.hook ?? event.test;
+      const timeout =
+        event.error ===
+        `Exceeded timeout of ${item.timeout || state.testTimeout} ms for a ${
+          event.hook ? "hook" : "test"
+        }${
+          item.fn.length > 0 ? " while waiting for `done()` to be called" : ""
+        }.\nAdd a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout.`;
       if (timeout) this.evidence.timeouts++;
       else if (event.name === "hook_failure") this.evidence.hookFailures++;
       const testHook =

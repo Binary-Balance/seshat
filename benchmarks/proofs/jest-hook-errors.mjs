@@ -46,6 +46,9 @@ process.env.SESHAT_JEST_ENVIRONMENT = JSON.stringify({
 try {
   const Environment = require("../../crates/seshat/adapters/jest-expo-environment.cjs");
   let sequence = 0;
+  // What Jest Circus 29.7.0 rejects with when its own timer ends a hook or test.
+  const circusTimeout = (kind, ms = 5000) =>
+    `Exceeded timeout of ${ms} ms for a ${kind}.\nAdd a timeout value to this test to increase the timeout, if this is a long-running test. See https://jestjs.io/docs/api#testname-fn-timeout.`;
   async function receipt(
     failures,
     { passed = 0, failed = 1, modifyEvent, modifyResult } = {},
@@ -53,15 +56,15 @@ try {
     process.env.SESHAT_RECEIPT = join(work, `receipt-${sequence++}.json`);
     const file = join(work, "test.js");
     const environment = new Environment({}, { testPath: file });
-    const state = { unhandledErrors: [] };
-    const test = { errors: [] };
+    const state = { unhandledErrors: [], testTimeout: 5000 };
+    const test = { errors: [], fn() {} };
     for (const {
       kind,
       hook = "afterEach",
       attached = true,
       observed = true,
+      error = new Error(kind),
     } of failures) {
-      const error = new Error(kind);
       if (attached) test.errors.push([error, new Error("registration")]);
       if (observed)
         await environment.handleTestEvent(
@@ -69,7 +72,7 @@ try {
             ? { name: "test_fn_failure", test, error }
             : {
                 name: "hook_failure",
-                hook: { type: hook },
+                hook: { type: hook, fn() {} },
                 test: hook.endsWith("Each") ? test : undefined,
                 error,
               },
@@ -128,10 +131,29 @@ try {
   assert.equal(cleanupCount.testHookErrors, 1);
   // Jest copies a beforeAll timeout onto each test below it; it stays one timeout.
   const suiteTimeout = await receipt([
-    { kind: "Exceeded timeout of 25 ms for a hook", hook: "beforeAll" },
+    { kind: "timeout", hook: "beforeAll", error: circusTimeout("hook") },
   ]);
   assert.equal(suiteTimeout.errors, 0, JSON.stringify(suiteTimeout));
   assert.equal(suiteTimeout.timeouts, 1);
+  const testTimeout = await receipt([
+    { kind: "assertion", error: circusTimeout("test") },
+  ]);
+  assert.equal(testTimeout.errors, 0, JSON.stringify(testTimeout));
+  assert.equal(testTimeout.timeouts, 1);
+  // Only that exact string is a timeout. An application error resembling it
+  // stays a suite hook error, which no timeout policy counts.
+  for (const error of [
+    new Error("Exceeded timeout of external API"),
+    "Exceeded timeout of external API",
+    new Error(circusTimeout("hook")),
+    circusTimeout("hook", 25),
+    circusTimeout("test"),
+  ]) {
+    const report = await receipt([{ kind: "suite", hook: "beforeAll", error }]);
+    assert.equal(report.timeouts, 0, JSON.stringify(report));
+    assert.equal(report.errors, 1);
+    assert.equal(report.testHookErrors, 0);
+  }
   for (const hook of ["beforeEach", "afterEach"]) {
     const report = await receipt([{ kind: "hook", hook }]);
     assert.equal(report.failed, 1);
