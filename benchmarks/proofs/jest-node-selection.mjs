@@ -294,7 +294,10 @@ new Worker(new URL('./consumer.mjs',import.meta.url),{env:{}}).on('exit',code=>{
           `import {test} from 'node:test';import assert from 'node:assert/strict';
 import {fork} from 'node:child_process';import {once} from 'node:events';
 import {Worker} from 'node:worker_threads';
-test('consumer',async()=>{const [code]=await once(${
+test('consumer',async()=>{${
+            // More output than the 1,000 characters a job diagnostic keeps.
+            workers.includes(name) ? "console.log('x'.repeat(2000));" : ""
+          }const [code]=await once(${
             forks.includes(name)
               ? `fork('./${name === "fork" ? "consumer" : "starter"}.mjs')`
               : `new Worker(new URL('./consumer.mjs',import.meta.url)${name === "worker-env" ? ",{env:{}}" : ""})`
@@ -484,12 +487,34 @@ test('consumer',async()=>{const [code]=await once(${
       assert.equal(selected.complete, false);
       const coverage = selected.result.setups[0].coverage;
       assert.equal(coverage.state, "execution-error");
-      assert.match(coverage.diagnostic, /Seshat worker-coverage-unsupported: /);
+      assert.match(
+        coverage.report.adapterError,
+        /^Seshat worker-coverage-unsupported: /,
+      );
       assert.ok(
         rows(selected).every((row) =>
           row.setups.every((setup) => setup.state === "not-run"),
         ),
         "unsupported coverage must stop before mutation",
+      );
+      const plain = await runProcess(
+        cli,
+        [
+          "check",
+          "--config",
+          join(project, "seshat.json"),
+          "--scratch",
+          scratch,
+          "--no-progress",
+        ],
+        repo,
+        {},
+        240000,
+      );
+      assert.match(
+        plain.stdout,
+        /coverage: "Seshat worker-coverage-unsupported: /,
+        "plain output must print the error",
       );
       console.log(`${runner}/${name}: refused`);
       continue;

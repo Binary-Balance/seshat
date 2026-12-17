@@ -724,9 +724,16 @@ Selection supports these verified routes:
   that only a worker runs can be reported as uncovered and is then not
   pseudo-tested. With selection on, a test file that starts a worker thread
   fails the coverage job with `worker-coverage-unsupported`, because lost
-  counters could select the wrong tests. Setting `"testSelection": false`
-  removes the error, not the coverage limit. The thread Node starts for
-  `module.register()` hooks is exempt.
+  counters could select the wrong tests. Seshat prints the error under the
+  setup. Setting `"testSelection": false` removes the error, not the coverage
+  limit. The thread Node starts for `module.register()` hooks is exempt.
+  Seshat cannot see a worker thread that a `module.register()` hook starts, or
+  one that a forked process starts from a `--require` script, when that worker
+  also runs without Seshat's preload: one started without the managed
+  environment, or a classic `eval` worker. As with a process started without
+  the managed environment, selection can then leave out a killing test, so
+  the score can read too low, never too high. Keep the managed environment
+  and preloads in such workers or disable test selection.
 
 It selects every test file that executes any code in the mutated source file,
 including file hooks. This is a conservative superset of the files covering

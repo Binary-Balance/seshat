@@ -146,6 +146,16 @@ function fileCoverage(files, identitiesComplete) {
   }
 }
 
+// A test file's preload leaves this marker when the file starts a worker
+// thread. Counters from worker threads can be lost, so coverage is refused.
+function workerStarted() {
+  const receipt = process.env.SESHAT_RECEIPT,
+    prefix = `${basename(receipt)}.events-node-`;
+  return readdirSync(dirname(receipt)).some(
+    (name) => name.startsWith(prefix) && name.endsWith(".worker"),
+  );
+}
+
 function executedTests(children, terminals) {
   const files = [...children.keys()].sort(),
     rows = [];
@@ -368,6 +378,8 @@ export default async function* reporter(events) {
     )
       passed++;
   }
+  const refused = process.env.SESHAT_COVERAGE_REPORT && workerStarted();
+  if (refused) errors++;
   const complete =
     summary !== undefined && (summary.success || failed + errors > 0);
   const result = {
@@ -379,6 +391,18 @@ export default async function* reporter(events) {
     failed,
     errors,
     moduleFailures,
+    // Command output is cut to 1,000 characters per stream, so the message is
+    // kept here, as the Vitest reporter keeps its own.
+    ...(refused
+      ? {
+          adapterError:
+            "Seshat worker-coverage-unsupported: a test file started a " +
+            "worker thread. Coverage of code that runs in worker threads is " +
+            'not supported. Setting "testSelection": false avoids this ' +
+            "error but does not collect that coverage: code that only a " +
+            "worker runs can be reported as uncovered.",
+        }
+      : {}),
   };
   const files =
     process.env.SESHAT_TEST_SELECTION === "1" && identitiesComplete
