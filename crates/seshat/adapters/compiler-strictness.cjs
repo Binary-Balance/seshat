@@ -20,6 +20,38 @@ let result = {
   error: null,
 };
 
+// The only command lines the helper stands in for: --noEmit and a project
+// argument, as written. tsc validates, writes or exits under other options
+// (a locale it rejects is TS6048), so any other argument is left to tsc,
+// including one this TypeScript does not know or parses differently.
+function plainCommandLine(args) {
+  for (let index = 0; index < args.length; index++) {
+    if (args[index] === "--project" || args[index] === "-p") index++;
+    else if (args[index] !== "--noEmit") return false;
+  }
+  return true;
+}
+
+// Options a tsconfig can set under which tsc does work this program never
+// attempts, even with noEmit: it writes build information for an incremental
+// or composite project (TS5033), writes trace files, or watches and never
+// exits (TypeScript 5.0 accepts watch in a tsconfig).
+const tscOnlyWork = [
+  "incremental",
+  "composite",
+  "tsBuildInfoFile",
+  "generateTrace",
+  "watch",
+];
+// An existing file outside the captured project was kept from TypeScript.
+// tsc reads it, so its program can differ from the one checked here.
+let withheldFile = false;
+
+function withhold(ts, filename) {
+  withheldFile ||= ts.sys.fileExists(filename);
+  return false;
+}
+
 function isInside(directory, filename) {
   const relative = path.relative(directory, path.resolve(filename));
   return (
@@ -50,7 +82,8 @@ function readStrictness() {
     );
   }
   const diagnostics = [];
-  const captured = (filename) => isInside(context.root, filename);
+  const captured = (filename) =>
+    isInside(context.root, filename) || withhold(ts, filename);
   const fileExists = (filename) =>
     captured(filename) && ts.sys.fileExists(filename);
   const readFile = (filename) =>
@@ -67,9 +100,14 @@ function readStrictness() {
   if (parsed.options.project) {
     if (parsed.fileNames.length)
       throw new Error("project cannot be combined with source file arguments");
-    config = path.resolve(parsed.options.project);
+    // tsc tests the argument as written. Resolving it first would drop a
+    // separator after a file name, which tsc rejects (TS5058).
+    config = parsed.options.project;
     if (ts.sys.directoryExists(config))
       config = path.join(config, "tsconfig.json");
+    if (!ts.sys.fileExists(config))
+      throw new Error(`project configuration ${config} does not exist`);
+    config = path.resolve(config);
     result.configSource = "project";
   } else if (!parsed.fileNames.length) {
     config = ts.findConfigFile(process.cwd(), fileExists);
@@ -117,7 +155,9 @@ function readStrictness() {
       options = configured.options;
       fileNames = configured.fileNames;
       projectReferences = configured.projectReferences;
-      diagnostics.push(...configured.errors);
+      // As tsc reports them: with the file's own syntax errors, which
+      // configured.errors leaves out.
+      diagnostics.push(...ts.getConfigFileParsingDiagnostics(configured));
     }
   }
   if (diagnostics.length) {
@@ -191,7 +231,9 @@ function inferredAnySources({
     throw new Error("inferred any reporting requires noCheck to be disabled");
   const host = ts.createCompilerHost(options);
   const readable = (filename) =>
-    isInside(context.root, filename) || isInside(packageRoot, filename);
+    isInside(context.root, filename) ||
+    isInside(packageRoot, filename) ||
+    withhold(ts, filename);
   host.readFile = (filename) =>
     readable(filename) ? ts.sys.readFile(filename) : undefined;
   host.fileExists = (filename) =>
@@ -210,11 +252,10 @@ function inferredAnySources({
     projectReferences,
     host,
   });
-  const errors = ts
-    .getPreEmitDiagnostics(program)
-    .filter(
-      (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
-    );
+  const diagnostics = ts.getPreEmitDiagnostics(program);
+  const errors = diagnostics.filter(
+    (diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error,
+  );
   if (errors.length)
     throw new Error(
       errors
@@ -224,8 +265,17 @@ function inferredAnySources({
         .join("\n"),
     );
   // tsc would repeat this check. Only stand in for it under noEmit, where tsc writes no
-  // JavaScript or declarations that tests might load.
-  if (options.noEmit === true) result.typecheck = "passed";
+  // JavaScript or declarations that tests might load, and when tsc could not differ:
+  // it fails on a diagnostic of any category, reads files withheld here and does
+  // work of its own under some options.
+  if (
+    plainCommandLine(context.args) &&
+    options.noEmit === true &&
+    diagnostics.length === 0 &&
+    !withheldFile &&
+    !tscOnlyWork.some((name) => options[name])
+  )
+    result.typecheck = "passed";
   const checker = program.getTypeChecker();
   return context.sources.map((filename) => {
     const source = program.getSourceFile(path.resolve(context.root, filename));

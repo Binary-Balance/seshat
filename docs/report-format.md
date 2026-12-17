@@ -316,9 +316,12 @@ for the setup; see the
 `null`.
 
 `typecheck.reusedFrom: "compilerStrictness"` with `state: "passed"` means the
-compiler findings program had no errors and `noEmit` was set, so `tsc` did not
-run; see [test setups](configuration.md#test-setups). That typecheck adds
-nothing to `jobsAttempted`, and its `timings.typecheckMs` stays `null`.
+compiler findings program had no diagnostics and stood in for `tsc`, which did
+not run. That needs a `tsc` command with no argument other than `--noEmit` and
+a project argument; see [test setups](configuration.md#test-setups) for the
+full rule.
+That typecheck adds nothing to `jobsAttempted`, and its `timings.typecheckMs`
+stays `null`.
 
 Setup-level `selection` records whether test-file selection is available after
 the original checks. Its `state` is `available`, `unavailable`, `not-run` when

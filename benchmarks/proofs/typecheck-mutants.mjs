@@ -1,5 +1,6 @@
 // With typecheckMutants, the real compiler rejects type-invalid operator
 // mutants as compile-error; without it they keep their runtime verdicts.
+// A typecheck command that fails on the original stops the run instead.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -24,18 +25,45 @@ const project = join(work, "input"),
   scratch = join(work, "scratch");
 mkdirSync(project);
 mkdirSync(scratch);
+const compilerOptions = {
+  strict: true,
+  noEmit: true,
+  target: "ES2022",
+  module: "NodeNext",
+  moduleResolution: "NodeNext",
+};
+// Not captured, so only tsc reads it. It makes "dep" a string where the
+// captured fallback is a number.
+const outside = join(work, "outside.ts");
+writeFileSync(outside, 'export const dep = "one";\n');
 const inputs = {
   "package.json": '{"type":"module"}',
-  "tsconfig.json": JSON.stringify({
-    files: ["subject.ts"],
+  "tsconfig.json": JSON.stringify({ files: ["subject.ts"], compilerOptions }),
+  // The missing comma is an error to tsc, though the file still parses.
+  "syntax.json": `{"files":["subject.ts"] "compilerOptions":${JSON.stringify(compilerOptions)}}`,
+  "outside.json": JSON.stringify({
+    files: ["uses-dep.ts"],
     compilerOptions: {
-      strict: true,
-      noEmit: true,
-      target: "ES2022",
-      module: "NodeNext",
-      moduleResolution: "NodeNext",
+      ...compilerOptions,
+      paths: { dep: [outside, "./dep.ts"] },
     },
   }),
+  // tsc cannot write build information or a trace below a file.
+  "incremental.json": JSON.stringify({
+    files: ["subject.ts"],
+    compilerOptions: {
+      ...compilerOptions,
+      incremental: true,
+      tsBuildInfoFile: "package.json/cache",
+    },
+  }),
+  "trace.json": JSON.stringify({
+    files: ["subject.ts"],
+    compilerOptions: { ...compilerOptions, generateTrace: "package.json" },
+  }),
+  "uses-dep.ts":
+    'import { dep } from "dep";\nexport const count: number = dep;\n',
+  "dep.ts": "export const dep = 1;\n",
   "subject.ts": `export interface User { name: string }
 export function label(user?: User) { return user?.name; }
 export function join(left: string, right: string) { return left + right; }
@@ -64,10 +92,60 @@ const runtime = {
   ">=": "killed",
 };
 const results = [];
-for (const typecheckMutants of [false, true]) {
+// The helper stands in for tsc only when the command holds nothing but
+// --noEmit and a project argument and tsc could not differ from it. tsc
+// fails each command with an exit outside the checks the two share.
+const both = [false, true];
+const tsconfig = (...options) => ["--project", "tsconfig.json", ...options];
+const commands = [
+  // A locale tsc rejects after parsing its arguments.
+  { args: tsconfig("--locale", "en_US.UTF-8"), exit: 1, diagnostic: /TS6048/ },
+  { args: tsconfig(), reused: true },
+  { args: tsconfig("--locale", "en") },
+  // With mutant typechecking tsc always runs, as the commands above show,
+  // so the rest only need the mode that could leave them to the helper.
+  // Any other option runs tsc, however harmless.
+  { args: tsconfig("--pretty", "false"), modes: [false] },
+  { args: ["--noEmit", "-p", "./"], reused: true, modes: [false] },
+  // tsc alone fails these: tsconfig options that make it write, a separator
+  // after a file, a configuration syntax error and a file only it can read.
+  {
+    args: ["--project", "incremental.json"],
+    exit: 2,
+    diagnostic: /TS5033/,
+    modes: [false],
+  },
+  { args: ["--project", "trace.json"], exit: 1, modes: [false] },
+  {
+    args: ["--project", "tsconfig.json/"],
+    exit: 1,
+    diagnostic: /TS5058/,
+    modes: [false],
+  },
+  {
+    args: ["--project", "syntax.json"],
+    exit: 2,
+    diagnostic: /TS1005/,
+    modes: [false],
+  },
+  {
+    args: ["--project", "outside.json"],
+    exit: 2,
+    diagnostic: /TS2322/,
+    modes: [false],
+  },
+];
+const cases = commands.flatMap(({ modes = both, ...command }) =>
+  modes.map((typecheckMutants) => ({ ...command, typecheckMutants })),
+);
+for (const { args, exit, diagnostic, reused, typecheckMutants } of cases) {
+  const label = `tsc ${args.join(" ")} typecheckMutants=${typecheckMutants}`;
   const config = {
     source: { include: ["subject.ts"] },
     capture: Object.keys(inputs),
+    // A second worker would typecheck its own copy and hide a wrongly
+    // credited original.
+    workers: 1,
     setups: [
       {
         name: "node",
@@ -75,12 +153,7 @@ for (const typecheckMutants of [false, true]) {
         cwd: ".",
         timeoutMs: 30000,
         typecheckMutants,
-        typecheck: [
-          process.execPath,
-          typescriptCompiler,
-          "--project",
-          "tsconfig.json",
-        ],
+        typecheck: [process.execPath, typescriptCompiler, ...args],
         test: [
           process.execPath,
           "--test",
@@ -107,9 +180,32 @@ for (const typecheckMutants of [false, true]) {
     { encoding: "utf8", timeout: 300000 },
   );
   assert.ifError(child.error);
-  assert.equal(child.status, 0, child.stdout + child.stderr);
   const report = JSON.parse(child.stdout),
-    mutation = report.result.mutation;
+    mutation = report.result.mutation,
+    typecheck = report.result.setups[0].typecheck;
+  if (exit) {
+    assert.equal(child.status, 2, child.stdout + child.stderr);
+    assert.equal(typecheck.exit, exit);
+    if (diagnostic) assert.match(typecheck.diagnostic, diagnostic);
+    assert.equal(mutation.complete, false);
+    assert.equal(mutation.compileErrors, 0);
+    assert.equal(mutation.outcomes.length, 6);
+    assert.ok(mutation.outcomes.every((row) => row.verdict === "unassessed"));
+    results.push({
+      args,
+      typecheckMutants,
+      typecheck: "failed",
+    });
+    console.log(`${label}: original typecheck failed`);
+    continue;
+  }
+  assert.equal(child.status, 0, child.stdout + child.stderr);
+  assert.equal(typecheck.state, "passed");
+  // The helper stands in only when no mutant's rejection depends on it.
+  assert.equal(
+    typecheck.reusedFrom,
+    reused && !typecheckMutants ? "compilerStrictness" : undefined,
+  );
   assert.equal(mutation.complete, true);
   const verdicts = {};
   for (const row of mutation.outcomes)
@@ -131,16 +227,16 @@ for (const typecheckMutants of [false, true]) {
       extreme.every((row) => row.verdict !== "compile-error"),
   );
   results.push({
+    args,
     typecheckMutants,
+    typecheck: typecheck.reusedFrom ?? "ran",
     verdicts,
     compileErrors: mutation.compileErrors,
     score: mutation.score,
     mutationWallMs: mutation.mutationWallMs,
     jobsAttempted: mutation.jobsAttempted,
   });
-  console.log(
-    `typecheckMutants=${typecheckMutants}: ${JSON.stringify(verdicts)}`,
-  );
+  console.log(`${label}: ${JSON.stringify(verdicts)}`);
 }
 writeEvidence(join(work, "result.json"), results);
 console.log(
