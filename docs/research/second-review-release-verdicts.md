@@ -27,8 +27,9 @@ for them.
   without setup rows. All 387 of those totals rose by one.
 - 294 stderr records gained the progress line of the new job, 318 lines
   in all.
-- The other 300 full reports did not change. The candidate reports still
-  hold 238 reused typechecks, against 1,060 in 0.20.4.
+- The other 300 full reports kept their typecheck rows and job counts.
+  Of the 975 reused typechecks in the paired 0.20.4 reports, 151 remain
+  reused in 0.20.5.
 
 The number of jobs agreed with the recorded components in every full
 report on both sides.
@@ -62,9 +63,10 @@ Injected source failures can race a worker starting its next job. In
 these 19 reports, 11 setup states differed between `not-run` and
 `execution-error`, and the job count rose by one to three where two
 setups lost the reuse. Three cancelled Windows child exits differed
-between `1` and `-1073741510`. In receipt error tests, 164 file numbers
-changed. Temporary paths, diagnostic text and the order of the slowest
-executions also varied. The comparison retains these differences.
+between `1` and `-1073741510`. Across reports, 164 receipt file numbers
+changed, 88 of them in receipt error tests. Temporary paths, diagnostic
+text and the order of the slowest executions also varied. The comparison
+retains these differences.
 
 ## Evidence and limits
 
@@ -106,11 +108,15 @@ with these changes:
 - The comparator accepts the two changed example READMEs, the nine
   commits that changed proofs, examples or workflows, and the two changed
   generators. Its continuity check counts the six cases the previous
-  comparison added as part of the 0.20.4 side.
+  comparison added as part of the 0.20.4 side. It records how many setups
+  reuse the typecheck in each report.
 - The final check drops the score and subtest rules of the previous
   release. It adds rules for the `tsc` job fields, the job counts, the
-  progress line and the added cases. Each rule must apply the stated
-  number of times, and any other difference fails the check.
+  reuse totals, the progress line and the added cases. Each of those
+  rules must apply the number of times stated above, and a difference at
+  a path no rule covers fails the check. The rules kept from 0.20.4 for
+  diagnostic text, temporary paths and the order of the slowest
+  executions accept any replacement value at those paths.
 
 These are occurrences in retained CI output. Some Alpine reports occur
 both on their own and in summaries. No fixtures were rerun for this

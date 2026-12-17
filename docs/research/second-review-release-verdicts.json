@@ -1,5 +1,5 @@
 {
-  "comparatorSha256": "a58b0393a7d19c2ef9b60cb1cead565889c253d50dfd5a37175da5d01080061f",
+  "comparatorSha256": "32fba591f6085d2adb63e3048cd546414426f170a9647279338639561dd342be",
   "schemaVersion": 1,
   "kind": "release-verdict-comparison",
   "baseline": {
@@ -168425,6 +168425,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -168644,6 +168648,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -168861,6 +168869,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -169166,6 +169178,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -169499,6 +169515,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -169668,6 +169688,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -169837,6 +169861,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -170144,6 +170172,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -170477,6 +170509,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -170810,6 +170846,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -171213,6 +171253,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -171382,6 +171426,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -171805,6 +171853,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -172213,6 +172265,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -172382,6 +172438,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -172790,6 +172850,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -172959,6 +173023,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -173292,6 +173360,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -173461,6 +173533,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -173794,6 +173870,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -173963,6 +174043,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -174132,6 +174216,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -174301,6 +174389,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -174470,6 +174562,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -174761,6 +174857,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -175050,6 +175150,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -175335,6 +175439,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -175504,6 +175612,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -175789,6 +175901,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -175904,6 +176020,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -176237,6 +176357,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -176542,6 +176666,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -176821,6 +176949,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -177154,6 +177286,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -177507,6 +177643,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -177814,6 +177954,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -178099,6 +178243,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -178384,6 +178532,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -178737,6 +178889,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -179070,6 +179226,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -179423,6 +179583,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -179756,6 +179920,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -180089,6 +180257,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -180442,6 +180614,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -180747,6 +180923,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -180862,6 +181042,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -180977,6 +181161,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -181330,6 +181518,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -181577,6 +181769,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -181862,6 +182058,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -182031,6 +182231,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -182316,6 +182520,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -182601,6 +182809,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -182770,6 +182982,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -183055,6 +183271,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -183303,6 +183523,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -183551,6 +183775,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -183666,6 +183894,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -183914,6 +184146,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -184219,6 +184455,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -184478,6 +184718,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -184737,6 +184981,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -185276,6 +185524,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -185515,6 +185767,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -185734,6 +185990,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -185955,6 +186215,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -186502,6 +186766,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -186663,6 +186931,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -186882,6 +187154,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -187103,6 +187379,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -187650,6 +187930,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -187811,6 +188095,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -187968,6 +188256,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -188125,6 +188417,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -188282,6 +188578,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -188391,6 +188691,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -188500,6 +188804,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -188609,6 +188917,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -188718,6 +189030,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -189233,6 +189549,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -189738,6 +190058,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -190257,6 +190581,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -190791,6 +191119,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -191297,6 +191629,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -192045,6 +192381,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -192541,6 +192881,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -193048,6 +193392,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -193602,6 +193950,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -194118,6 +194470,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -194572,6 +194928,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -194831,6 +195191,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -195090,6 +195454,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -195629,6 +195997,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -195868,6 +196240,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -196168,6 +196544,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -196476,6 +196856,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -196778,6 +197162,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -197111,6 +197499,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -197432,6 +197824,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -197761,6 +198157,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -198084,6 +198484,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -198417,6 +198821,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -198636,6 +199044,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -198857,6 +199269,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -199404,6 +199820,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -199565,6 +199985,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -199784,6 +200208,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -200005,6 +200433,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -200552,6 +200984,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -200713,6 +201149,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -200870,6 +201310,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -201027,6 +201471,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -201184,6 +201632,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -201293,6 +201745,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -201402,6 +201858,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -201511,6 +201971,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -201620,6 +202084,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -202135,6 +202603,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -202640,6 +203112,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -203159,6 +203635,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -203693,6 +204173,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -204199,6 +204683,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -204947,6 +205435,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -205443,6 +205935,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -205950,6 +206446,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -206504,6 +207004,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -207020,6 +207524,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -207474,6 +207982,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -207979,6 +208491,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -208494,6 +209010,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -209028,6 +209548,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -209562,6 +210086,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -210088,6 +210616,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -210831,6 +211363,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -211337,6 +211873,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -211849,6 +212389,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -212358,6 +212902,10 @@
           "recorded": 15,
           "sum": 15
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
@@ -212877,6 +213425,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -213331,6 +213883,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -229389,6 +229945,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -229904,6 +230464,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -230438,6 +231002,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -230972,6 +231540,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -231498,6 +232070,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -232241,6 +232817,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -232747,6 +233327,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -233259,6 +233843,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -233768,6 +234356,10 @@
           "recorded": 15,
           "sum": 15
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
@@ -234287,6 +234879,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -234741,6 +235337,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -234994,6 +235594,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -235247,6 +235851,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -235899,6 +236507,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -236132,6 +236744,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -252190,6 +252806,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -252705,6 +253325,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -253239,6 +253863,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -253773,6 +254401,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -254299,6 +254931,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -255042,6 +255678,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -255548,6 +256188,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -256060,6 +256704,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -256569,6 +257217,10 @@
           "recorded": 15,
           "sum": 15
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
@@ -257088,6 +257740,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -257542,6 +258198,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -257795,6 +258455,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -258048,6 +258712,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -258700,6 +259368,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -258933,6 +259605,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -259150,6 +259826,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -259369,6 +260049,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -259586,6 +260270,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -259891,6 +260579,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -260244,6 +260936,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -260413,6 +261109,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -260582,6 +261282,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -260889,6 +261593,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -261242,6 +261950,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -261575,6 +262287,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -261998,6 +262714,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -262167,6 +262887,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -262575,6 +263299,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -262998,6 +263726,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -263167,6 +263899,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -263575,6 +264311,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -263744,6 +264484,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -264077,6 +264821,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -264246,6 +264994,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -264579,6 +265331,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -264748,6 +265504,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -264917,6 +265677,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -265086,6 +265850,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -265255,6 +266023,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -265546,6 +266318,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -265835,6 +266611,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -266120,6 +266900,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -266289,6 +267073,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -266574,6 +267362,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -266689,6 +267481,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -267022,6 +267818,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -267327,6 +268127,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -267606,6 +268410,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -267959,6 +268767,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -268312,6 +269124,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -268619,6 +269435,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -268904,6 +269724,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -269189,6 +270013,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -269522,6 +270350,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -269855,6 +270687,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -270208,6 +271044,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -270561,6 +271401,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -270894,6 +271738,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -271227,6 +272075,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -271532,6 +272384,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -271647,6 +272503,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -271762,6 +272622,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -272115,6 +272979,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -272362,6 +273230,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -272647,6 +273519,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -272816,6 +273692,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -273101,6 +273981,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -273386,6 +274270,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -273555,6 +274443,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -273840,6 +274732,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -274088,6 +274984,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -274336,6 +275236,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -274451,6 +275355,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -274699,6 +275607,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -275004,6 +275916,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -275263,6 +276179,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -275522,6 +276442,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -276056,6 +276980,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -276295,6 +277223,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -276514,6 +277446,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -276735,6 +277671,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -277282,6 +278222,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -277443,6 +278387,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -277662,6 +278610,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -277883,6 +278835,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -278430,6 +279386,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -278591,6 +279551,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -278748,6 +279712,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -278905,6 +279873,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -279062,6 +280034,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -279171,6 +280147,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -279280,6 +280260,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -279389,6 +280373,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -279498,6 +280486,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -280013,6 +281005,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -280518,6 +281514,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -281037,6 +282037,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -281556,6 +282560,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -282072,6 +283080,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -282723,6 +283735,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -283249,6 +284265,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -283756,6 +284776,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -284324,6 +285348,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -284840,6 +285868,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -285294,6 +286326,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -285553,6 +286589,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -285812,6 +286852,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -286346,6 +287390,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -286585,6 +287633,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -286885,6 +287937,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -287193,6 +288249,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -287516,6 +288576,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -287849,6 +288913,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -288170,6 +289238,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -288499,6 +289571,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -288801,6 +289877,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -289113,6 +290193,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -289332,6 +290416,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -289553,6 +290641,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -290100,6 +291192,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -290261,6 +291357,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -290480,6 +291580,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -290701,6 +291805,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -291248,6 +292356,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -291409,6 +292521,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -291566,6 +292682,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -291723,6 +292843,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -291880,6 +293004,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -291989,6 +293117,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -292098,6 +293230,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -292207,6 +293343,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -292316,6 +293456,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -292831,6 +293975,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -293336,6 +294484,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -293855,6 +295007,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -294374,6 +295530,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -294890,6 +296050,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -295541,6 +296705,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -296067,6 +297235,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -296574,6 +297746,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -297142,6 +298318,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -297658,6 +298838,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -298112,6 +299296,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -298617,6 +299805,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -299132,6 +300324,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -299651,6 +300847,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -300170,6 +301370,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -300686,6 +301890,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -301357,6 +302565,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -301853,6 +303065,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -302355,6 +303571,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -302923,6 +304143,10 @@
           "sum": 16
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -303429,6 +304653,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -303883,6 +305111,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -319987,6 +321219,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -320502,6 +321738,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -321021,6 +322261,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -321540,6 +322784,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -322056,6 +323304,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -322727,6 +323979,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -323223,6 +324479,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -323725,6 +324985,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -324293,6 +325557,10 @@
           "sum": 16
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -324799,6 +326067,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -325253,6 +326525,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -325506,6 +326782,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -325759,6 +327039,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -326381,6 +327665,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -326614,6 +327902,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -342718,6 +344010,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -343233,6 +344529,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -343752,6 +345052,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -344271,6 +345575,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -344787,6 +346095,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -345458,6 +346770,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -345954,6 +347270,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -346456,6 +347776,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -347024,6 +348348,10 @@
           "sum": 16
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -347530,6 +348858,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -347984,6 +349316,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -348237,6 +349573,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -348490,6 +349830,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -349112,6 +350456,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -349345,6 +350693,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -349604,6 +350956,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -349863,6 +351219,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -350402,6 +351762,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -350641,6 +352005,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -350860,6 +352228,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -351081,6 +352453,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -351628,6 +353004,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -351789,6 +353169,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -352008,6 +353392,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -352229,6 +353617,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -352776,6 +354168,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -352937,6 +354333,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353094,6 +354494,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353251,6 +354655,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353408,6 +354816,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353517,6 +354929,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353626,6 +355042,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353735,6 +355155,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -353844,6 +355268,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -369969,6 +371397,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -370474,6 +371906,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -370988,6 +372424,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -371507,6 +372947,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -372033,6 +373477,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -372704,6 +374152,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -373215,6 +374667,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -373717,6 +375173,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -374239,6 +375699,10 @@
           "sum": 16
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -374752,6 +376216,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -375206,6 +376674,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -375740,6 +377212,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -376224,6 +377700,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -376599,6 +378079,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -377266,6 +378750,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -377614,6 +379102,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -377867,6 +379359,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -378120,6 +379616,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -378767,6 +380267,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -379000,6 +380504,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -379335,6 +380843,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -379763,6 +381275,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 2
       }
     },
     {
@@ -380155,6 +381671,10 @@
           "recorded": 12,
           "sum": 12
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 2
       }
     },
     {
@@ -380372,6 +381892,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -380591,6 +382115,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -380808,6 +382336,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -381113,6 +382645,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -381466,6 +383002,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -381635,6 +383175,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -381804,6 +383348,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -382111,6 +383659,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -382444,6 +383996,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -382777,6 +384333,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -383180,6 +384740,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -383349,6 +384913,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -383757,6 +385325,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -384150,6 +385722,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -384319,6 +385895,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -384732,6 +386312,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -384901,6 +386485,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -385234,6 +386822,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -385403,6 +386995,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -385736,6 +387332,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -385905,6 +387505,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -386074,6 +387678,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -386243,6 +387851,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -386412,6 +388024,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -386703,6 +388319,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -386992,6 +388612,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -387277,6 +388901,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -387446,6 +389074,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -387731,6 +389363,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -387846,6 +389482,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -388179,6 +389819,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -388484,6 +390128,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -388763,6 +390411,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -389096,6 +390748,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -389449,6 +391105,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -389756,6 +391416,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -390041,6 +391705,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -390326,6 +391994,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -390659,6 +392331,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -390992,6 +392668,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -391325,6 +393005,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -391678,6 +393362,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -392011,6 +393699,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -392364,6 +394056,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -392669,6 +394365,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -392784,6 +394484,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -392899,6 +394603,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -393232,6 +394940,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -393479,6 +395191,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -393764,6 +395480,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -393933,6 +395653,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -394218,6 +395942,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -394503,6 +396231,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -394672,6 +396404,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -394957,6 +396693,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -395205,6 +396945,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -395453,6 +397197,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -395568,6 +397316,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -395816,6 +397568,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -396121,6 +397877,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -396636,6 +398396,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -397151,6 +398915,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -397665,6 +399433,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -398169,6 +399941,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -398685,6 +400461,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -399351,6 +401131,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -399857,6 +401641,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -400359,6 +402147,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -400870,6 +402662,10 @@
           "recorded": 16,
           "sum": 16
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
@@ -401384,6 +403180,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -401838,6 +403638,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -402343,6 +404147,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -402858,6 +404666,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -403377,6 +405189,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -403881,6 +405697,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -404407,6 +406227,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -405078,6 +406902,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -405594,6 +407422,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -406101,6 +407933,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -406612,6 +408448,10 @@
           "recorded": 16,
           "sum": 16
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
@@ -407131,6 +408971,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -407585,6 +409429,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -407844,6 +409692,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -408103,6 +409955,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -408612,6 +410468,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -408851,6 +410711,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -409070,6 +410934,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -409291,6 +411159,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -409838,6 +411710,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -409999,6 +411875,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -410218,6 +412098,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -410439,6 +412323,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -410986,6 +412874,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -411147,6 +413039,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -411304,6 +413200,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -411461,6 +413361,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -411618,6 +413522,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -411727,6 +413635,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -411836,6 +413748,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -411945,6 +413861,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -412054,6 +413974,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -428252,6 +430176,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -428757,6 +430685,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -429261,6 +431193,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -429780,6 +431716,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -430286,6 +432226,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -430957,6 +432901,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -431463,6 +433411,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -431970,6 +433922,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -432534,6 +434490,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -433050,6 +435010,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -433504,6 +435468,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -434038,6 +436006,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -434512,6 +436484,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -434877,6 +436853,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -435549,6 +437529,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -435877,6 +437861,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -436130,6 +438118,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -436383,6 +438375,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -437030,6 +439026,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -437263,6 +439263,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -437522,6 +439526,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -437781,6 +439789,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -438295,6 +440307,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -438534,6 +440550,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -438753,6 +440773,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -438974,6 +440998,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -439521,6 +441549,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -439682,6 +441714,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -439901,6 +441937,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -440122,6 +442162,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -440669,6 +442713,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -440830,6 +442878,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -440987,6 +443039,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -441144,6 +443200,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -441301,6 +443361,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -441518,6 +443582,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -441737,6 +443805,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -441954,6 +444026,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -442259,6 +444335,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -442592,6 +444672,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -442761,6 +444845,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -442930,6 +445018,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -443237,6 +445329,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -443590,6 +445686,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -443943,6 +446043,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -444356,6 +446460,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -444525,6 +446633,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -444938,6 +447050,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -445331,6 +447447,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -445500,6 +447620,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -445908,6 +448032,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -446077,6 +448205,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -446410,6 +448542,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -446579,6 +448715,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -446912,6 +449052,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -447081,6 +449225,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -447250,6 +449398,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -447419,6 +449571,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -447588,6 +449744,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -447879,6 +450039,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -448168,6 +450332,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -448453,6 +450621,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -448622,6 +450794,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -448907,6 +451083,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -449022,6 +451202,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -449375,6 +451559,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -449680,6 +451868,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -449959,6 +452151,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -450292,6 +452488,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -450645,6 +452845,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -450952,6 +453156,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -451237,6 +453445,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -451522,6 +453734,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -451855,6 +454071,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -452208,6 +454428,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -452561,6 +454785,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -452914,6 +455142,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -453267,6 +455499,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -453620,6 +455856,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -453925,6 +456165,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -454040,6 +456284,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -454155,6 +456403,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -454488,6 +456740,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -454735,6 +456991,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -455020,6 +457280,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -455189,6 +457453,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -455474,6 +457742,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -455759,6 +458031,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -455928,6 +458204,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -456213,6 +458493,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -456461,6 +458745,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -456709,6 +458997,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -456824,6 +459116,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -457072,6 +459368,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -457377,6 +459677,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -457675,6 +459979,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -457973,6 +460281,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -458278,6 +460590,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -458583,6 +460899,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -459106,6 +461426,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -459649,6 +461973,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -459947,6 +462275,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -460490,6 +462822,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -461053,6 +463389,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -461596,6 +463936,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -461894,6 +464238,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -462192,6 +464540,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -462490,6 +464842,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -462749,6 +465105,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -463008,6 +465368,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -463385,6 +465749,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -463649,6 +466017,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -463908,6 +466280,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -464147,6 +466523,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -464406,6 +466786,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -464665,6 +467049,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -464929,6 +467317,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -465453,6 +467845,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -465979,6 +468375,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -466218,6 +468618,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -466477,6 +468881,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -469674,6 +472082,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -470189,6 +472601,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -470723,6 +473139,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -471237,6 +473657,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -471763,6 +474187,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -472424,6 +474852,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -472930,6 +475362,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -473432,6 +475868,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -474000,6 +476440,10 @@
           "sum": 16
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -474526,6 +476970,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -474980,6 +477428,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -475233,6 +477685,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -475486,6 +477942,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -475739,6 +478199,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -475992,6 +478456,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -476664,6 +479132,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -476897,6 +479369,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -477150,6 +479626,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -477259,6 +479739,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -477368,6 +479852,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -477477,6 +479965,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -477586,6 +480078,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -493707,6 +496203,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -494212,6 +496712,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -494746,6 +497250,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -495265,6 +497773,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -495751,6 +498263,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -496422,6 +498938,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -496928,6 +499448,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -497440,6 +499964,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -498018,6 +500546,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -498544,6 +501076,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -498998,6 +501534,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -499522,6 +502062,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -500011,6 +502555,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -500381,6 +502929,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -501053,6 +503605,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -501370,6 +503926,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -501623,6 +504183,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -501876,6 +504440,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -502558,6 +505126,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -502791,6 +505363,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -503050,6 +505626,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -503309,6 +505889,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -503833,6 +506417,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -504072,6 +506660,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -504291,6 +506883,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -504512,6 +507108,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -505059,6 +507659,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -505220,6 +507824,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -505439,6 +508047,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -505660,6 +508272,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -506207,6 +508823,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 3,
+        "candidate": 0
       }
     },
     {
@@ -506368,6 +508988,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -506525,6 +509149,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -506682,6 +509310,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -506839,6 +509471,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -506948,6 +509584,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -507057,6 +509697,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -507166,6 +509810,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -507275,6 +509923,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -523449,6 +526101,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -523964,6 +526620,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -524478,6 +527138,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -524997,6 +527661,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -525503,6 +528171,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -526174,6 +528846,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -526680,6 +529356,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -527187,6 +529867,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -527697,6 +530381,10 @@
           "sum": 15
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -528190,6 +530878,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -528644,6 +531336,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -529153,6 +531849,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -529627,6 +532327,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -530002,6 +532706,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -530694,6 +533402,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -531047,6 +533759,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -531300,6 +534016,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -531553,6 +534273,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -532200,6 +534924,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -532433,6 +535161,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -532766,6 +535498,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -532905,6 +535641,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -533016,6 +535756,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -533127,6 +535871,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -533238,6 +535986,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -533347,6 +536099,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -533606,6 +536362,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -533865,6 +536625,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -534399,6 +537163,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -534638,6 +537406,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -534885,6 +537657,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -535104,6 +537880,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -535321,6 +538101,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -535626,6 +538410,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -535979,6 +538767,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -536148,6 +538940,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -536317,6 +539113,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -536624,6 +539424,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -536957,6 +539761,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -537290,6 +540098,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -537683,6 +540495,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -537852,6 +540668,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -538275,6 +541095,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -538683,6 +541507,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -538852,6 +541680,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -539255,6 +542087,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -539424,6 +542260,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -539777,6 +542617,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -539946,6 +542790,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -540279,6 +543127,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -540448,6 +543300,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -540617,6 +543473,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -540786,6 +543646,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -540955,6 +543819,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -541246,6 +544114,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -541535,6 +544407,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -541820,6 +544696,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -541989,6 +544869,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -542274,6 +545158,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -542389,6 +545277,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -542722,6 +545614,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -543027,6 +545923,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -543306,6 +546206,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -543639,6 +546543,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -543992,6 +546900,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -544299,6 +547211,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -544584,6 +547500,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -544869,6 +547789,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -545222,6 +548146,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -545575,6 +548503,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -545908,6 +548840,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -546241,6 +549177,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -546574,6 +549514,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -546907,6 +549851,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -547212,6 +550160,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -547327,6 +550279,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -547442,6 +550398,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -547795,6 +550755,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -548042,6 +551006,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -548327,6 +551295,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -548496,6 +551468,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -548781,6 +551757,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -549066,6 +552046,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -549235,6 +552219,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -549520,6 +552508,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -549768,6 +552760,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -550016,6 +553012,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -550131,6 +553131,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -550379,6 +553383,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -550684,6 +553692,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -551189,6 +554201,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -551704,6 +554720,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -552223,6 +555243,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -552737,6 +555761,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -553243,6 +556271,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -553894,6 +556926,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -554400,6 +557436,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -554922,6 +557962,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -555490,6 +558534,10 @@
           "sum": 16
         }
       },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
+      },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
         "reason": "Injected source corruption races with other worker completion; only execution-error/not-run state transitions are annotated.",
@@ -556006,6 +559054,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -556460,6 +559512,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -556713,6 +559769,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -556966,6 +560026,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -557608,6 +560672,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -557841,6 +560909,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -558178,6 +561250,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -558588,6 +561664,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 2
       }
     },
     {
@@ -559005,6 +562085,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 2
       }
     },
     {
@@ -559401,6 +562485,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 2
       }
     },
     {
@@ -559782,6 +562870,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -560041,6 +563133,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -560300,6 +563396,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -560819,6 +563919,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -561058,6 +564162,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -561167,6 +564275,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -561308,6 +564420,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -577236,6 +580352,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -577455,6 +580575,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -577672,6 +580796,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -577977,6 +581105,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -578310,6 +581442,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -578479,6 +581615,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -578648,6 +581788,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -578955,6 +582099,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -579308,6 +582456,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -579641,6 +582793,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -580049,6 +583205,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -580218,6 +583378,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -580641,6 +583805,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -581044,6 +584212,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -581213,6 +584385,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -581621,6 +584797,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -581790,6 +584970,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -582143,6 +585327,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -582312,6 +585500,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -582645,6 +585837,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -582814,6 +586010,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -582983,6 +586183,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -583152,6 +586356,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -583321,6 +586529,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -583612,6 +586824,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -583901,6 +587117,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -584186,6 +587406,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -584355,6 +587579,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -584640,6 +587868,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -584755,6 +587987,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -585108,6 +588344,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -585413,6 +588653,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -585692,6 +588936,10 @@
           "recorded": 6,
           "sum": 6
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -586025,6 +589273,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -586378,6 +589630,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -586685,6 +589941,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -586970,6 +590230,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -587255,6 +590519,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -587588,6 +590856,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -587921,6 +591193,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -588274,6 +591550,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -588607,6 +591887,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -588960,6 +592244,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -589293,6 +592581,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -589598,6 +592890,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -589713,6 +593009,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -589828,6 +593128,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -590161,6 +593465,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -590408,6 +593716,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -590693,6 +594005,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -590862,6 +594178,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -591147,6 +594467,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -591432,6 +594756,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -591601,6 +594929,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -591886,6 +595218,10 @@
           "recorded": 5,
           "sum": 5
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -592134,6 +595470,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -592382,6 +595722,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -592497,6 +595841,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -592745,6 +596093,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -593050,6 +596402,10 @@
           "recorded": 3,
           "sum": 3
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -593555,6 +596911,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -594060,6 +597420,10 @@
           "recorded": 14,
           "sum": 14
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -594554,6 +597918,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -595073,6 +598441,10 @@
           "recorded": 24,
           "sum": 24
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -595579,6 +598951,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -596327,6 +599703,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -596833,6 +600213,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -597340,6 +600724,10 @@
           "recorded": 18,
           "sum": 18
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -597851,6 +601239,10 @@
           "recorded": 16,
           "sum": 16
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       },
       "injectedScheduling": {
         "fixture": "benchmarks/proofs/parallel.mjs#source-error",
@@ -598370,6 +601762,10 @@
           "recorded": 20,
           "sum": 20
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -598824,6 +602220,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 2,
+        "candidate": 0
       }
     },
     {
@@ -599343,6 +602743,10 @@
           "recorded": 10,
           "sum": 10
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -599812,6 +603216,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -600156,6 +603564,10 @@
           "recorded": 9,
           "sum": 9
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -600813,6 +604225,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -601161,6 +604577,10 @@
           "recorded": 8,
           "sum": 8
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -601414,6 +604834,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -601667,6 +605091,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -602329,6 +605757,10 @@
           "recorded": 13,
           "sum": 13
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -602562,6 +605994,10 @@
           "recorded": 4,
           "sum": 4
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 1
       }
     },
     {
@@ -602895,6 +606331,10 @@
           "recorded": 7,
           "sum": 7
         }
+      },
+      "typecheckReuse": {
+        "baseline": 1,
+        "candidate": 0
       }
     },
     {
@@ -603004,6 +606444,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -603115,6 +606559,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -603226,6 +606674,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -603337,6 +606789,10 @@
           "recorded": 2,
           "sum": 2
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     },
     {
@@ -603446,6 +606902,10 @@
           "recorded": 1,
           "sum": 1
         }
+      },
+      "typecheckReuse": {
+        "baseline": 0,
+        "candidate": 0
       }
     }
   ],
@@ -656094,6 +659554,8 @@
     "versionErrorChanges": 45,
     "binarySha256Changes": 4,
     "typecheckProgressLines": 318,
+    "stderrRecordsWithTypecheckLines": 294,
+    "stderrRecordsWithTwoTypecheckLines": 24,
     "sourceErrorJobCountReports": 19,
     "stderrChanges": 339
   },
@@ -656106,8 +659568,8 @@
     },
     {
       "command": "python3 -I work/release-0.20.5/verdict-comparison/compare.py",
-      "startedAt": "2026-12-17T14:36:33.279306+00:00",
-      "durationSeconds": 8.031136263976805,
+      "startedAt": "2026-12-17T14:42:50.072553+00:00",
+      "durationSeconds": 7.9754558249842376,
       "exitCode": 0
     }
   ],
@@ -656117,5 +659579,9 @@
     "The retained reports do not exercise #415, #417 or #418, and exercise #413 only through the extra tsc job. The refused worker cases of #429 are asserted by the proof and are not retained as comparisons. Browser runs are recorded separately.",
     "Retained CI fixture executions are compared without rerunning fixtures."
   ],
-  "reportGeneratorSha256": "74ee87645e91090e791920017509ec2753ef5bcb631fc62eda0574f917944aab"
+  "typecheckReuseTotals": {
+    "baseline": 975,
+    "candidate": 151
+  },
+  "reportGeneratorSha256": "33ced73e5f630347a3b3138d8f4c5d84bbd755e5b811c8c8d7a6cb9a0b395a4f"
 }
