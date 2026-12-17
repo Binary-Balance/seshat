@@ -98,8 +98,8 @@ function onWorker(listener) {
     const constructor = "node:internal/worker";
     let loader = false;
     try {
-      // Unlike Error.prepareStackTrace, this cannot be replaced or frozen by
-      // the code under test.
+      // This does not go through Error.prepareStackTrace, which the code
+      // under test can replace or freeze.
       const scripts = getCallSites().map((site) => site.scriptName),
         first = scripts.indexOf(constructor);
       loader =

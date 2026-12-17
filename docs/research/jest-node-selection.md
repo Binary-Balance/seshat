@@ -158,13 +158,14 @@ keep selection. A class name is not evidence: a test can name its own `Worker`
 subclass `InternalWorker`. The thread is exempt only when the call stack shows
 that Node's `node:internal/modules/esm/hooks` module constructed it. Any other
 caller, or a stack that cannot be read, counts as a worker. The stack is read
-with `util.getCallSites`, which code under test cannot redirect: a read-only
-`Error.prepareStackTrace` and an `Error.stackTraceLimit` of zero change
+with `util.getCallSites`, which does not go through `Error.prepareStackTrace`
+or `Error.stackTraceLimit`: a read-only formatter and a limit of zero change
 neither the refusal nor the exemption. Code that forges that module's file
-name through `node:vm` would pass; that is not guarded against. Registration
-in a test, by an `--import` script and by a `--require` script that a fork
-inherits all keep attribution, and the subclass is refused, on Node 24.20.0
-and 24.24.0.
+name through `node:vm`, or replaces `util.getCallSites` and calls
+`module.syncBuiltinESMExports()`, would pass; that is not guarded against.
+Registration in a test, by an `--import` script and by a `--require` script
+that a fork inherits all keep attribution, and the subclass is refused, on
+Node 24.20.0 and 24.24.0.
 
 Seshat observes worker starts from the test's main thread, and from a forked
 process, only after its own preload has loaded there. Node runs no `--import`
@@ -182,9 +183,10 @@ Seshat's preload. It does not when it:
 
 The harness pins seven such starts as unseen: all four in a
 `module.register()` hook, and all but immediate termination in a fork's
-`--require` script. Each row also requires a fresh signal that the worker ran
-the assessed call in that run, and each fails when its worker start is
-replaced with a no-op.
+`--require` script. Each row also requires a fresh signal from that run. In
+six the worker writes it after the assessed call. The terminated worker runs
+nothing, so its hook writes it once a thread has really started. Each row
+fails when its worker start is replaced with a no-op.
 
 The effect is that a killing test can be left out, so the score can read too
 low, never too high. The direction was checked through the CLI on Node
