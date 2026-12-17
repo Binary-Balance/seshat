@@ -1040,7 +1040,9 @@ denominator gives a null fraction. `coverageBasis` and CRAP stay null because
 partial coverage cannot establish whole-function CRAP. The CRAP threshold
 checks only measured functions; it is not applicable when none remain. Static
 findings and operator mutations remain, and pseudo-testing still requires
-reliable positive statement coverage.
+reliable positive statement coverage. A function left with no statements has
+none to cover: with complete coverage for its source, pseudo-testing of a
+function otherwise eligible for it is not applicable (`coverage-suppressed`).
 
 A hint on a conditional or logical outcome also marks the containing function
 partially suppressed when that outcome is a nested function. Hints on direct

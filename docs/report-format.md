@@ -218,6 +218,10 @@ zero denominators are null. `coverageBasis` and `crap` remain null. Complexity,
 other static findings and hint counts remain. The CRAP threshold excludes these
 rows and becomes not applicable if no measured functions remain. Pseudo-testing
 still requires reliable positive statement coverage; operator mutations remain.
+When the exclusion leaves a function otherwise eligible for pseudo-testing no
+statements and the source's coverage is complete, pseudo-testing is not
+applicable with reason `coverage-suppressed`. With incomplete coverage it stays
+unknown. A static skip, such as `generator`, keeps its own reason.
 Ignored arms also exclude their nested statements, branches and functions.
 An ignored nested function expression used as a conditional/logical outcome
 gives its containing function partial status and the nested function whole
