@@ -186,6 +186,68 @@ fn partial_suppression_keeps_operator_jobs_and_positive_coverage_pseudo_testing(
     }
 }
 
+#[test]
+fn partial_suppression_without_statements_skips_pseudo_testing_only_when_validated() {
+    let only = "export function below(x: number) { /* istanbul ignore next */ return x < 1; }\n";
+    let other =
+        "export function below(x: number) { /* istanbul ignore next */ void x; return x < 1; }\n";
+    let empty = "{[name]:{path:name,statementMap:{},s:{},branchMap:{},b:{}}}";
+    let mismatched = "{[name]:{path:name,statementMap:{0:{}},s:{},branchMap:{},b:{}}}";
+    for (case, source, report, validated) in [
+        ("validated", only, empty, true),
+        ("missing retained statement", other, empty, false),
+        ("missing evidence", only, "{}", false),
+        ("malformed coverage", only, mismatched, false),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.config["source"]["include"] = json!(["src/calc.ts"]);
+        fs::write(fixture.project.join("src/calc.ts"), source).unwrap();
+        let mut captured = fixture.capture().unwrap();
+        captured.config.mutation_operators = vec![MutationOperator::Comparison];
+        let receipt = r#"require('fs').writeFileSync(process.env.SESHAT_RECEIPT, JSON.stringify({
+                version:1,executionId:process.env.SESHAT_EXECUTION_ID,node:process.versions.node,
+                complete:true,passed:1,failed:0,errors:0}));"#;
+        let setup = &mut captured.config.setups[0];
+        setup.typecheck = Some(vec!["node".into(), "-e".into(), "".into()]);
+        setup.test = vec!["node".into(), "-e".into(), receipt.into()];
+        setup.coverage.command = vec![
+            "node".into(),
+            "-e".into(),
+            format!(
+                r#"
+                const fs = require('fs'), name = require('path').resolve('src/calc.ts');
+                fs.mkdirSync('coverage', {{recursive:true}});
+                fs.writeFileSync(process.env.SESHAT_COVERAGE_REPORT, JSON.stringify({report}));
+                {receipt}
+            "#
+            ),
+        ];
+        let result = captured.assess(AssessmentMode::Check, false).unwrap();
+        assert_eq!(result["complete"], validated, "{case}: {result}");
+        let function = &result["sources"][0]["result"]["functions"][0];
+        assert_eq!(function["coverageSuppressions"], 1, "{case}");
+        assert_eq!(function["coverage"], Value::Null, "{case}");
+        assert_eq!(function["crap"], Value::Null, "{case}");
+        // Without any report the row keeps its hinted status, so the status
+        // alone cannot justify the skip.
+        if validated {
+            assert_eq!(function["status"], "partially-suppressed");
+        }
+        let (pseudo, reason, planned) = if validated {
+            ("not-applicable", json!("coverage-suppressed"), 0)
+        } else {
+            ("unknown", Value::Null, 1)
+        };
+        assert_eq!(function["pseudoTestStatus"], pseudo, "{case}");
+        assert_eq!(function["pseudoTestReason"], reason, "{case}");
+        assert_eq!(result["pseudoTesting"]["planned"], planned, "{case}");
+        assert_eq!(result["pseudoTesting"]["unknown"], planned, "{case}");
+        assert_eq!(result["mutation"]["planned"], 2, "{case}");
+        assert_eq!(result["mutation"]["jobsAttempted"], 2, "{case}");
+        fixture.assert_clean();
+    }
+}
+
 pub(super) struct Fixture {
     pub(super) _directory: OwnedDirectory,
     pub(super) project: PathBuf,

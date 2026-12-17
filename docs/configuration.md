@@ -732,9 +732,27 @@ Selection supports these verified routes:
   `SESHAT_NODE_ISTANBUL=1` on its test processes, as the supplied recipe does. Concurrent
   files and test bodies are supported; skipped/todo workloads and changes to
   the observed process exit boundary retain full commands. If a test launches
-  another Node process that resolves an assessed source, Seshat uses the full
-  command because the subprocess has no test-file attribution. Keep the managed
-  environment and preloads in those processes or disable test selection.
+  another Node process that resolves an assessed source or starts a worker
+  thread, Seshat uses the full command because the subprocess has no test-file
+  attribution. Keep the managed environment and preloads in those processes or
+  disable test selection.
+  Coverage of code that runs in a worker thread is not collected, with or
+  without test selection: the recipe can lose a worker's counters, so code
+  that only a worker runs can be reported as uncovered and is then not
+  pseudo-tested. With selection on, a test file that starts a worker thread
+  fails the coverage job with `worker-coverage-unsupported`, because lost
+  counters could select the wrong tests. Seshat prints the error under the
+  setup. Setting `"testSelection": false` removes the error, not the coverage
+  limit. The thread Node starts for `module.register()` hooks is exempt.
+  Seshat observes worker starts from the test's main thread, and from a
+  forked process, only after its own preload has loaded there. A worker
+  started inside a `module.register()` hook thread, or by a `--require`
+  script that runs before Seshat's preload, is detected only if that worker
+  itself gets as far as running Seshat's preload. One that ends first, runs
+  without the managed environment or is a classic `eval` worker does not.
+  A killing test can then be left out, so the score can read too low, never
+  too high. Set `"testSelection": false` for a project that starts workers
+  there.
 
 It selects every test file that executes any code in the mutated source file,
 including file hooks. This is a conservative superset of the files covering
@@ -1057,7 +1075,9 @@ denominator gives a null fraction. `coverageBasis` and CRAP stay null because
 partial coverage cannot establish whole-function CRAP. The CRAP threshold
 checks only measured functions; it is not applicable when none remain. Static
 findings and operator mutations remain, and pseudo-testing still requires
-reliable positive statement coverage.
+reliable positive statement coverage. A function left with no statements has
+none to cover: with complete coverage for its source, pseudo-testing of a
+function otherwise eligible for it is not applicable (`coverage-suppressed`).
 
 A hint on a conditional or logical outcome also marks the containing function
 partially suppressed when that outcome is a nested function. Hints on direct

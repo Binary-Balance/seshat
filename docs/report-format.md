@@ -218,6 +218,10 @@ zero denominators are null. `coverageBasis` and `crap` remain null. Complexity,
 other static findings and hint counts remain. The CRAP threshold excludes these
 rows and becomes not applicable if no measured functions remain. Pseudo-testing
 still requires reliable positive statement coverage; operator mutations remain.
+When the exclusion leaves a function otherwise eligible for pseudo-testing no
+statements and the source's coverage is complete, pseudo-testing is not
+applicable with reason `coverage-suppressed`. With incomplete coverage it stays
+unknown. A static skip, such as `generator`, keeps its own reason.
 Ignored arms also exclude their nested statements, branches and functions.
 An ignored nested function expression used as a conditional/logical outcome
 gives its containing function partial status and the nested function whole
@@ -551,8 +555,12 @@ The selected set covers any executed code in the source file, rather than only
 the exact mutant. Module-level and module-load coverage use full commands.
 A mutant inside a wholly ignored function uses the full command with reason
 `coverage-suppressed` when selection is otherwise available. If a Node test
-descendant resolves an assessed source, the setup reports
-`attribution-unavailable` and uses full commands.
+descendant resolves an assessed source or starts a worker thread, the setup
+reports `attribution-unavailable` and uses full commands. If a Node test file
+starts a worker thread while selection is on, the setup's coverage job is an
+`execution-error` and no mutant runs. Its `report.adapterError` starts with
+`Seshat worker-coverage-unsupported`, and terminal output prints that error
+under the setup; see [mutation execution](configuration.md#mutation-execution).
 
 Setup `jobsAttempted` counts actual mutant job attempts, including a full rerun
 after an unconfirmed selection and any mutant typecheck. A setup with proved

@@ -18,6 +18,8 @@ on:
       - examples/**
       - packaging/**
       - docs/linux-x64-package.md
+      - benchmarks/package.json
+      - benchmarks/package-lock.json
   push:
     branches: [main]
     paths: *paths

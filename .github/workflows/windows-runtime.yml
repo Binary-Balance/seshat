@@ -32,6 +32,10 @@ on:
       - benchmarks/proofs/collect-node.mjs
       - packaging/npm.mjs
       - packaging/toolchain.mjs
+      - benchmarks/package.json
+      - benchmarks/package-lock.json
+      - benchmarks/proofs/package.json
+      - benchmarks/proofs/package-lock.json
   push:
     branches: [main]
     paths: *paths

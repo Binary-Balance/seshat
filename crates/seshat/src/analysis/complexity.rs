@@ -152,7 +152,8 @@ impl RecursionFacts {
             }
             AstKind::CallExpression(call) => {
                 if let Expression::Identifier(id) = call.callee.without_parentheses() {
-                    self.dynamic_bindings |= id.name == "eval";
+                    // `eval?.()` is indirect, so it cannot rebind local names.
+                    self.dynamic_bindings |= id.name == "eval" && !call.optional;
                     if let Some(caller) = owner {
                         self.calls.push(Call {
                             caller,

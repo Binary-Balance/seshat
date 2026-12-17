@@ -456,6 +456,264 @@ test('threads',async()=>{
   assert.equal(result.testEvidence.fileCoverage.complete, false);
 });
 
+{
+  const post =
+    "import {parentPort} from 'node:worker_threads';parentPort.postMessage(1);";
+  // Only the worker calls the assessed code.
+  write("worker.mjs", "import {value} from './body.mjs';value();" + post);
+  write("idle.mjs", "import './worker.mjs';setInterval(()=>{},1000);");
+  write("quiet.mjs", post);
+  // A limit row must show that its worker ran the assessed call in that run.
+  const ran = join(work, "ran");
+  write(
+    "bare.mjs",
+    "import {value} from './body.mjs';import {writeFileSync} from 'node:fs';value();writeFileSync(new URL('./ran',import.meta.url),'');",
+  );
+  // The same from a worker's own --require script, ending before its imports.
+  write(
+    "call.cjs",
+    `if(!require('node:worker_threads').isMainThread){
+  require('./body.mjs').value();
+  require('node:fs').writeFileSync(require('node:path').join(__dirname,'ran'),'');
+  process.exit(0);
+}`,
+  );
+  const head = `import {test} from 'node:test';import assert from 'node:assert/strict';
+import {fork} from 'node:child_process';import {once} from 'node:events';
+import {register} from 'node:module';import {Worker} from 'node:worker_threads';
+`;
+  const code = (
+    worker,
+    options = "",
+    end = "assert.deepEqual(await exited,[0]);",
+    type = "Worker",
+  ) =>
+    head +
+    `class InternalWorker extends Worker {}
+test('worker',async()=>{
+  const worker=new ${type}(new URL('./${worker}',import.meta.url)${options});
+  const exited=once(worker,'exit');
+  assert.deepEqual(await once(worker,'message'),[1]);
+  ${end}
+});`;
+  // Node's loader thread starts a worker, with or without Seshat's environment.
+  const stripped = ",{env:{},execArgv:[]}";
+  // Node runs no --import preload in a classic eval worker.
+  const evaluated = `"import('node:url').then(url=>import(url.pathToFileURL('bare.mjs')))",{eval:true}`;
+  for (const [name, worker] of [
+    ["hooks", "new URL('./bare.mjs',import.meta.url)"],
+    ["bare-hooks", `new URL('./bare.mjs',import.meta.url)${stripped}`],
+    ["eval-hooks", evaluated],
+    [
+      "quick-hooks",
+      "new URL('./empty.cjs',import.meta.url),{execArgv:['--require','./call.cjs']}",
+    ],
+  ])
+    write(
+      `${name}.mjs`,
+      `import {once} from 'node:events';import {Worker} from 'node:worker_threads';
+export async function initialize(){
+  const [code]=await once(new Worker(${worker}),'exit');
+  if(code!==0)throw Error('worker failed');
+}`,
+    );
+  // Held before its imports, so that it cannot reach the preload and report
+  // itself however late the hook terminates it.
+  write(
+    "hold.cjs",
+    "Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);",
+  );
+  write(
+    "stop-hooks.mjs",
+    `import {writeFileSync} from 'node:fs';import {Worker} from 'node:worker_threads';
+export async function initialize(){
+  const worker=new Worker(new URL('./bare.mjs',import.meta.url),{execArgv:['--require','./hold.cjs']}),id=worker.threadId;
+  await worker.terminate();
+  if(id>0)writeFileSync(new URL('./ran',import.meta.url),'');
+}`,
+  );
+  const hooked = (name) =>
+    head + `test('loader',()=>{register('./${name}.mjs',import.meta.url);});`;
+  // A fork's --require script starts a worker before Seshat's imports run.
+  const bare = "require('node:path').join(__dirname,'bare.mjs')";
+  for (const [name, worker, rest = ""] of [
+    ["early", bare],
+    ["bare-early", bare + stripped],
+    ["eval-early", evaluated],
+    // The worker inherits this script and ends in it.
+    [
+      "quick-early",
+      bare.replace("bare.mjs", "empty.cjs"),
+      "require('./call.cjs');",
+    ],
+  ])
+    write(
+      `${name}.cjs`,
+      `const {Worker,isMainThread}=require('node:worker_threads');
+if(isMainThread)new Worker(${worker}).on('exit',code=>{process.exitCode=code;});${rest}`,
+    );
+  write("empty.cjs", "");
+  write(
+    "starter.mjs",
+    `import {Worker} from 'node:worker_threads';
+new Worker(new URL('./bare.mjs',import.meta.url),{env:{}});`,
+  );
+  const forked = (script, options = "") =>
+    head +
+    `test('fork',async()=>{
+  assert.deepEqual(await once(fork('./${script}',[]${options}),'exit'),[0,null]);
+});`;
+  const early = (name) =>
+    forked("empty.cjs", `,{execArgv:['--require','./${name}.cjs']}`);
+
+  for (const [name, body] of [
+    ["exits", code("worker.mjs")],
+    ["is terminated", code("idle.mjs", "", "await worker.terminate();")],
+    ["outlives the tests", code("idle.mjs", "", "worker.unref();")],
+    ["lacks the environment", code("worker.mjs", ",{env:{}}")],
+    ["lacks the preloads", code("worker.mjs", ",{execArgv:[]}")],
+    // From the main thread this looks like a worker without the environment.
+    ["loads no assessed code", code("quiet.mjs")],
+    [
+      "is a subclass named InternalWorker",
+      code("worker.mjs", ",{env:{}}", undefined, "InternalWorker"),
+    ],
+    [
+      "starts in an exit listener",
+      head +
+        `test('worker',()=>{process.on('exit',()=>{
+  new Worker(new URL('./worker.mjs',import.meta.url),{env:{}});
+});});`,
+    ],
+    [
+      "starts behind a read-only stack formatter",
+      head +
+        `test('worker',()=>{process.on('exit',()=>{
+  Object.defineProperty(Error,'prepareStackTrace',{value:()=>'',writable:false});
+  new Worker(new URL('./worker.mjs',import.meta.url),{env:{}});
+});});`,
+    ],
+    // The main thread sees only Node's loader thread. The worker reports itself.
+    ["starts in a loader hook", hooked("hooks")],
+  ]) {
+    test(`a worker thread that ${name} fails the coverage job by name`, () => {
+      const { child, result } = run(body);
+      assert.doesNotMatch(child.stdout + child.stderr, /EEXIST/);
+      assert.match(
+        result.adapterError,
+        /^Seshat worker-coverage-unsupported: /,
+      );
+      assert.deepEqual(
+        [result.passed, result.failed, result.errors],
+        [1, 0, 1],
+      );
+      assert.notEqual(result.testEvidence?.fileCoverage?.complete, true);
+    });
+  }
+  test("a worker thread is left alone without test selection", () => {
+    const { child, result } = run(code("worker.mjs"), { selection: "0" });
+    assert.equal(child.status, 0, child.stdout + child.stderr);
+    assert.deepEqual([result.passed, result.failed, result.errors], [1, 0, 0]);
+    assert.equal(result.adapterError, undefined);
+  });
+
+  for (const [name, body] of [
+    ["lacks the environment", forked("starter.mjs")],
+    ["starts in a --require script", early("early")],
+  ]) {
+    test(`a fork's worker thread that ${name} invalidates attribution`, () => {
+      const { child, result } = run(body);
+      assert.equal(child.status, 0, child.stdout + child.stderr);
+      assert.deepEqual(
+        [result.passed, result.failed, result.errors],
+        [1, 0, 0],
+      );
+      assert.equal(result.testEvidence.fileCoverage.complete, false);
+    });
+  }
+
+  // Known limits, pinned so that a change shows. Seshat watches worker starts
+  // from the test's main thread, and from a fork once its preload has loaded
+  // there. These start elsewhere and never run the preload themselves.
+  for (const [name, body] of [
+    ["without the environment in a loader hook", hooked("bare-hooks")],
+    ["evaluated in a loader hook", hooked("eval-hooks")],
+    [
+      "that ends in its own --require script in a loader hook",
+      hooked("quick-hooks"),
+    ],
+    ["terminated before its imports in a loader hook", hooked("stop-hooks")],
+    [
+      "without the environment in a fork's --require script",
+      early("bare-early"),
+    ],
+    ["evaluated in a fork's --require script", early("eval-early")],
+    ["that ends in a fork's --require script", early("quick-early")],
+  ]) {
+    test(`a worker thread ${name} goes unseen`, () => {
+      rmSync(ran, { force: true });
+      const { child, result } = run(body);
+      assert.equal(child.status, 0, child.stdout + child.stderr);
+      assert.equal(existsSync(ran), true, "the worker must have run");
+      assert.equal(result.adapterError, undefined);
+      assert.equal(result.testEvidence.fileCoverage.complete, true);
+    });
+  }
+
+  // Ordinary setups keep selection: Node's own loader thread is no worker.
+  write(
+    "register.mjs",
+    "import {register} from 'node:module';register('data:text/javascript,');globalThis.registered=true;",
+  );
+  write(
+    "register.cjs",
+    "require('node:module').register('data:text/javascript,');globalThis.registered=true;",
+  );
+  const loads =
+    prelude +
+    "import assert from 'node:assert/strict';import {fork} from 'node:child_process';import {once} from 'node:events';";
+  for (const [name, body, options] of [
+    [
+      "registered in a test",
+      prelude +
+        "import {register} from 'node:module';test('loader',()=>{register('data:text/javascript,');value();});",
+    ],
+    [
+      "registered behind a read-only stack formatter and no stack limit",
+      prelude +
+        `import {register} from 'node:module';test('loader',()=>{
+  Object.defineProperty(Error,'prepareStackTrace',{value:()=>'',writable:false});
+  Error.stackTraceLimit=0;register('data:text/javascript,');value();
+});`,
+    ],
+    ...[
+      ["--import", "register.mjs"],
+      ["--require", "register.cjs"],
+    ].map(([flag, script]) => [
+      `registered by a ${flag} script that a fork inherits`,
+      loads +
+        `test('loader',async()=>{
+  assert.equal(globalThis.registered,true);value();
+  assert.deepEqual(await once(fork('./plain.mjs',[],{stdio:'ignore'}),'exit'),[0,null]);
+});`,
+      [flag, `./${script}`],
+    ]),
+  ]) {
+    test(`Node's loader thread, ${name}, keeps attribution`, () => {
+      const { child, result } = run(body, { options });
+      assert.equal(child.status, 0, child.stdout + child.stderr);
+      assert.deepEqual(
+        [result.passed, result.failed, result.errors],
+        [1, 0, 0],
+      );
+      assert.equal(result.adapterError, undefined);
+      assert.deepEqual(result.testEvidence.fileCoverage.files[0].sources, [
+        { path: sources[0], hit: true, static: false },
+      ]);
+    });
+  }
+}
+
 test("baseline jobs record identities without coverage data, disabled jobs nothing", () => {
   const code = prelude + "test('baseline',()=>value());";
   assert.deepEqual(run(code, { coverage: false }).result.testEvidence, {

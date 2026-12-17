@@ -34,3 +34,11 @@ support TSX, decorators, enums, parameter properties, runtime namespaces,
 TypeScript import aliases, `tsconfig` path aliases or arbitrary CommonJS loaders.
 Use explicit `import type` for type imports. See
 [Node's TypeScript support](https://nodejs.org/docs/latest-v24.x/api/typescript.html).
+
+The recipe saves its counters in an `exit` listener registered before the tests
+load. Code that runs only in a later `exit` listener, such as a test's
+`process.on('exit', cleanup)`, is reported as uncovered and is then not
+pseudo-tested. Call such cleanup from a test, before the process exits, to have
+it counted. Do not wrap `process.emit` to save the counters later: Seshat
+treats a changed exit boundary as lost test attribution and
+[retains full commands](../../docs/configuration.md#mutation-execution).

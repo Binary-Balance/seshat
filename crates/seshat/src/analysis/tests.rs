@@ -453,6 +453,19 @@ fn cognitive_recursion_requires_unambiguous_visible_bindings() {
             "function f() { f(); } function g() { eval('f = external'); }",
             vec![0, 0],
         ),
+        // Optional and comma calls are indirect: they cannot rebind local names.
+        (
+            "function f(n:number):number{return n ? f(n-1) : 1;} eval?.('0');",
+            vec![2],
+        ),
+        (
+            "function f() { f(); } function g() { eval?.('f = external'); }",
+            vec![1, 0],
+        ),
+        (
+            "function f() { f(); } function g() { (0, eval)('f = external'); }",
+            vec![1, 0],
+        ),
     ] {
         let analysis = Analysis::inspect("fixture.ts", source).unwrap();
         assert_eq!(
@@ -1779,7 +1792,8 @@ fn switched_files_activate_their_own_mutants_by_run_wide_id() {
     // Each site runs on several inputs so every replacement prints differently.
     let files = [
         "const f = (a: number, b: number) => a - b > 0;\nconsole.log(f(3, 2), f(2, 2), f(2, 3));\n",
-        "const lt = (a: number, b: number) => a < b;\nconsole.log(lt(2, 3), lt(3, 3), lt(4, 3));\n",
+        // A module's own Number must not decide which mutant the selector activates.
+        "const lt = (a: number, b: number) => a < b;\nfunction Number() { return -1; }\nconsole.log(lt(2, 3), lt(3, 3), lt(4, 3));\n",
     ];
     let mut offset = 0;
     let mut prepared = Vec::new();

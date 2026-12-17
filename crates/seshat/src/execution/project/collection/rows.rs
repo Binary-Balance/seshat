@@ -119,7 +119,7 @@ impl Check {
         self.evidence()?.evidence_error.as_deref()
     }
 
-    /// The Vitest browser setup file's own failure, from the receipt.
+    /// An adapter's own failure, from the receipt.
     pub fn adapter_error(&self) -> Option<&str> {
         self.evidence()?.report()?["adapterError"].as_str()
     }
