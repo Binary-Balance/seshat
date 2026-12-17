@@ -27,7 +27,7 @@ for them.
   without setup rows. All 387 of those totals rose by one.
 - 294 stderr records gained the progress line of the new job, 318 lines
   in all.
-- The other 300 full reports kept their typecheck rows and job counts.
+- The other 300 full reports kept their reuse decisions and job counts.
   Of the 975 reused typechecks in the paired 0.20.4 reports, 151 remain
   reused in 0.20.5.
 
@@ -112,9 +112,9 @@ with these changes:
   reuse the typecheck in each report.
 - The final check drops the score and subtest rules of the previous
   release. It adds rules for the `tsc` job fields, the job counts, the
-  reuse totals, the progress line and the added cases. Each of those
-  rules must apply the number of times stated above, and a difference at
-  a path no rule covers fails the check. The rules kept from 0.20.4 for
+  reuse totals, the progress line and the added cases, and asserts each
+  figure stated in this note. A difference at a path no rule covers
+  fails the check. The rules kept from 0.20.4 for
   diagnostic text, temporary paths and the order of the slowest
   executions accept any replacement value at those paths.
 

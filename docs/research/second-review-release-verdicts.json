@@ -659568,8 +659568,8 @@
     },
     {
       "command": "python3 -I work/release-0.20.5/verdict-comparison/compare.py",
-      "startedAt": "2026-12-17T14:42:50.072553+00:00",
-      "durationSeconds": 7.9754558249842376,
+      "startedAt": "2026-12-17T14:46:34.956673+00:00",
+      "durationSeconds": 8.122530685039237,
       "exitCode": 0
     }
   ],
@@ -659583,5 +659583,5 @@
     "baseline": 975,
     "candidate": 151
   },
-  "reportGeneratorSha256": "33ced73e5f630347a3b3138d8f4c5d84bbd755e5b811c8c8d7a6cb9a0b395a4f"
+  "reportGeneratorSha256": "5ea01e48612f6a7fafb7cdf59f687fecedcbd2217b8112a0596b44ec95ab57a1"
 }
