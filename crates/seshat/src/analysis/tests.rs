@@ -1804,6 +1804,38 @@ fn switching_rejects_module_bindings_that_shadow_the_selector() {
 }
 
 #[test]
+fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
+    for (path, prefix) in [
+        ("source.cts", ""),
+        ("source.ts", ""),
+        ("source.ts", "import type {T} from './types';"),
+    ] {
+        let source = format!("{prefix}\n{{ function globalThis() {{}} }}\nconsole.log(1 < 1);");
+        let analysis = Analysis::inspect(path, &source).unwrap();
+        assert!(
+            analysis
+                .switched(&source)
+                .unwrap_err()
+                .contains("globalThis")
+        );
+    }
+    for (path, binding) in [
+        ("source.mts", "{ function globalThis() {} }"),
+        ("source.ts", "export {}; { function Error() {} }"),
+        ("source.cts", "'use strict'; { function globalThis() {} }"),
+        ("source.cts", "function outer() { { function Error() {} } }"),
+        (
+            "source.cts",
+            "{ async function Error() {} function* globalThis() {} }",
+        ),
+    ] {
+        let source = format!("{binding}\nconsole.log(1 < 1);");
+        let analysis = Analysis::inspect(path, &source).unwrap();
+        assert!(analysis.switched(&source).is_ok(), "{path}: {binding}");
+    }
+}
+
+#[test]
 fn switching_allows_local_names_and_type_only_bindings() {
     for binding in [
         "function f(globalThis: unknown) { var Error; }",

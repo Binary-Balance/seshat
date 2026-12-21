@@ -2,13 +2,15 @@
 use super::{Analysis, MutationOperator, OperatorExpression};
 use oxc_ast::{
     AstKind,
-    ast::{BindingIdentifier, Expression, ImportDeclarationSpecifier},
+    ast::{BindingIdentifier, Expression, ImportDeclarationSpecifier, Statement},
 };
+use oxc_span::FileExtension;
 use serde_json::{Value, json};
 
 #[derive(Default)]
 pub(super) struct SelectorBindings {
     local_depth: usize,
+    may_hoist_block_functions: bool,
     shadowed: Option<&'static str>,
 }
 
@@ -32,7 +34,7 @@ fn selector_global(id: &BindingIdentifier<'_>) -> Option<&'static str> {
     }
 }
 
-fn shadowed_global(node: AstKind<'_>, top_level: bool) -> Option<&'static str> {
+fn shadowed_global(node: AstKind<'_>, top_level: bool, may_hoist: bool) -> Option<&'static str> {
     match node {
         AstKind::VariableDeclaration(decl)
             if !decl.declare && (top_level || decl.kind.is_var()) =>
@@ -48,10 +50,14 @@ fn shadowed_global(node: AstKind<'_>, top_level: bool) -> Option<&'static str> {
                     .find_map(selector_global)
             })
         }
-        _ if !top_level => None,
-        AstKind::Function(f) if f.is_declaration() && f.body.is_some() => {
+        AstKind::Function(f)
+            if f.is_declaration()
+                && f.body.is_some()
+                && (top_level || may_hoist && !f.r#async && !f.generator) =>
+        {
             selector_global(f.id.as_ref()?)
         }
+        _ if !top_level => None,
         AstKind::Class(c) if c.is_declaration() && !c.declare => selector_global(c.id.as_ref()?),
         AstKind::TSEnumDeclaration(decl) if !decl.declare => selector_global(&decl.id),
         AstKind::TSNamespaceDeclaration(decl) if !decl.declare => selector_global(&decl.id),
@@ -74,8 +80,18 @@ fn shadowed_global(node: AstKind<'_>, top_level: bool) -> Option<&'static str> {
 
 impl SelectorBindings {
     pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool) {
+        if let AstKind::Program(program) = node {
+            // Annex B can hoist an ordinary block function in non-strict CommonJS.
+            // A type-only import disappears before Node chooses the module format.
+            self.may_hoist_block_functions = !program.has_use_strict_directive()
+                && program.source_type.extension() != Some(FileExtension::Mts)
+                && !program.body.iter().any(|statement| match statement {
+                    Statement::ImportDeclaration(import) => import.import_kind.is_value(),
+                    _ => statement.is_module_declaration() && !statement.is_typescript_syntax(),
+                });
+        }
         if self.local_depth == 0 && self.shadowed.is_none() {
-            self.shadowed = shadowed_global(node, top_level);
+            self.shadowed = shadowed_global(node, top_level, self.may_hoist_block_functions);
         }
         if local_var_scope(node) {
             self.local_depth += 1;

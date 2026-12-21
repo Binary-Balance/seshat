@@ -933,7 +933,9 @@ TypeScript narrowing and can change reflection or source-text observations; veri
 the result against replacement for the project before relying on it.
 The switching helper reads `globalThis.process.env` and uses `Error` for
 diagnostics. Preparation rejects modules that bind either `globalThis` or
-`Error` at module scope. Use source replacement for these modules.
+`Error` at module scope. This includes ordinary functions declared in blocks
+when the file could run as non-strict CommonJS and hoist the binding.
+Use source replacement for these modules.
 Logical, boolean and nullish switching use inline conditional arms to retain lazy
 evaluation and the surrounding `await`, `yield` and direct `eval` context. Nested arms duplicate
 source text. If a rendered body exceeds 8 MiB, preparation fails explicitly
