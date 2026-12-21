@@ -1776,6 +1776,55 @@ fn switched_sources_can_use_run_wide_ids_and_reject_helper_collisions() {
 }
 
 #[test]
+fn switching_rejects_module_bindings_that_shadow_the_selector() {
+    for (binding, name) in [
+        ("const globalThis = {};", "globalThis"),
+        ("function globalThis() {}", "globalThis"),
+        ("export default class Error {}", "Error"),
+        ("export const {x: [Error]} = value;", "Error"),
+        ("if (ready) { var globalThis; }", "globalThis"),
+        ("for (var Error of values) {}", "Error"),
+        ("import {x as Error} from 'lib';", "Error"),
+        ("import globalThis from 'lib';", "globalThis"),
+        ("import * as Error from 'lib';", "Error"),
+        ("import Error = require('lib');", "Error"),
+        ("enum Error { Failed }", "Error"),
+        ("namespace globalThis { export const x = 1; }", "globalThis"),
+        (r"let glob\u0061lThis;", "globalThis"),
+    ] {
+        let source = format!("{binding}\nexport const result = a < b;");
+        let analysis = Analysis::inspect("source.ts", &source).unwrap();
+        let error = analysis.switched(&source).unwrap_err();
+        assert!(
+            error.contains(name) && error.contains("use source replacement"),
+            "{binding}: {error}"
+        );
+        assert!(analysis.replace(&source, 0).is_ok());
+    }
+}
+
+#[test]
+fn switching_allows_local_names_and_type_only_bindings() {
+    for binding in [
+        "function f(globalThis: unknown) { var Error; }",
+        "class C { static { var globalThis; } }",
+        "{ const Error = 0; }",
+        "for (let globalThis of values) {}",
+        "const C = class Error {}; const f = function globalThis() {};",
+        "const {Error: other} = value; globalThis.Error;",
+        "import {Error as Other, type globalThis} from 'lib';",
+        "import type Error from 'lib';",
+        "type globalThis = string; interface Error {}",
+        "declare const globalThis: unknown; declare function Error(): void;",
+        "namespace Outer.Error { export var globalThis; }",
+    ] {
+        let source = format!("{binding}\nexport const result = a < b;");
+        let analysis = Analysis::inspect("source.ts", &source).unwrap();
+        assert!(analysis.switched(&source).is_ok(), "{binding}");
+    }
+}
+
+#[test]
 fn switched_files_activate_their_own_mutants_by_run_wide_id() {
     fn run(source: &str, active: Option<usize>) -> String {
         let mut command = std::process::Command::new("node");

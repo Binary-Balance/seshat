@@ -931,6 +931,9 @@ their job count and preparation timings are retained in the JSON mutation report
 Switching does not typecheck transformed helpers. Helper wrapping can lose
 TypeScript narrowing and can change reflection or source-text observations; verify
 the result against replacement for the project before relying on it.
+The switching helper reads `globalThis.process.env` and uses `Error` for
+diagnostics. Preparation rejects modules that bind either `globalThis` or
+`Error` at module scope. Use source replacement for these modules.
 Logical, boolean and nullish switching use inline conditional arms to retain lazy
 evaluation and the surrounding `await`, `yield` and direct `eval` context. Nested arms duplicate
 source text. If a rendered body exceeds 8 MiB, preparation fails explicitly

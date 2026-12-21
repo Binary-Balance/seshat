@@ -1,7 +1,93 @@
 // The experimental switching transform: all mutants in one prepared source.
 use super::{Analysis, MutationOperator, OperatorExpression};
-use oxc_ast::{AstKind, ast::Expression};
+use oxc_ast::{
+    AstKind,
+    ast::{BindingIdentifier, Expression, ImportDeclarationSpecifier},
+};
 use serde_json::{Value, json};
+
+#[derive(Default)]
+pub(super) struct SelectorBindings {
+    local_depth: usize,
+    shadowed: Option<&'static str>,
+}
+
+// A var in a block or loop still binds at module level unless a function,
+// class static block or TypeScript module encloses it.
+fn local_var_scope(node: AstKind<'_>) -> bool {
+    matches!(
+        node,
+        AstKind::FunctionBody(_)
+            | AstKind::StaticBlock(_)
+            | AstKind::TSNamespaceDeclaration(_)
+            | AstKind::TSModuleBlock(_)
+    )
+}
+
+fn selector_global(id: &BindingIdentifier<'_>) -> Option<&'static str> {
+    match id.name.as_str() {
+        "globalThis" => Some("globalThis"),
+        "Error" => Some("Error"),
+        _ => None,
+    }
+}
+
+fn shadowed_global(node: AstKind<'_>, top_level: bool) -> Option<&'static str> {
+    match node {
+        AstKind::VariableDeclaration(decl)
+            if !decl.declare && (top_level || decl.kind.is_var()) =>
+        {
+            decl.declarations.iter().find_map(|binding| {
+                if let Some(id) = binding.id.get_binding_identifier() {
+                    return selector_global(id);
+                }
+                binding
+                    .id
+                    .get_binding_identifiers()
+                    .into_iter()
+                    .find_map(selector_global)
+            })
+        }
+        _ if !top_level => None,
+        AstKind::Function(f) if f.is_declaration() && f.body.is_some() => {
+            selector_global(f.id.as_ref()?)
+        }
+        AstKind::Class(c) if c.is_declaration() && !c.declare => selector_global(c.id.as_ref()?),
+        AstKind::TSEnumDeclaration(decl) if !decl.declare => selector_global(&decl.id),
+        AstKind::TSNamespaceDeclaration(decl) if !decl.declare => selector_global(&decl.id),
+        AstKind::TSImportEqualsDeclaration(decl) if decl.import_kind.is_value() => {
+            selector_global(&decl.id)
+        }
+        AstKind::ImportDeclaration(decl) if decl.import_kind.is_value() => {
+            decl.specifiers.as_ref()?.iter().find_map(|specifier| {
+                if let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier
+                    && named.import_kind.is_type()
+                {
+                    return None;
+                }
+                selector_global(specifier.local())
+            })
+        }
+        _ => None,
+    }
+}
+
+impl SelectorBindings {
+    pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool) {
+        if self.local_depth == 0 && self.shadowed.is_none() {
+            self.shadowed = shadowed_global(node, top_level);
+        }
+        if local_var_scope(node) {
+            self.local_depth += 1;
+        }
+    }
+
+    pub(super) fn leave(&mut self, node: AstKind<'_>) {
+        if local_var_scope(node) {
+            self.local_depth -= 1;
+        }
+    }
+}
 
 // Nested inline arms duplicate text; fail explicitly before growth is unbounded.
 fn check_switching_size(rendered: &str) -> Result<(), String> {
@@ -60,6 +146,11 @@ impl Analysis {
             .ok_or("experimental switching requires a non-declaration TypeScript source")?;
         if source.contains("__seshat_") {
             return Err("proof helper name collision".into());
+        }
+        if let Some(name) = self.selector_bindings.shadowed {
+            return Err(format!(
+                "experimental switching cannot use a module that binds {name}; use source replacement"
+            ));
         }
         // Conditional arms produce values, so they cannot expose an operand's reference.
         if self.operators.iter().any(|site| {
