@@ -1,5 +1,5 @@
 // The experimental switching transform: all mutants in one prepared source.
-use super::{Analysis, MutationOperator, OperatorExpression, OperatorFacts};
+use super::{Analysis, MutationOperator, OperatorExpression, OperatorFacts, OperatorSite};
 use oxc_ast::{
     AstKind,
     ast::{
@@ -159,19 +159,28 @@ impl SelectorBindings {
     }
 
     pub(super) fn leave(&mut self, node: AstKind<'_>) {
-        if let AstKind::Program(program) = node
-            && !self.strict
-            && self.block_function.is_some()
-            && !self
-                .await_prefixes
-                .iter()
-                .any(|&prefix| unambiguous_await(prefix, program.source_text))
-        {
-            self.shadowed = self.shadowed.or(self.block_function);
-        }
         if local_var_scope(node) {
             self.local_depth -= 1;
         }
+    }
+
+    fn conflict(&self, source: &str, operators: &[OperatorSite]) -> Option<&'static str> {
+        if self.shadowed.is_some() || self.strict {
+            return self.shadowed;
+        }
+        let name = self.block_function?;
+        // Switching can turn `await true` into `await (...)`, a valid call in
+        // CommonJS. Only trust an operand whose first token stays untouched.
+        for &prefix in &self.await_prefixes {
+            if unambiguous_await(prefix, source)
+                && operators
+                    .binary_search_by_key(&prefix.end, |site| site.span.start)
+                    .is_err()
+            {
+                return None;
+            }
+        }
+        Some(name)
     }
 }
 
@@ -233,7 +242,7 @@ impl Analysis {
         if source.contains("__seshat_") {
             return Err("proof helper name collision".into());
         }
-        if let Some(name) = self.selector_bindings.shadowed {
+        if let Some(name) = self.selector_bindings.conflict(source, &self.operators) {
             return Err(format!(
                 "a module binding may shadow {name} during experimental switching; use source replacement"
             ));

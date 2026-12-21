@@ -1889,6 +1889,23 @@ fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
 }
 
 #[test]
+fn switching_checks_whether_the_selected_operators_wrap_await_operands() {
+    for operand in ["true", "Promise?.resolve()"] {
+        let source = format!(
+            "export type T = number; if (Number.isNaN(1)) await {operand};\n\
+             {{ function globalThis() {{}} }} console.log(1 < 1);"
+        );
+        let all = Analysis::inspect("source.ts", &source).unwrap();
+        assert!(all.switched(&source).unwrap_err().contains("globalThis"));
+
+        let comparisons =
+            Analysis::inspect_with_operators("source.ts", &source, &[MutationOperator::Comparison])
+                .unwrap();
+        assert!(comparisons.switched(&source).is_ok());
+    }
+}
+
+#[test]
 fn switching_allows_local_names_and_type_only_bindings() {
     for binding in [
         "function f(globalThis: unknown) { var Error; }",
