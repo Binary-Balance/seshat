@@ -1812,6 +1812,18 @@ fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
         ("source.ts", "export declare class T {}"),
         (
             "source.ts",
+            "export namespace T { export type Alias = number; }",
+        ),
+        (
+            "source.ts",
+            "declare class T extends (import.meta ? Object : Object) {}",
+        ),
+        (
+            "source.ts",
+            "declare class T extends (await Promise.resolve(Object)) {}",
+        ),
+        (
+            "source.ts",
             "const f = async () => await Promise.resolve();",
         ),
     ] {
@@ -1827,6 +1839,10 @@ fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
     for (path, binding) in [
         ("source.mts", "{ function globalThis() {} }"),
         ("source.ts", "export {}; { function Error() {} }"),
+        (
+            "source.ts",
+            "await using resource = null; { function Error() {} }",
+        ),
         (
             "source.ts",
             "export abstract class T {} { function Error() {} }",

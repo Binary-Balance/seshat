@@ -134,6 +134,14 @@ pub(super) struct OperatorFacts {
     chains: Vec<Span>,
 }
 
+impl OperatorFacts {
+    pub(super) fn is_non_runtime(&self, span: Span) -> bool {
+        self.non_runtime
+            .iter()
+            .any(|range| range.contains_inclusive(span))
+    }
+}
+
 // Follows Stryker: arithmetic on a string literal is concatenation or
 // coercion, and turning `'total: ' + n` into NaN is killed by any assertion
 // on the result. Checking the left operand's right side also covers chains
@@ -321,11 +329,7 @@ impl Analysis {
         operators.retain(|site| {
             let eligible =
                 !source_type.is_typescript_definition()
-                    && !self
-                        .operator_facts
-                        .non_runtime
-                        .iter()
-                        .any(|range| range.start <= site.span.start && site.span.end <= range.end)
+                    && !self.operator_facts.is_non_runtime(site.span)
                     && !(site.kind == MutationOperator::Arithmetic
                         && self.operator_facts.string_operands.contains(&site.span))
                     && (site.kind != MutationOperator::Statement

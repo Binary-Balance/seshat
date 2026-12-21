@@ -1,13 +1,13 @@
 // The experimental switching transform: all mutants in one prepared source.
-use super::{Analysis, MutationOperator, OperatorExpression};
+use super::{Analysis, MutationOperator, OperatorExpression, OperatorFacts};
 use oxc_ast::{
     AstKind,
     ast::{
         BindingIdentifier, Declaration, ExportDefaultDeclarationKind, Expression,
-        ImportDeclarationSpecifier,
+        ImportDeclarationSpecifier, VariableDeclarationKind,
     },
 };
-use oxc_span::FileExtension;
+use oxc_span::{FileExtension, GetSpan};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -85,11 +85,13 @@ fn requires_strict_mode(node: AstKind<'_>) -> bool {
                 || program.source_type.extension() == Some(FileExtension::Mts)
         }
         AstKind::AwaitExpression(_) => true,
+        AstKind::VariableDeclaration(decl) => decl.kind == VariableDeclarationKind::AwaitUsing,
         AstKind::ForOfStatement(statement) => statement.r#await,
         AstKind::ImportDeclaration(import) => import.import_kind.is_value(),
         AstKind::ExportDeclaration(export) => match &export.declaration {
-            Declaration::FunctionDeclaration(f) => f.body.is_some(),
-            _ => export.export_kind().is_value(),
+            Declaration::ClassDeclaration(class) => !class.declare,
+            // An entire namespace can disappear when it contains only types.
+            _ => !export.is_typescript_syntax(),
         },
         AstKind::ExportDefaultDeclaration(export) => match &export.declaration {
             ExportDefaultDeclarationKind::ClassDeclaration(class) => !class.declare,
@@ -103,12 +105,16 @@ fn requires_strict_mode(node: AstKind<'_>) -> bool {
 }
 
 impl SelectorBindings {
-    pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool) {
-        if matches!(node, AstKind::ImportMeta(_)) {
+    pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool, facts: &OperatorFacts) {
+        // Even import.meta and await can occur in erased class heritage.
+        if !self.strict
+            && (matches!(node, AstKind::ImportMeta(_))
+                || self.local_depth == 0 && requires_strict_mode(node))
+            && !facts.is_non_runtime(node.span())
+        {
             self.strict = true;
         }
         if self.local_depth == 0 && self.shadowed.is_none() {
-            self.strict |= requires_strict_mode(node);
             if let AstKind::Function(f) = node
                 && f.is_declaration()
                 && f.body.is_some()
