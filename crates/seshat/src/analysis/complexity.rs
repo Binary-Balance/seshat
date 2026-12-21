@@ -151,16 +151,16 @@ impl RecursionFacts {
                 self.writes.insert(id.name.to_string());
             }
             AstKind::CallExpression(call) => {
-                if let Expression::Identifier(id) = call.callee.without_parentheses() {
-                    // `eval?.()` is indirect, so it cannot rebind local names.
-                    self.dynamic_bindings |= id.name == "eval" && !call.optional;
-                    if let Some(caller) = owner {
-                        self.calls.push(Call {
-                            caller,
-                            callee: id.name.to_string(),
-                            span: call.span,
-                        });
-                    }
+                // TypeScript assertions disappear at runtime. Optional eval stays indirect.
+                self.dynamic_bindings |= !call.optional && call.callee.is_specific_id("eval");
+                if let Some(caller) = owner
+                    && let Expression::Identifier(id) = call.callee.without_parentheses()
+                {
+                    self.calls.push(Call {
+                        caller,
+                        callee: id.name.to_string(),
+                        span: call.span,
+                    });
                 }
             }
             AstKind::WithStatement(_) => self.dynamic_bindings = true,
