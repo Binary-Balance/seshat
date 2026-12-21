@@ -7,13 +7,14 @@ use oxc_ast::{
         ImportDeclarationSpecifier, VariableDeclarationKind,
     },
 };
-use oxc_span::{FileExtension, GetSpan};
+use oxc_span::{FileExtension, GetSpan, Span};
 use serde_json::{Value, json};
 
 #[derive(Default)]
 pub(super) struct SelectorBindings {
     local_depth: usize,
     strict: bool,
+    await_prefixes: Vec<Span>,
     block_function: Option<&'static str>,
     shadowed: Option<&'static str>,
 }
@@ -84,7 +85,6 @@ fn requires_strict_mode(node: AstKind<'_>) -> bool {
             program.has_use_strict_directive()
                 || program.source_type.extension() == Some(FileExtension::Mts)
         }
-        AstKind::AwaitExpression(_) => true,
         AstKind::VariableDeclaration(decl) => decl.kind == VariableDeclarationKind::AwaitUsing,
         AstKind::ForOfStatement(statement) => statement.r#await,
         AstKind::ImportDeclaration(import) => import.import_kind.is_value(),
@@ -104,6 +104,21 @@ fn requires_strict_mode(node: AstKind<'_>) -> bool {
     }
 }
 
+// After type stripping, a script can read await(x), await[x] or await +x
+// as operations on an identifier. A line break can also end a statement.
+// Only rely on an operand that forces a separate expression on the same line.
+fn unambiguous_await(prefix: Span, source: &str) -> bool {
+    if prefix
+        .source_text(source)
+        .contains(['\n', '\r', '\u{2028}', '\u{2029}'])
+    {
+        return false;
+    }
+    source[prefix.end as usize..].starts_with(|c: char| {
+        c.is_alphanumeric() || matches!(c, '_' | '$' | '\'' | '"' | '{' | '~')
+    })
+}
+
 impl SelectorBindings {
     pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool, facts: &OperatorFacts) {
         // Even import.meta and await can occur in erased class heritage.
@@ -115,6 +130,13 @@ impl SelectorBindings {
             self.strict = true;
         }
         if self.local_depth == 0 && self.shadowed.is_none() {
+            if let AstKind::AwaitExpression(expr) = node
+                && !self.strict
+                && !facts.is_non_runtime(expr.span)
+            {
+                self.await_prefixes
+                    .push(Span::new(expr.span.start, expr.argument.span().start));
+            }
             if let AstKind::Function(f) = node
                 && f.is_declaration()
                 && f.body.is_some()
@@ -137,7 +159,14 @@ impl SelectorBindings {
     }
 
     pub(super) fn leave(&mut self, node: AstKind<'_>) {
-        if matches!(node, AstKind::Program(_)) && !self.strict {
+        if let AstKind::Program(program) = node
+            && !self.strict
+            && self.block_function.is_some()
+            && !self
+                .await_prefixes
+                .iter()
+                .any(|&prefix| unambiguous_await(prefix, program.source_text))
+        {
             self.shadowed = self.shadowed.or(self.block_function);
         }
         if local_var_scope(node) {

@@ -1812,6 +1812,22 @@ fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
         ("source.ts", "export declare class T {}"),
         (
             "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await (Promise.resolve());",
+        ),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await [1];",
+        ),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await +1;",
+        ),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await\nPromise.resolve();",
+        ),
+        (
+            "source.ts",
             "export namespace T { export type Alias = number; }",
         ),
         (
