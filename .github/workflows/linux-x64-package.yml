@@ -4,10 +4,13 @@ on:
   pull_request:
     paths: &paths
       - .github/workflows/linux-x64-package.yml
+      - .github/workflows/windows-package.yml
       - .github/actions/**
       - .node-version
+      - .gitattributes
       - .gitignore
       - .prettierignore
+      - LICENSE
       - check.mjs
       - tools/lint/**
       - benchmarks/run.mjs
@@ -18,6 +21,8 @@ on:
       - examples/**
       - packaging/**
       - docs/linux-x64-package.md
+      - docs/research/release-notice-audit.json
+      - docs/releases/*-audit.json
       - benchmarks/package.json
       - benchmarks/package-lock.json
   push:

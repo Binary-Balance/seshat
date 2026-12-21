@@ -6,6 +6,8 @@ on:
       - .github/workflows/linux-arm64-package.yml
       - .github/actions/**
       - .node-version
+      - .gitignore
+      - LICENSE
       - rust-toolchain.toml
       - crates/seshat/**
       - benchmarks/proofs/**

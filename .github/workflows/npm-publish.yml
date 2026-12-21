@@ -28,6 +28,7 @@ on:
       - packaging/**
       - docs/npm-publishing.md
       - docs/research/release-notice-audit.json
+      - docs/releases/*-audit.json
   workflow_dispatch:
     inputs:
       revision:
