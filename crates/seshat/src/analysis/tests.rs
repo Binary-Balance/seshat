@@ -1809,6 +1809,11 @@ fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
         ("source.cts", ""),
         ("source.ts", ""),
         ("source.ts", "import type {T} from './types';"),
+        ("source.ts", "export declare class T {}"),
+        (
+            "source.ts",
+            "const f = async () => await Promise.resolve();",
+        ),
     ] {
         let source = format!("{prefix}\n{{ function globalThis() {{}} }}\nconsole.log(1 < 1);");
         let analysis = Analysis::inspect(path, &source).unwrap();
@@ -1822,6 +1827,22 @@ fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
     for (path, binding) in [
         ("source.mts", "{ function globalThis() {} }"),
         ("source.ts", "export {}; { function Error() {} }"),
+        (
+            "source.ts",
+            "export abstract class T {} { function Error() {} }",
+        ),
+        (
+            "source.ts",
+            "export default abstract class T {} { function globalThis() {} }",
+        ),
+        (
+            "source.ts",
+            "import type {T} from './types'; { function Error() {} } void import.meta.url;",
+        ),
+        (
+            "source.ts",
+            "{ function Error() {} } await Promise.resolve();",
+        ),
         ("source.cts", "'use strict'; { function globalThis() {} }"),
         ("source.cts", "function outer() { { function Error() {} } }"),
         (

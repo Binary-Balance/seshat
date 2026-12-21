@@ -2,7 +2,10 @@
 use super::{Analysis, MutationOperator, OperatorExpression};
 use oxc_ast::{
     AstKind,
-    ast::{BindingIdentifier, Expression, ImportDeclarationSpecifier, Statement},
+    ast::{
+        BindingIdentifier, Declaration, ExportDefaultDeclarationKind, Expression,
+        ImportDeclarationSpecifier,
+    },
 };
 use oxc_span::FileExtension;
 use serde_json::{Value, json};
@@ -10,7 +13,8 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub(super) struct SelectorBindings {
     local_depth: usize,
-    may_hoist_block_functions: bool,
+    strict: bool,
+    block_function: Option<&'static str>,
     shadowed: Option<&'static str>,
 }
 
@@ -19,7 +23,8 @@ pub(super) struct SelectorBindings {
 fn local_var_scope(node: AstKind<'_>) -> bool {
     matches!(
         node,
-        AstKind::FunctionBody(_)
+        AstKind::Function(_)
+            | AstKind::ArrowFunctionExpression(_)
             | AstKind::StaticBlock(_)
             | AstKind::TSNamespaceDeclaration(_)
             | AstKind::TSModuleBlock(_)
@@ -34,7 +39,7 @@ fn selector_global(id: &BindingIdentifier<'_>) -> Option<&'static str> {
     }
 }
 
-fn shadowed_global(node: AstKind<'_>, top_level: bool, may_hoist: bool) -> Option<&'static str> {
+fn shadowed_global(node: AstKind<'_>, top_level: bool) -> Option<&'static str> {
     match node {
         AstKind::VariableDeclaration(decl)
             if !decl.declare && (top_level || decl.kind.is_var()) =>
@@ -49,13 +54,6 @@ fn shadowed_global(node: AstKind<'_>, top_level: bool, may_hoist: bool) -> Optio
                     .into_iter()
                     .find_map(selector_global)
             })
-        }
-        AstKind::Function(f)
-            if f.is_declaration()
-                && f.body.is_some()
-                && (top_level || may_hoist && !f.r#async && !f.generator) =>
-        {
-            selector_global(f.id.as_ref()?)
         }
         _ if !top_level => None,
         AstKind::Class(c) if c.is_declaration() && !c.declare => selector_global(c.id.as_ref()?),
@@ -78,20 +76,54 @@ fn shadowed_global(node: AstKind<'_>, top_level: bool, may_hoist: bool) -> Optio
     }
 }
 
+// Node chooses the module format after stripping types. An abstract class
+// keeps its export, while a type import or ambient declaration disappears.
+fn requires_strict_mode(node: AstKind<'_>) -> bool {
+    match node {
+        AstKind::Program(program) => {
+            program.has_use_strict_directive()
+                || program.source_type.extension() == Some(FileExtension::Mts)
+        }
+        AstKind::AwaitExpression(_) => true,
+        AstKind::ForOfStatement(statement) => statement.r#await,
+        AstKind::ImportDeclaration(import) => import.import_kind.is_value(),
+        AstKind::ExportDeclaration(export) => match &export.declaration {
+            Declaration::FunctionDeclaration(f) => f.body.is_some(),
+            _ => export.export_kind().is_value(),
+        },
+        AstKind::ExportDefaultDeclaration(export) => match &export.declaration {
+            ExportDefaultDeclarationKind::ClassDeclaration(class) => !class.declare,
+            _ => !export.is_typescript_syntax(),
+        },
+        AstKind::ExportAllDeclaration(export) => export.export_kind.is_value(),
+        AstKind::ExportNamedDeclaration(export) => export.export_kind.is_value(),
+        AstKind::ExportFromDeclaration(export) => export.export_kind.is_value(),
+        _ => false,
+    }
+}
+
 impl SelectorBindings {
     pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool) {
-        if let AstKind::Program(program) = node {
-            // Annex B can hoist an ordinary block function in non-strict CommonJS.
-            // A type-only import disappears before Node chooses the module format.
-            self.may_hoist_block_functions = !program.has_use_strict_directive()
-                && program.source_type.extension() != Some(FileExtension::Mts)
-                && !program.body.iter().any(|statement| match statement {
-                    Statement::ImportDeclaration(import) => import.import_kind.is_value(),
-                    _ => statement.is_module_declaration() && !statement.is_typescript_syntax(),
-                });
+        if matches!(node, AstKind::ImportMeta(_)) {
+            self.strict = true;
         }
         if self.local_depth == 0 && self.shadowed.is_none() {
-            self.shadowed = shadowed_global(node, top_level, self.may_hoist_block_functions);
+            self.strict |= requires_strict_mode(node);
+            if let AstKind::Function(f) = node
+                && f.is_declaration()
+                && f.body.is_some()
+            {
+                let name = f.id.as_ref().and_then(selector_global);
+                if top_level {
+                    self.shadowed = name;
+                } else if !f.r#async && !f.generator {
+                    // Annex B can hoist ordinary block functions in non-strict CommonJS.
+                    // A later export can still establish that the file is an ES module.
+                    self.block_function = self.block_function.or(name);
+                }
+            } else {
+                self.shadowed = shadowed_global(node, top_level);
+            }
         }
         if local_var_scope(node) {
             self.local_depth += 1;
@@ -99,6 +131,9 @@ impl SelectorBindings {
     }
 
     pub(super) fn leave(&mut self, node: AstKind<'_>) {
+        if matches!(node, AstKind::Program(_)) && !self.strict {
+            self.shadowed = self.shadowed.or(self.block_function);
+        }
         if local_var_scope(node) {
             self.local_depth -= 1;
         }
@@ -165,7 +200,7 @@ impl Analysis {
         }
         if let Some(name) = self.selector_bindings.shadowed {
             return Err(format!(
-                "experimental switching cannot use a module that binds {name}; use source replacement"
+                "a module binding may shadow {name} during experimental switching; use source replacement"
             ));
         }
         // Conditional arms produce values, so they cannot expose an operand's reference.
