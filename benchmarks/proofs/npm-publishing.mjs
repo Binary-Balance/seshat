@@ -551,7 +551,7 @@ export async function executePublication(
     dryRun = true,
     inspect = (archive, options) =>
       inspectRegistry(archive, globalThis.fetch, options),
-    availabilityTimeoutMs = 300_000,
+    availabilityTimeoutMs = 15 * 60_000,
     availabilityIntervalMs = 10_000,
     publishPackage = (archive, currentPlan) =>
       publishWithNpm(archive, currentPlan),

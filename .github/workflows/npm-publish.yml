@@ -137,7 +137,7 @@ jobs:
     needs: validate
     if: github.event_name == 'workflow_dispatch' && inputs.publish == true
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read

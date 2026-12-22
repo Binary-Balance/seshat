@@ -248,9 +248,10 @@ checked. Only that publish job receives the OIDC permission.
 Before the first npm write, the helper checks every package version on the
 public registry. It then checks again immediately before each package publish.
 After publishing or skipping every native package (seven from `0.19.0`), it
-waits up to five minutes for their exact versions, matching tarball bytes and SLSA provenance
-bundles to become publicly available. It retries pending records every ten
-seconds, including missing versions, tarball HTTP 404s and missing provenance.
+waits up to 15 minutes for their exact versions, matching tarball bytes and
+SLSA provenance bundles to become publicly available. It retries pending
+records every ten seconds, including missing versions, tarball HTTP 404s
+and missing provenance.
 The deadline also aborts stalled requests and response bodies. Only then can
 it publish the entry package. This gate checks availability; the consumer
 checks below still verify signatures and provenance cryptographically.
