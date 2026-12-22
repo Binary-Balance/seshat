@@ -105,7 +105,10 @@ fn file_suppression_allows_an_omitted_entry_but_never_hides_bad_evidence() {
     let result = attribute(&analysis, "source.ts", source, [&json!({})]);
     assert!(result.complete, "{result}");
     assert_eq!(result.functions[0].status().label(), "suppressed");
-    assert!(!attribute(&analysis, "source.ts", source, std::iter::empty()).complete);
+    let unreported = attribute(&analysis, "source.ts", source, std::iter::empty());
+    assert!(!unreported.complete);
+    assert_eq!(unreported.problems, ["no coverage reports"]);
+    assert_eq!(unreported.functions[0].status(), CoverageStatus::Unknown);
     for invalid in [
         json!({"source.ts":empty_file("wrong.ts")}),
         json!({"source.ts":{"path":"source.ts","statementMap":{},"s":{}}}),

@@ -857,10 +857,10 @@ pub fn attribute<'a>(
         unreliable_branches: BTreeSet::new(),
         unreliable_suppressions: BTreeSet::new(),
     };
-    let mut report_count = 0;
+    let mut has_report = false;
     let supported_positions = supports_line_positions(source);
     for report in reports {
-        report_count += 1;
+        has_report = true;
         let Some(file) = report.get(path) else {
             // Istanbul omits the entire entry when a file-level hint disables instrumentation.
             if analysis.coverage_ignored_file && supported_positions {
@@ -891,7 +891,8 @@ pub fn attribute<'a>(
         };
         attribution.merge(analysis, map);
     }
-    if report_count == 0 {
+    if !has_report {
+        attribution.statements_reliable = false;
         attribution.problems.push("no coverage reports".into());
     }
     let (statements, branches) = attribution.by_function(analysis);
@@ -904,11 +905,8 @@ pub fn attribute<'a>(
         // already leaves the result incomplete.
         if status == CoverageStatus::Unknown && !scope.coverage_suppressed {
             complete = false;
-            // Unreliable evidence is already explained, and without any report,
-            // "no coverage reports" already explains every function.
-            if attribution.statements_reliable
-                && !attribution.unreliable_branches.contains(&index)
-                && report_count > 0
+            // Missing or unreliable evidence already has a diagnostic.
+            if attribution.statements_reliable && !attribution.unreliable_branches.contains(&index)
             {
                 attribution.problems.push(format!(
                     "no statement coverage for function {} at {}",

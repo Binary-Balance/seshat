@@ -187,8 +187,9 @@ fn partial_suppression_keeps_operator_jobs_and_positive_coverage_pseudo_testing(
 }
 
 #[test]
-fn partial_suppression_without_statements_skips_pseudo_testing_only_when_validated() {
+fn suppression_without_statements_skips_pseudo_testing_only_when_validated() {
     let only = "export function below(x: number) { /* istanbul ignore next */ return x < 1; }\n";
+    let whole = "/* istanbul ignore next */ export function below(x: number) { return x < 1; }\n";
     let other =
         "export function below(x: number) { /* istanbul ignore next */ void x; return x < 1; }\n";
     let empty = "{[name]:{path:name,statementMap:{},s:{},branchMap:{},b:{}}}";
@@ -197,6 +198,7 @@ fn partial_suppression_without_statements_skips_pseudo_testing_only_when_validat
         ("validated", only, empty, true),
         ("missing retained statement", other, empty, false),
         ("missing evidence", only, "{}", false),
+        ("missing evidence for whole function", whole, "{}", false),
         ("malformed coverage", only, mismatched, false),
     ] {
         let mut fixture = Fixture::new();
@@ -228,10 +230,10 @@ fn partial_suppression_without_statements_skips_pseudo_testing_only_when_validat
         assert_eq!(function["coverageSuppressions"], 1, "{case}");
         assert_eq!(function["coverage"], Value::Null, "{case}");
         assert_eq!(function["crap"], Value::Null, "{case}");
-        // Without any report the row keeps its hinted status, so the status
-        // alone cannot justify the skip.
         if validated {
             assert_eq!(function["status"], "partially-suppressed");
+        } else {
+            assert_eq!(function["status"], "unknown", "{case}");
         }
         let (pseudo, reason, planned) = if validated {
             ("not-applicable", json!("coverage-suppressed"), 0)
