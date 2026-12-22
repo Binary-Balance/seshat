@@ -6,6 +6,9 @@ on:
       - .github/workflows/windows-package.yml
       - .github/actions/**
       - .node-version
+      - .gitattributes
+      - .gitignore
+      - LICENSE
       - rust-toolchain.toml
       - crates/seshat/Cargo.toml
       - crates/seshat/Cargo.lock

@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/alpine-prerequisites.yml
       - .node-version
+      - .gitignore
+      - LICENSE
       - rust-toolchain.toml
       - benchmarks/proofs/alpine-prerequisites.sh
       - docs/alpine-prerequisites.md
