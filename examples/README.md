@@ -22,9 +22,9 @@ example project's root. For `workspaces`, that is `examples/workspaces`, not
 the Seshat dependencies. Keep the archives under the example root's
 `vendor/seshat` directory.
 
-The recipe below uses the eight-package set for
-[0.20.5](../docs/releases/0.20.5.md). The
-[0.20.5 audit](../docs/releases/0.20.5-audit.md) records its exact
+The recipe below uses the eight-package set for the
+[0.20.6 candidate](../docs/releases/0.20.6.md). The
+[current audit](../docs/research/release-notice-audit.md) records its exact
 prepared archives. The historical 0.18.0 six-package audit is
 [archived here](../docs/releases/0.18.0-audit.md). To replay that release,
 omit both musl copy commands and musl install arguments below. Never mix
