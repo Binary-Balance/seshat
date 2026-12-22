@@ -1,10 +1,13 @@
 # Seshat 0.20.5 and 0.20.6 assessment results
 
 All 5,128 operator mutation outcomes and 675 pseudo-testing outcomes kept
-the same verdicts and counted-kill flags. All 1,406 report pairs had the
-same assessment summaries. The 867 full report pairs had identical source
-assessments and setup selection states. In both builds, 481 full reports
-were complete and 386 were incomplete.
+the same verdicts. All 5,761 recorded `countedAsKilled` flags matched.
+The Node load failure proof omitted that field for the other 42 outcomes
+in both builds.
+
+All 1,406 report pairs had the same assessment summaries. The 867 full
+report pairs had identical source assessments and setup selection states.
+In both builds, 481 full reports were complete and 386 were incomplete.
 
 ## Job counts and other differences
 
