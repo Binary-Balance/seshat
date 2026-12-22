@@ -1,7 +1,188 @@
 // The experimental switching transform: all mutants in one prepared source.
-use super::{Analysis, MutationOperator, OperatorExpression};
-use oxc_ast::{AstKind, ast::Expression};
+use super::{Analysis, MutationOperator, OperatorExpression, OperatorFacts, OperatorSite};
+use oxc_ast::{
+    AstKind,
+    ast::{
+        BindingIdentifier, Declaration, ExportDefaultDeclarationKind, Expression,
+        ImportDeclarationSpecifier, VariableDeclarationKind,
+    },
+};
+use oxc_span::{FileExtension, GetSpan, Span};
 use serde_json::{Value, json};
+
+#[derive(Default)]
+pub(super) struct SelectorBindings {
+    local_depth: usize,
+    strict: bool,
+    await_prefixes: Vec<Span>,
+    block_function: Option<&'static str>,
+    shadowed: Option<&'static str>,
+}
+
+// A var in a block or loop still binds at module level unless a function,
+// class static block or TypeScript module encloses it.
+fn local_var_scope(node: AstKind<'_>) -> bool {
+    matches!(
+        node,
+        AstKind::Function(_)
+            | AstKind::ArrowFunctionExpression(_)
+            | AstKind::StaticBlock(_)
+            | AstKind::TSNamespaceDeclaration(_)
+            | AstKind::TSModuleBlock(_)
+    )
+}
+
+fn selector_global(id: &BindingIdentifier<'_>) -> Option<&'static str> {
+    match id.name.as_str() {
+        "globalThis" => Some("globalThis"),
+        "Error" => Some("Error"),
+        _ => None,
+    }
+}
+
+fn shadowed_global(node: AstKind<'_>, top_level: bool) -> Option<&'static str> {
+    match node {
+        AstKind::VariableDeclaration(decl)
+            if !decl.declare && (top_level || decl.kind.is_var()) =>
+        {
+            decl.declarations.iter().find_map(|binding| {
+                if let Some(id) = binding.id.get_binding_identifier() {
+                    return selector_global(id);
+                }
+                binding
+                    .id
+                    .get_binding_identifiers()
+                    .into_iter()
+                    .find_map(selector_global)
+            })
+        }
+        _ if !top_level => None,
+        AstKind::Class(c) if c.is_declaration() && !c.declare => selector_global(c.id.as_ref()?),
+        AstKind::TSEnumDeclaration(decl) if !decl.declare => selector_global(&decl.id),
+        AstKind::TSNamespaceDeclaration(decl) if !decl.declare => selector_global(&decl.id),
+        AstKind::TSImportEqualsDeclaration(decl) if decl.import_kind.is_value() => {
+            selector_global(&decl.id)
+        }
+        AstKind::ImportDeclaration(decl) if decl.import_kind.is_value() => {
+            decl.specifiers.as_ref()?.iter().find_map(|specifier| {
+                if let ImportDeclarationSpecifier::ImportSpecifier(named) = specifier
+                    && named.import_kind.is_type()
+                {
+                    return None;
+                }
+                selector_global(specifier.local())
+            })
+        }
+        _ => None,
+    }
+}
+
+// Node chooses the module format after stripping types. An abstract class
+// keeps its export, while a type import or ambient declaration disappears.
+fn requires_strict_mode(node: AstKind<'_>) -> bool {
+    match node {
+        AstKind::Program(program) => {
+            program.has_use_strict_directive()
+                || program.source_type.extension() == Some(FileExtension::Mts)
+        }
+        AstKind::VariableDeclaration(decl) => decl.kind == VariableDeclarationKind::AwaitUsing,
+        AstKind::ForOfStatement(statement) => statement.r#await,
+        AstKind::ImportDeclaration(import) => import.import_kind.is_value(),
+        AstKind::ExportDeclaration(export) => match &export.declaration {
+            Declaration::ClassDeclaration(class) => !class.declare,
+            // An entire namespace can disappear when it contains only types.
+            _ => !export.is_typescript_syntax(),
+        },
+        AstKind::ExportDefaultDeclaration(export) => match &export.declaration {
+            ExportDefaultDeclarationKind::ClassDeclaration(class) => !class.declare,
+            _ => !export.is_typescript_syntax(),
+        },
+        AstKind::ExportAllDeclaration(export) => export.export_kind.is_value(),
+        AstKind::ExportNamedDeclaration(export) => export.export_kind.is_value(),
+        AstKind::ExportFromDeclaration(export) => export.export_kind.is_value(),
+        _ => false,
+    }
+}
+
+// After type stripping, a script can read await(x), await[x] or await +x
+// as operations on an identifier. A line break can also end a statement.
+// Only rely on an operand that forces a separate expression on the same line.
+fn unambiguous_await(prefix: Span, source: &str) -> bool {
+    if prefix
+        .source_text(source)
+        .contains(['\n', '\r', '\u{2028}', '\u{2029}'])
+    {
+        return false;
+    }
+    source[prefix.end as usize..].starts_with(|c: char| {
+        c.is_alphanumeric() || matches!(c, '_' | '$' | '\'' | '"' | '{' | '~')
+    })
+}
+
+impl SelectorBindings {
+    pub(super) fn enter(&mut self, node: AstKind<'_>, top_level: bool, facts: &OperatorFacts) {
+        // Even import.meta and await can occur in erased class heritage.
+        if !self.strict
+            && (matches!(node, AstKind::ImportMeta(_))
+                || self.local_depth == 0 && requires_strict_mode(node))
+            && !facts.is_non_runtime(node.span())
+        {
+            self.strict = true;
+        }
+        if self.local_depth == 0 && self.shadowed.is_none() {
+            if let AstKind::AwaitExpression(expr) = node
+                && !self.strict
+                && !facts.is_non_runtime(expr.span)
+            {
+                self.await_prefixes
+                    .push(Span::new(expr.span.start, expr.argument.span().start));
+            }
+            if let AstKind::Function(f) = node
+                && f.is_declaration()
+                && f.body.is_some()
+            {
+                let name = f.id.as_ref().and_then(selector_global);
+                if top_level {
+                    self.shadowed = name;
+                } else if !f.r#async && !f.generator {
+                    // Annex B can hoist ordinary block functions in non-strict CommonJS.
+                    // A later export can still establish that the file is an ES module.
+                    self.block_function = self.block_function.or(name);
+                }
+            } else {
+                self.shadowed = shadowed_global(node, top_level);
+            }
+        }
+        if local_var_scope(node) {
+            self.local_depth += 1;
+        }
+    }
+
+    pub(super) fn leave(&mut self, node: AstKind<'_>) {
+        if local_var_scope(node) {
+            self.local_depth -= 1;
+        }
+    }
+
+    fn conflict(&self, source: &str, operators: &[OperatorSite]) -> Option<&'static str> {
+        if self.shadowed.is_some() || self.strict {
+            return self.shadowed;
+        }
+        let name = self.block_function?;
+        // Switching can turn `await true` into `await (...)`, a valid call in
+        // CommonJS. Only trust an operand whose first token stays untouched.
+        for &prefix in &self.await_prefixes {
+            if unambiguous_await(prefix, source)
+                && operators
+                    .binary_search_by_key(&prefix.end, |site| site.span.start)
+                    .is_err()
+            {
+                return None;
+            }
+        }
+        Some(name)
+    }
+}
 
 // Nested inline arms duplicate text; fail explicitly before growth is unbounded.
 fn check_switching_size(rendered: &str) -> Result<(), String> {
@@ -60,6 +241,11 @@ impl Analysis {
             .ok_or("experimental switching requires a non-declaration TypeScript source")?;
         if source.contains("__seshat_") {
             return Err("proof helper name collision".into());
+        }
+        if let Some(name) = self.selector_bindings.conflict(source, &self.operators) {
+            return Err(format!(
+                "a module binding may shadow {name} during experimental switching; use source replacement"
+            ));
         }
         // Conditional arms produce values, so they cannot expose an operand's reference.
         if self.operators.iter().any(|site| {

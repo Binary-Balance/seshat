@@ -1782,6 +1782,157 @@ fn switched_sources_can_use_run_wide_ids_and_reject_helper_collisions() {
 }
 
 #[test]
+fn switching_rejects_module_bindings_that_shadow_the_selector() {
+    for (binding, name) in [
+        ("const globalThis = {};", "globalThis"),
+        ("function globalThis() {}", "globalThis"),
+        ("export default class Error {}", "Error"),
+        ("export const {x: [Error]} = value;", "Error"),
+        ("if (ready) { var globalThis; }", "globalThis"),
+        ("for (var Error of values) {}", "Error"),
+        ("import {x as Error} from 'lib';", "Error"),
+        ("import globalThis from 'lib';", "globalThis"),
+        ("import * as Error from 'lib';", "Error"),
+        ("import Error = require('lib');", "Error"),
+        ("enum Error { Failed }", "Error"),
+        ("namespace globalThis { export const x = 1; }", "globalThis"),
+        (r"let glob\u0061lThis;", "globalThis"),
+    ] {
+        let source = format!("{binding}\nexport const result = a < b;");
+        let analysis = Analysis::inspect("source.ts", &source).unwrap();
+        let error = analysis.switched(&source).unwrap_err();
+        assert!(
+            error.contains(name) && error.contains("use source replacement"),
+            "{binding}: {error}"
+        );
+        assert!(analysis.replace(&source, 0).is_ok());
+    }
+}
+
+#[test]
+fn switching_checks_block_functions_that_can_hoist_in_commonjs() {
+    for (path, prefix) in [
+        ("source.cts", ""),
+        ("source.ts", ""),
+        ("source.ts", "import type {T} from './types';"),
+        ("source.ts", "export declare class T {}"),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await (Promise.resolve());",
+        ),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await [1];",
+        ),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await +1;",
+        ),
+        (
+            "source.ts",
+            "export type T = number; if (Number.isNaN(1)) await\nPromise.resolve();",
+        ),
+        (
+            "source.ts",
+            "export namespace T { export type Alias = number; }",
+        ),
+        (
+            "source.ts",
+            "declare class T extends (import.meta ? Object : Object) {}",
+        ),
+        (
+            "source.ts",
+            "declare class T extends (await Promise.resolve(Object)) {}",
+        ),
+        (
+            "source.ts",
+            "const f = async () => await Promise.resolve();",
+        ),
+    ] {
+        let source = format!("{prefix}\n{{ function globalThis() {{}} }}\nconsole.log(1 < 1);");
+        let analysis = Analysis::inspect(path, &source).unwrap();
+        assert!(
+            analysis
+                .switched(&source)
+                .unwrap_err()
+                .contains("globalThis")
+        );
+    }
+    for (path, binding) in [
+        ("source.mts", "{ function globalThis() {} }"),
+        ("source.ts", "export {}; { function Error() {} }"),
+        (
+            "source.ts",
+            "await using resource = null; { function Error() {} }",
+        ),
+        (
+            "source.ts",
+            "export abstract class T {} { function Error() {} }",
+        ),
+        (
+            "source.ts",
+            "export default abstract class T {} { function globalThis() {} }",
+        ),
+        (
+            "source.ts",
+            "import type {T} from './types'; { function Error() {} } void import.meta.url;",
+        ),
+        (
+            "source.ts",
+            "{ function Error() {} } await Promise.resolve();",
+        ),
+        ("source.cts", "'use strict'; { function globalThis() {} }"),
+        ("source.cts", "function outer() { { function Error() {} } }"),
+        (
+            "source.cts",
+            "{ async function Error() {} function* globalThis() {} }",
+        ),
+    ] {
+        let source = format!("{binding}\nconsole.log(1 < 1);");
+        let analysis = Analysis::inspect(path, &source).unwrap();
+        assert!(analysis.switched(&source).is_ok(), "{path}: {binding}");
+    }
+}
+
+#[test]
+fn switching_checks_whether_the_selected_operators_wrap_await_operands() {
+    for operand in ["true", "Promise?.resolve()"] {
+        let source = format!(
+            "export type T = number; if (Number.isNaN(1)) await {operand};\n\
+             {{ function globalThis() {{}} }} console.log(1 < 1);"
+        );
+        let all = Analysis::inspect("source.ts", &source).unwrap();
+        assert!(all.switched(&source).unwrap_err().contains("globalThis"));
+
+        let comparisons =
+            Analysis::inspect_with_operators("source.ts", &source, &[MutationOperator::Comparison])
+                .unwrap();
+        assert!(comparisons.switched(&source).is_ok());
+    }
+}
+
+#[test]
+fn switching_allows_local_names_and_type_only_bindings() {
+    for binding in [
+        "function f(globalThis: unknown) { var Error; }",
+        "class C { static { var globalThis; } }",
+        "{ const Error = 0; }",
+        "for (let globalThis of values) {}",
+        "const C = class Error {}; const f = function globalThis() {};",
+        "const {Error: other} = value; globalThis.Error;",
+        "import {Error as Other, type globalThis} from 'lib';",
+        "import type Error from 'lib';",
+        "type globalThis = string; interface Error {}",
+        "declare const globalThis: unknown; declare function Error(): void;",
+        "namespace Outer.Error { export var globalThis; }",
+    ] {
+        let source = format!("{binding}\nexport const result = a < b;");
+        let analysis = Analysis::inspect("source.ts", &source).unwrap();
+        assert!(analysis.switched(&source).is_ok(), "{binding}");
+    }
+}
+
+#[test]
 fn switched_files_activate_their_own_mutants_by_run_wide_id() {
     fn run(source: &str, active: Option<usize>) -> String {
         let mut command = std::process::Command::new("node");

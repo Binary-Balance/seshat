@@ -190,6 +190,7 @@ pub struct Analysis {
     throws: Vec<Span>,
     caught_blocks: Vec<Span>,
     switching_start: Option<u32>,
+    selector_bindings: switching::SelectorBindings,
     extreme: ExtremeFacts,
     pub unowned_type_safety: TypeSafety,
     pub suppressions: Vec<Value>,

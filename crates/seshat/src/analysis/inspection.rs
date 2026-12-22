@@ -168,6 +168,11 @@ impl<'a> Visit<'a> for Analysis {
         self.record_statement_exclusions(node);
         self.record_optional_site(node);
         self.record_switching_references(node);
+        self.selector_bindings.enter(
+            node,
+            self.recursion.lexical_scopes.len() == 1,
+            &self.operator_facts,
+        );
         // Restores the owner before recursion facts record calls with it, and
         // before record_scope makes a function the owner of its own body.
         self.cognitive.enter(node);
@@ -192,6 +197,7 @@ impl<'a> Visit<'a> for Analysis {
     }
 
     fn leave_node(&mut self, node: AstKind<'a>) {
+        self.selector_bindings.leave(node);
         if lexical_boundary(node) {
             self.recursion.lexical_scopes.pop();
         }
