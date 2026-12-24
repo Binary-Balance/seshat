@@ -17,7 +17,7 @@ The published [0.20.4 release](releases/0.20.4.md) fixes test selection,
 Node subtest results and mutation scores at exact thresholds.
 The published [0.20.5 release](releases/0.20.5.md) fixes results that
 disagreed with the project's own `tsc`, Jest and Node runs.
-The [0.20.6 candidate](releases/0.20.6.md) fixes coverage reporting,
+The published [0.20.6 release](releases/0.20.6.md) fixes coverage reporting,
 recursion scoring and name conflicts in experimental switching.
 
 ## First release

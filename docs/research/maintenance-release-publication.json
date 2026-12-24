@@ -1,0 +1,778 @@
+{
+  "schemaVersion": 1,
+  "kind": "seshat-0206-publication-verification",
+  "verifiedAt": "2026-12-24T03:05:24.639072+00:00",
+  "version": "0.20.6",
+  "revision": "67555479f461a2ce4126e1786615d62a93cbf5f8",
+  "registry": "https://registry.npmjs.org/",
+  "tag": "latest",
+  "publicationRun": "https://github.com/Binary-Balance/seshat/actions/runs/51488343377",
+  "registryInstallRun": "https://github.com/Binary-Balance/seshat/actions/runs/51489267976",
+  "registryInstallAttempt": 2,
+  "sources": [
+    {
+      "path": ".github/workflows/npm-publish.yml",
+      "bytes": 7201,
+      "sha256": "d3dbea5ff028c96ed08a815ba01cc697706896b97f90150f3b389a045d75ba01"
+    },
+    {
+      "path": ".github/workflows/release-registry-install.yml",
+      "bytes": 5445,
+      "sha256": "f7a8738b800dbf50775199d5a4279b307c3ff74f5608ccd5d77b913fd1873926"
+    },
+    {
+      "path": "benchmarks/proofs/registry-install.mjs",
+      "bytes": 17685,
+      "sha256": "957101ae838cfd8934bcf11a595442b6a5c5bc266792a3a2e9d434389814ce82"
+    },
+    {
+      "path": "benchmarks/proofs/npm-publishing.mjs",
+      "bytes": 21245,
+      "sha256": "56f5016666d529db50921694724a9e3bc19806e7ece2c6b6aaa8eb4829a46b8a"
+    },
+    {
+      "path": "benchmarks/proofs/alpine-release-consumer.sh",
+      "bytes": 2734,
+      "sha256": "46326f262b85e56b44b61fecd7ccc854bd0e0a429d1973ff424e409a52636f0f"
+    },
+    {
+      "path": "docs/research/release-notice-audit.json",
+      "bytes": 79642,
+      "sha256": "1387daa7bb3826d62611ebe57e24f55d05b7e1758bf4e0ef3379b2baea86190b"
+    }
+  ],
+  "registryArchives": [
+    {
+      "target": "linux-x64",
+      "package": "@binary-balance/seshat-linux-x64",
+      "file": "linux-x64.tgz",
+      "bytes": 1271724,
+      "sha256": "7fdd5dd382e3d30a4ee84aa6c6112b5bb8fc3498302f2acc65374e12591cf6b6",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "linux-arm64",
+      "package": "@binary-balance/seshat-linux-arm64",
+      "file": "linux-arm64.tgz",
+      "bytes": 1201483,
+      "sha256": "a8fded49f9e9012d2b4e047b46d09530d1800a60b019d4fbd83897992c47bfc0",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "darwin-x64",
+      "package": "@binary-balance/seshat-darwin-x64",
+      "file": "darwin-x64.tgz",
+      "bytes": 1204587,
+      "sha256": "79cb285bc2d331ab3fc093e9978be03c654b59f6388c7239e9f5377a5a4ccb8d",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "darwin-arm64",
+      "package": "@binary-balance/seshat-darwin-arm64",
+      "file": "darwin-arm64.tgz",
+      "bytes": 1171380,
+      "sha256": "62a516c57215b0c19c7a4a8f9fa3adb90696b5a8281e821b73a3b31250b17417",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "win32-x64",
+      "package": "@binary-balance/seshat-win32-x64",
+      "file": "win32-x64.tgz",
+      "bytes": 1238780,
+      "sha256": "cde0ce84b7c295251650161a0dcbd18fddb410b3132b4ae7fad60d02c6f56e39",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "linux-x64-musl",
+      "package": "@binary-balance/seshat-linux-x64-musl",
+      "file": "linux-x64-musl.tgz",
+      "bytes": 1326801,
+      "sha256": "88a4117b0eaf294fd906723c2aa8950d3ec3a6d004cec4f8812cba339043c349",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "linux-arm64-musl",
+      "package": "@binary-balance/seshat-linux-arm64-musl",
+      "file": "linux-arm64-musl.tgz",
+      "bytes": 1250991,
+      "sha256": "979bcb6a42fe3b5718ac190de1a13103864310fcafaad60e05e2a20a466fc422",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    },
+    {
+      "target": "universal",
+      "package": "@binary-balance/seshat",
+      "file": "entry.tgz",
+      "bytes": 6952,
+      "sha256": "df8b084d6b7d9e8374c30fc53d2498fb9e15277bd6035d8035aa54e41a4f7ca0",
+      "version": "0.20.6",
+      "provenanceAvailable": true,
+      "latest": "0.20.6"
+    }
+  ],
+  "hosts": [
+    {
+      "target": "darwin-arm64",
+      "host": {
+        "target": "darwin-arm64",
+        "platform": "darwin",
+        "arch": "arm64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17730998093,
+        "node_id": "MDg6QXJ0aWZhY3QxNzczMDk5ODA5Mw==",
+        "name": "release-registry-install-darwin-arm64",
+        "size_in_bytes": 35933,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17730998093",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17730998093/zip",
+        "expired": false,
+        "digest": "sha256:bfbf361eb53d4eded029b93de25a287504b6c00b4aa49502ff0ce1e933a6eae5",
+        "created_at": "2026-12-24T03:04:59Z",
+        "updated_at": "2026-12-24T03:04:59Z",
+        "expires_at": "2027-01-23T03:04:57Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 53473,
+        "sha256": "167a6fec47027b88f602d6c1fb563984528f951a439a9a335e7c9d63b00e69ac"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "darwin",
+          "arch": "arm64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-darwin-arm64",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-darwin-arm64/bin/seshat",
+          "binary": {
+            "bytes": 2495376,
+            "sha256": "43a260fa7be6eff2f3e617805fa03f8bf1f3f56dd828c248dafc923659a152f1"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-x64",
+          "@binary-balance/seshat-linux-arm64",
+          "@binary-balance/seshat-darwin-x64",
+          "@binary-balance/seshat-win32-x64",
+          "@binary-balance/seshat-linux-x64-musl",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-darwin-arm64"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    },
+    {
+      "target": "darwin-x64",
+      "host": {
+        "target": "darwin-x64",
+        "platform": "darwin",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17731635301,
+        "node_id": "MDg6QXJ0aWZhY3QxNzczMTYzNTMwMQ==",
+        "name": "release-registry-install-darwin-x64",
+        "size_in_bytes": 36016,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17731635301",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17731635301/zip",
+        "expired": false,
+        "digest": "sha256:a7c8aa4efbf79c289da90acfbe13a530ea50cb4e24fd0d1eda71ebbd7b5f1200",
+        "created_at": "2026-12-24T02:49:55Z",
+        "updated_at": "2026-12-24T02:49:55Z",
+        "expires_at": "2027-01-23T02:49:54Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 53517,
+        "sha256": "36722654c576637261aed4a542e1dfd9bba57e0a40fc462439dd04d5e57fcb8b"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "darwin",
+          "arch": "x64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-darwin-x64",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-darwin-x64/bin/seshat",
+          "binary": {
+            "bytes": 2599960,
+            "sha256": "18c4cefd3c917edb51110f459f73c2beea6c2b971e9c00c25250a32c56b27a77"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-x64",
+          "@binary-balance/seshat-linux-arm64",
+          "@binary-balance/seshat-darwin-arm64",
+          "@binary-balance/seshat-win32-x64",
+          "@binary-balance/seshat-linux-x64-musl",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-darwin-x64"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    },
+    {
+      "target": "linux-arm64",
+      "host": {
+        "target": "linux-arm64",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17728344235,
+        "node_id": "MDg6QXJ0aWZhY3QxNzcyODM0NDIzNQ==",
+        "name": "release-registry-install-linux-arm64",
+        "size_in_bytes": 35754,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728344235",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728344235/zip",
+        "expired": false,
+        "digest": "sha256:12b6ec894540b869b7e63bcb32a220dca7f5e48aa38bb189b183f53187922cb2",
+        "created_at": "2026-12-24T02:12:50Z",
+        "updated_at": "2026-12-24T02:12:50Z",
+        "expires_at": "2027-01-23T02:12:49Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 53333,
+        "sha256": "618aaace826562113058f87ee3fa0ab4f0d4de086e3e166918c7b4e6219eca3d"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "arm64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-linux-arm64",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-linux-arm64/bin/seshat",
+          "binary": {
+            "bytes": 2487072,
+            "sha256": "cbb75f4aed48bf7c027962e8d2302d91e919f0fdc5a76f24c64349f6e09e6ebb"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-x64",
+          "@binary-balance/seshat-darwin-x64",
+          "@binary-balance/seshat-darwin-arm64",
+          "@binary-balance/seshat-win32-x64",
+          "@binary-balance/seshat-linux-x64-musl",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-linux-arm64"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    },
+    {
+      "target": "linux-arm64-musl",
+      "host": {
+        "target": "linux-arm64-musl",
+        "platform": "linux",
+        "arch": "arm64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17728506652,
+        "node_id": "MDg6QXJ0aWZhY3QxNzcyODUwNjY1Mg==",
+        "name": "release-registry-install-linux-arm64-musl",
+        "size_in_bytes": 35736,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728506652",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728506652/zip",
+        "expired": false,
+        "digest": "sha256:a34b9e688e3f8178101e94e0575345de5e3bad422b2c5333b9046dd7aac61407",
+        "created_at": "2026-12-24T02:13:20Z",
+        "updated_at": "2026-12-24T02:13:20Z",
+        "expires_at": "2027-01-23T02:13:19Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 53227,
+        "sha256": "78dc2d72809569847e45b4d5d5424775369836c5d9a134d3be25360a80be26c4"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "arm64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-linux-arm64-musl",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-linux-arm64-musl/bin/seshat",
+          "binary": {
+            "bytes": 2560216,
+            "sha256": "57d2b5de4e1b2f64c0d3c05a2f8500717f29637d63ba69016cf4587d6ea1307c"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-x64",
+          "@binary-balance/seshat-linux-arm64",
+          "@binary-balance/seshat-darwin-x64",
+          "@binary-balance/seshat-darwin-arm64",
+          "@binary-balance/seshat-win32-x64",
+          "@binary-balance/seshat-linux-x64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    },
+    {
+      "target": "linux-x64",
+      "host": {
+        "target": "linux-x64",
+        "platform": "linux",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17728403916,
+        "node_id": "MDg6QXJ0aWZhY3QxNzcyODQwMzkxNg==",
+        "name": "release-registry-install-linux-x64",
+        "size_in_bytes": 35780,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728403916",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728403916/zip",
+        "expired": false,
+        "digest": "sha256:3714b6d5849e31c484dfdb98c3a339b6f767d786f356e1a05bcb7c0b198cff05",
+        "created_at": "2026-12-24T02:12:51Z",
+        "updated_at": "2026-12-24T02:12:51Z",
+        "expires_at": "2027-01-23T02:12:51Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 53310,
+        "sha256": "dc3a8c631ecb3c8fbc4b33c9d94242fb5105a769cf2a0c4709404388e9f18307"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "x64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-linux-x64",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-linux-x64/bin/seshat",
+          "binary": {
+            "bytes": 2798208,
+            "sha256": "9304ae7147c73d13272c85af6010f05bee3417eb2c384e956e24ee7306a34960"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-arm64",
+          "@binary-balance/seshat-darwin-x64",
+          "@binary-balance/seshat-darwin-arm64",
+          "@binary-balance/seshat-win32-x64",
+          "@binary-balance/seshat-linux-x64-musl",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-linux-x64"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    },
+    {
+      "target": "linux-x64-musl",
+      "host": {
+        "target": "linux-x64-musl",
+        "platform": "linux",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17728427360,
+        "node_id": "MDg6QXJ0aWZhY3QxNzcyODQyNzM2MA==",
+        "name": "release-registry-install-linux-x64-musl",
+        "size_in_bytes": 35680,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728427360",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17728427360/zip",
+        "expired": false,
+        "digest": "sha256:eaa452fdbd8ac91cbe08a004af64fe140ff19dde3739a1daf54dc4b5de2829ae",
+        "created_at": "2026-12-24T02:13:14Z",
+        "updated_at": "2026-12-24T02:13:14Z",
+        "expires_at": "2027-01-23T02:13:13Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 53325,
+        "sha256": "f596a7bfd69d07909c926aa3cb945702d6d33885e2c0bf0054854672804258bf"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "linux",
+          "arch": "x64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-linux-x64-musl",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-linux-x64-musl/bin/seshat",
+          "binary": {
+            "bytes": 2872056,
+            "sha256": "ce135522ea66c32c6c1c79d9028a113b4fbfac37308f589f2e0107e2c936c78c"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-x64",
+          "@binary-balance/seshat-linux-arm64",
+          "@binary-balance/seshat-darwin-x64",
+          "@binary-balance/seshat-darwin-arm64",
+          "@binary-balance/seshat-win32-x64",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-linux-x64-musl"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    },
+    {
+      "target": "win32-x64",
+      "host": {
+        "target": "win32-x64",
+        "platform": "win32",
+        "arch": "x64",
+        "node": "v24.20.0",
+        "npm": "11.19.0"
+      },
+      "artifact": {
+        "id": 17727333957,
+        "node_id": "MDg6QXJ0aWZhY3QxNzcyNzMzMzk1Nw==",
+        "name": "release-registry-install-win32-x64",
+        "size_in_bytes": 36225,
+        "url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17727333957",
+        "archive_download_url": "https://api.github.com/repos/Binary-Balance/seshat/actions/artifacts/17727333957/zip",
+        "expired": false,
+        "digest": "sha256:d37cc19786498f13d95175e73e3aa3410d2e0bb028d20b6952233b3b19b775d6",
+        "created_at": "2026-12-24T02:13:37Z",
+        "updated_at": "2026-12-24T02:13:37Z",
+        "expires_at": "2027-01-23T02:13:36Z",
+        "workflow_run": {
+          "id": 51489267976,
+          "repository_id": 1358090153,
+          "head_repository_id": 1358090153,
+          "head_branch": "main",
+          "head_sha": "67555479f461a2ce4126e1786615d62a93cbf5f8"
+        }
+      },
+      "report": {
+        "bytes": 54320,
+        "sha256": "07e3af2b92fdcd41809d39ac1f2cd01a8669c4174b851856a242c9c5a549ae73"
+      },
+      "registryArchivesMatched": 8,
+      "installed": {
+        "host": {
+          "platform": "win32",
+          "arch": "x64"
+        },
+        "entry": {
+          "package": "@binary-balance/seshat",
+          "version": "0.20.6"
+        },
+        "native": {
+          "package": "@binary-balance/seshat-win32-x64",
+          "version": "0.20.6",
+          "path": "node_modules/@binary-balance/seshat-win32-x64/bin/seshat.exe",
+          "binary": {
+            "bytes": 2945536,
+            "sha256": "1546360ca668ade810e4226aa6378f30b4571c91ab6ae6e437de7c39abaa182f"
+          }
+        },
+        "absentNativePackages": [
+          "@binary-balance/seshat-linux-x64",
+          "@binary-balance/seshat-linux-arm64",
+          "@binary-balance/seshat-darwin-x64",
+          "@binary-balance/seshat-darwin-arm64",
+          "@binary-balance/seshat-linux-x64-musl",
+          "@binary-balance/seshat-linux-arm64-musl"
+        ]
+      },
+      "installedAfterCiMatches": true,
+      "fixture": {
+        "sourceFiles": [
+          "src/rules.ts"
+        ],
+        "mutation": {
+          "planned": 4,
+          "killed": 3,
+          "survived": 1,
+          "unresolved": 0,
+          "score": 75
+        }
+      },
+      "checks": [
+        "fixture-dependencies",
+        "registry-install",
+        "provenance",
+        "shim-version-before-ci",
+        "mutation-fixture",
+        "registry-ci",
+        "shim-version-after-ci"
+      ],
+      "signatureVerification": {
+        "commandPassed": true,
+        "selectedPackages": [
+          "@binary-balance/seshat",
+          "@binary-balance/seshat-win32-x64"
+        ],
+        "basis": "The verifier checked the full npm output. The report retains an excerpt."
+      }
+    }
+  ],
+  "limits": [
+    "This record summarises the seven hosted installation reports.",
+    "The verifier checked signatures and provenance against the full npm output. The reports retain only part of that output.",
+    "Raw consumer project trees are not retained.",
+    "Browser tests cover five hosts. Alpine browser mode remains unverified."
+  ]
+}

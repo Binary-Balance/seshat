@@ -29,7 +29,7 @@ The [0.20.4 release](releases/0.20.4.md) is published and its audit is archived
 as [JSON](releases/0.20.4-audit.json) and [Markdown](releases/0.20.4-audit.md).
 The [0.20.5 release](releases/0.20.5.md) is published and its audit is archived
 as [JSON](releases/0.20.5-audit.json) and [Markdown](releases/0.20.5-audit.md).
-The [0.20.6 candidate](releases/0.20.6.md) is in preparation. The
+The [0.20.6 release](releases/0.20.6.md) is published. The
 [current audit](research/release-notice-audit.md) records the most recently
 audited archives; verify its candidate version before using it.
 Releases before 0.19.0 keep their complete six-package sets.
