@@ -142,6 +142,29 @@ await execute(
 const setup =
   "import {test} from 'node:test';import {ready} from './subject.ts';if(!ready)throw new Error('setup failure');test('pass',()=>{});";
 await execute("setup-throw", plain, setup, "execution-error");
+const registration = `import {describe, test} from 'node:test';
+import {ready} from './subject.ts';
+describe('suite', () => {
+  if (!ready) throw new Error('cannot register tests');
+  test('registered', () => {});
+});`;
+const suite = await execute(
+  "suite-registration",
+  plain,
+  registration,
+  "execution-error",
+);
+assert.equal(suite.outcomes[0].evidence.report.failed, 0);
+assert.equal(suite.outcomes[0].evidence.report.errors, 1);
+const mixedSuite = await execute(
+  "suite-registration-and-failed-test",
+  plain,
+  registration,
+  "execution-error",
+  test,
+);
+assert.equal(mixedSuite.outcomes[0].evidence.report.failed, 1);
+assert.equal(mixedSuite.outcomes[0].evidence.report.errors, 1);
 await execute(
   "process-exit",
   plain,
