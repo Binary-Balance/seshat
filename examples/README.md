@@ -24,7 +24,7 @@ the Seshat dependencies. Keep the archives under the example root's
 
 The recipe below uses the eight packages from
 [0.20.6](../docs/releases/0.20.6.md). The
-[current audit](../docs/research/release-notice-audit.md) records its exact
+[0.20.6 audit](../docs/releases/0.20.6-audit.md) records its exact
 prepared archives. The historical 0.18.0 six-package audit is
 [archived here](../docs/releases/0.18.0-audit.md). To replay that release,
 omit both musl copy commands and musl install arguments below. Never mix
@@ -111,7 +111,7 @@ SESHAT=./seshat-standalone/bin/seshat
 
 For a standalone Windows run, extract `vendor\seshat\win32-x64.tgz` with
 `tar.exe` and invoke `package\bin\seshat.exe` directly. The
-[0.20.6 archive audit](../docs/research/release-notice-audit.md) identifies
+[0.20.6 archive audit](../docs/releases/0.20.6-audit.md) identifies
 the native binaries. The [release notes](../docs/releases/0.20.6.md) link
 to installation checks on all seven targets.
 Both routes still need the example project's Node, test runner, TypeScript and
