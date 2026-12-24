@@ -361,6 +361,14 @@ scheduling. The receipt determines the test verdict. Diagnostics still contain
 at most 1,000 characters from each stream, 2,000 in total. Job deadlines,
 cancellation, pipe errors and unsafe cleanup still stop jobs.
 
+In Node, `describe()` can throw before any test runs, even when application
+code supplies the test cases. A suite registration failure or a hook failure
+reported by Node makes the job an `execution-error`, even if another test
+failed. Seshat counts a failed subtest and its failed parent tests, skipping
+the suite's summary. A fatal import error can kill a mutant when the
+[import observer](runner-compatibility.md#import-failure-observer) attributes
+it to the mutated application.
+
 A complete, valid Jest receipt with exit `1` and failed tests can produce
 `state: "failed"` even when it reports errors. Every error must be proven to
 come from a failed test's `beforeEach` or `afterEach` hook. This includes

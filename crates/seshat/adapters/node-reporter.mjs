@@ -350,6 +350,11 @@ export default async function* reporter(events) {
         else if (event.data.details.type !== "suite") errors++;
         continue;
       }
+      // A throw in describe() can be a testCodeFailure before any test runs.
+      if (event.data.details.type === "suite") {
+        errors++;
+        continue;
+      }
       // Node uses testCodeFailure for a crashed file too; its exitCode is process evidence.
       if (
         error.failureType === "testCodeFailure" &&
