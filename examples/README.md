@@ -111,9 +111,8 @@ SESHAT=./seshat-standalone/bin/seshat
 
 For a standalone Windows run, extract `vendor\seshat\win32-x64.tgz` with
 `tar.exe` and invoke `package\bin\seshat.exe` directly. The
-[0.20.6 archive audit](../docs/releases/0.20.6-audit.md) identifies
-the native binaries. The [release notes](../docs/releases/0.20.6.md) link
-to installation checks on all seven targets.
+[current audit](../docs/research/release-notice-audit.md#native-members)
+lists the SHA-256 hash of each native binary.
 Both routes still need the example project's Node, test runner, TypeScript and
 coverage dependencies.
 
