@@ -19,6 +19,8 @@ The published [0.20.5 release](releases/0.20.5.md) fixes results that
 disagreed with the project's own `tsc`, Jest and Node runs.
 The published [0.20.6 release](releases/0.20.6.md) fixes coverage reporting,
 recursion scoring and name conflicts in experimental switching.
+The [0.20.7 candidate](releases/0.20.7.md) treats Node suite registration
+failures as execution errors.
 
 ## First release
 
