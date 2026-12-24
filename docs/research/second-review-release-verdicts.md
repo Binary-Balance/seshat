@@ -74,7 +74,7 @@ executions also varied. The comparison retains these differences.
 The [0.20.4 audit](../releases/0.20.4-audit.md) identifies build
 `d089e0a92a7824ad8d00e30932b19028cb4e99a8` from
 [#431](https://github.com/Binary-Balance/seshat/pull/431). The
-[0.20.5 audit](release-notice-audit.md) identifies build
+[0.20.5 audit](../releases/0.20.5-audit.md) identifies build
 `9cc3480a05d18adc73cf4d73ae4cf9f8493a1ae9` from
 [#447](https://github.com/Binary-Balance/seshat/pull/447).
 

@@ -22,8 +22,8 @@ example project's root. For `workspaces`, that is `examples/workspaces`, not
 the Seshat dependencies. Keep the archives under the example root's
 `vendor/seshat` directory.
 
-The recipe below uses the eight-package set for
-[0.20.5](../docs/releases/0.20.5.md). The
+The recipe below uses the eight-package set for the
+[0.20.6 candidate](../docs/releases/0.20.6.md). The
 [current audit](../docs/research/release-notice-audit.md) records its exact
 prepared archives. The historical 0.18.0 six-package audit is
 [archived here](../docs/releases/0.18.0-audit.md). To replay that release,
@@ -112,7 +112,7 @@ SESHAT=./seshat-standalone/bin/seshat
 For a standalone Windows run, extract `vendor\seshat\win32-x64.tgz` with
 `tar.exe` and invoke `package\bin\seshat.exe` directly. The native package
 proofs for the published 0.20.5 release are recorded in its
-[archive audit](../docs/research/release-notice-audit.md) and
+[archive audit](../docs/releases/0.20.5-audit.md) and
 [release notes](../docs/releases/0.20.5.md), including the completed seven-host
 local installation matrix.
 Both routes still need the example project's Node, test runner, TypeScript and
