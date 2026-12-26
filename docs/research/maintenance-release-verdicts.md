@@ -57,7 +57,7 @@ Its SHA-256 matched the audit. Separate runs used copies of the
 The [0.20.5 audit](../releases/0.20.5-audit.md) identifies build
 `9cc3480a05d18adc73cf4d73ae4cf9f8493a1ae9` from
 [#447](https://github.com/Binary-Balance/seshat/pull/447).
-The [0.20.6 audit](release-notice-audit.md) identifies build
+The [0.20.6 audit](../releases/0.20.6-audit.md) identifies build
 `c1d1edb8a757c1692575bf7dde879ab15f34dfd3` from
 [#456](https://github.com/Binary-Balance/seshat/pull/456).
 
