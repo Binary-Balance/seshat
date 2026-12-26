@@ -1,7 +1,7 @@
 # Native platform support
 
-The current release is [0.20.6](releases/0.20.6.md). Its
-[publication and installation checks](releases/0.20.6.md#publication)
+The current release is [0.20.7](releases/0.20.7.md). Its
+[publication and installation checks](releases/0.20.7.md#publication)
 cover all seven native targets below.
 
 The published [0.19.0 release](releases/0.19.0.md) supports Linux glibc
