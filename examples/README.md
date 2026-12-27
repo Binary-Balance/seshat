@@ -22,8 +22,8 @@ example project's root. For `workspaces`, that is `examples/workspaces`, not
 the Seshat dependencies. Keep the archives under the example root's
 `vendor/seshat` directory.
 
-The recipe below uses the eight packages from the
-[0.20.7 candidate](../docs/releases/0.20.7.md). The
+The recipe below uses the eight packages from
+[Seshat 0.20.7](../docs/releases/0.20.7.md). The
 [current audit](../docs/research/release-notice-audit.md) records its exact
 prepared archives. The historical 0.18.0 six-package audit is
 [archived here](../docs/releases/0.18.0-audit.md). To replay that release,
